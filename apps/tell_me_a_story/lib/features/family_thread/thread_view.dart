@@ -180,6 +180,8 @@ class _ThreadViewState extends State<ThreadView>
     _userMoved = false;
     if (!_scroll.hasClients) return;
     final position = _scroll.position;
+    // correctPixels(0) does not notify, so snap does not see a scroll end.
+    // goIdle is only on ScrollPositionWithSingleContext and drops animateTo before that reset.
     if (position is ScrollPositionWithSingleContext) position.goIdle();
     position.correctPixels(0);
   }
@@ -386,30 +388,30 @@ class _ThreadViewState extends State<ThreadView>
       return;
     }
     final first = seen == null;
-    final changed = !first && (move.height - seen).abs() >= 0.5;
-    if ((first || changed) && !_animateReveal(move.dy) && first) {
-      _revealing = false;
-      return;
+    final grew = !first && (move.height - seen).abs() >= threadPixelEpsilon;
+    if (first || grew) {
+      final started = _animateReveal(move.dy);
+      if (first && !started) return _endReveal();
+    } else if (!_scroll.position.isScrollingNotifier.value) {
+      return _endReveal();
     }
-    final scrolling =
-        _scroll.hasClients && _scroll.position.isScrollingNotifier.value;
-    if (!scrolling && !first && !changed) {
-      _revealing = false;
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _driveReveal(rowContext, token, move.height);
-    });
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _driveReveal(rowContext, token, move.height),
+    );
+  }
+
+  void _endReveal() {
+    _revealing = false;
   }
 
   bool _animateReveal(double dy) {
-    if (!_scroll.hasClients || dy.abs() < 0.5) return false;
+    if (!_scroll.hasClients || dy.abs() < threadPixelEpsilon) return false;
     final position = _scroll.position;
     final target = (position.pixels + dy).clamp(
       position.minScrollExtent,
       position.maxScrollExtent,
     );
-    if ((target - position.pixels).abs() < 0.5) return false;
+    if ((target - position.pixels).abs() < threadPixelEpsilon) return false;
     _revealing = true;
     _userMoved = false;
     _scroll.animateTo(
@@ -475,8 +477,7 @@ class _ThreadViewState extends State<ThreadView>
     final rowContext = _built[rowIndex];
     if (rowContext == null || !rowContext.mounted) return;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _onSettled(rowIndex);
-      _reanchorBuilt(rowIndex);
+      _reanchorOnSnap(rowIndex);
       return;
     }
     final moved = _onSettled(rowIndex);
@@ -487,10 +488,22 @@ class _ThreadViewState extends State<ThreadView>
     _reveal(rowContext);
   }
 
-  void _reanchorBuilt(int rowIndex) {
+  void _reanchorOnSnap(int rowIndex) {
+    if (!mounted || rowIndex < 0 || rowIndex >= _rows.rows.length) return;
     final row = _rows.rows[rowIndex];
     if (row is! ThreadBeatRow) return;
-    setState(() => _reanchor(target: row.beat));
+    final id = ThreadFocus.representative(
+      row.beat,
+      previousFocusId: _focusId,
+      filter: widget.filter,
+    ).id;
+    final changed = id != _focusId || row.beatIndex != _focusIndex;
+    setState(() {
+      _focusId = id;
+      _reanchor(target: row.beat);
+      if (changed) _announcement = _settledLabel();
+    });
+    if (changed) widget.onFocusChanged?.call(id);
   }
 
   bool _onSettled(int rowIndex) {

@@ -178,6 +178,41 @@ void main() {
     _expectCentred(tester, 'Old');
   });
 
+  testWidgets('disarms when focus leaves its row', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    const anchorTitle = 'Harvest carried home by wagon across the north field';
+    final stories = [
+      _story('old', 1980, 'Old'),
+      _story('new', 2004, anchorTitle),
+    ];
+    await tester.pumpWidget(_host(stories));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    _expectCentred(tester, 'Old');
+    final before = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, anchorTitle))
+        .height;
+    final pixels = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
+
+    await tester.binding.setSurfaceSize(const Size(420, 800));
+    await tester.pump();
+
+    expect(
+      tester.getSize(find.widgetWithText(ThreadBeatTile, anchorTitle)).height,
+      greaterThan(before + 1),
+    );
+    _expectCentred(tester, 'Old');
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+      closeTo(pixels, 0.5),
+    );
+  });
+
   testWidgets(
     'focused read card stays centred when text scale changes its height',
     (tester) async {

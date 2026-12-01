@@ -1,8 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// Below this, a further correction would only relayout.
-const _correctionFloor = 0.5;
+import 'thread_center.dart';
 
 /// Center sliver for the focused thread row.
 ///
@@ -67,7 +66,7 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
     }
     final constraints = this.constraints;
     box.layout(constraints.asBoxConstraints(), parentUsesSize: true);
-    final extent = _mainExtent(box.size, constraints.axis);
+    final extent = box.size.height;
     final correction = _takeCorrection(extent);
     if (correction != null) {
       geometry = SliverGeometry(scrollOffsetCorrection: correction);
@@ -98,15 +97,8 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
       return half;
     }
     final delta = half - _appliedHalf;
-    if (delta.abs() < _correctionFloor) return null;
+    if (delta.abs() < threadPixelEpsilon) return null;
     _appliedHalf = half;
     return delta;
   }
-}
-
-double _mainExtent(Size size, Axis axis) {
-  return switch (axis) {
-    Axis.horizontal => size.width,
-    Axis.vertical => size.height,
-  };
 }

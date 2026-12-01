@@ -31,9 +31,12 @@ abstract final class ThreadCenter {
   }
 }
 
-/// A [_tiePx] tie absorbs layout rounding and prefers the later row,
-/// mirroring ThreadRows.landOn's later-first rule.
-const _tiePx = 0.5;
+/// Sub-pixel gap. Corrections, reveal retargets, and nearest-row ties
+/// ignore anything smaller.
+const threadPixelEpsilon = 0.5;
+
+/// Same threshold as [threadPixelEpsilon]. The name marks a nearest-row tie.
+const _tiePx = threadPixelEpsilon;
 
 /// Nearest eligible row.
 int nearestOnScreen({
