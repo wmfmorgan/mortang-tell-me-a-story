@@ -303,10 +303,8 @@ Widget _readHost(List<Story> stories, {required TextScaler textScaler}) {
     theme: albumTheme(),
     builder: (context, child) {
       return MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          disableAnimations: true,
-          textScaler: textScaler,
-        ),
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: true, textScaler: textScaler),
         child: child!,
       );
     },
