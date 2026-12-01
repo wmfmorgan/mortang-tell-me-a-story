@@ -13,8 +13,8 @@ import 'thread_beat.dart';
 import 'thread_beat_model.dart';
 import 'thread_beat_tile.dart';
 import 'thread_center.dart';
+import 'thread_centre_sliver.dart';
 import 'thread_focus.dart';
-import 'thread_focus_controller.dart';
 import 'thread_keyboard.dart';
 import 'thread_photo_cache.dart';
 import 'thread_filter.dart';
@@ -82,7 +82,6 @@ class _ThreadViewState extends State<ThreadView>
   final _scroll = ScrollController();
   final _centerKey = GlobalKey();
   final _built = <int, BuildContext>{};
-  late final ThreadFocusController _focus;
   late final AnimationController _fade;
   late ThreadBeatModel _model;
   late List<ThreadBeat> _beats;
@@ -91,23 +90,17 @@ class _ThreadViewState extends State<ThreadView>
   String? _announcement;
   var _anchorIndex = 0;
   var _focusIndex = 0;
+  var _centreGeneration = 0;
   var _userMoved = false;
-  var _applying = false;
   var _revealing = false;
-  var _viewport = -1.0;
-  var _nudgePending = true;
   var _noneMatch = false;
 
   @override
   void initState() {
     super.initState();
-    _focus = ThreadFocusController(scroll: _scroll, onSettled: (_) {});
     _loadBeats(rebuildModel: true, regroup: true);
     _fade = AnimationController(vsync: this, duration: _fadeDuration, value: 1);
-    if (_beats.isEmpty) {
-      _nudgePending = true;
-      return;
-    }
+    if (_beats.isEmpty) return;
     _reanchor(target: _beats[_indexOfFocus()]);
   }
 
@@ -162,7 +155,6 @@ class _ThreadViewState extends State<ThreadView>
     if (_beats.isEmpty) {
       _anchorIndex = 0;
       _focusIndex = 0;
-      _nudgePending = true;
       return;
     }
     final dropped = filterChanged && _filterDropped(previousFocus);
@@ -176,14 +168,14 @@ class _ThreadViewState extends State<ThreadView>
     return story != null && !widget.filter.matches(story);
   }
 
-  /// New anchor is [target], then the same half-height nudge.
+  /// New anchor is [target]. The centre sliver corrects on the next layout.
   void _reanchor({required ThreadBeat target}) {
     final index = _beats.indexOf(target);
     final landed = index < 0 ? _indexOfFocus() : index;
     _anchorIndex = landed;
     _focusIndex = landed;
-    _nudgePending = true;
-    if (_scroll.hasClients && _scroll.offset != 0) _place(0);
+    _centreGeneration += 1;
+    if (_scroll.hasClients) _scroll.position.correctPixels(0);
   }
 
   void _retargetFocus() {
@@ -251,17 +243,11 @@ class _ThreadViewState extends State<ThreadView>
   Widget _scene() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final height = constraints.maxHeight;
-        if (height != _viewport) {
-          _viewport = height;
-          _nudgePending = true;
-        }
-        _scheduleCentre();
         return Stack(
           children: [
             FadeTransition(
               opacity: _fade,
-              child: _list(height, constraints.maxWidth),
+              child: _list(constraints.maxHeight, constraints.maxWidth),
             ),
             if (_announcement != null) _FocusAnnouncement(_announcement!),
           ],
@@ -305,6 +291,7 @@ class _ThreadViewState extends State<ThreadView>
     bool phone,
     double columnWidth,
   ) {
+    final last = _rows.rows.length - 1;
     return [
       SliverToBoxAdapter(child: SizedBox(height: height / 2)),
       if (anchor > 0)
@@ -318,40 +305,24 @@ class _ThreadViewState extends State<ThreadView>
             childCount: anchor,
           ),
         ),
-      SliverList(
+      ThreadCentreSliver(
         key: _centerKey,
-        delegate: SliverChildBuilderDelegate(
-          (context, index) =>
-              _rowAt(anchor + index, phone: phone, columnWidth: columnWidth),
-          childCount: _rows.rows.length - anchor,
-        ),
+        generation: _centreGeneration,
+        child: _rowAt(anchor, phone: phone, columnWidth: columnWidth),
       ),
+      if (anchor < last)
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _rowAt(
+              anchor + 1 + index,
+              phone: phone,
+              columnWidth: columnWidth,
+            ),
+            childCount: last - anchor,
+          ),
+        ),
       SliverToBoxAdapter(child: SizedBox(height: height / 2)),
     ];
-  }
-
-  void _scheduleCentre() {
-    if (!_nudgePending || _viewport <= 0) return;
-    _nudgePending = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _nudgeToCentre());
-  }
-
-  void _nudgeToCentre() {
-    if (!mounted || _beats.isEmpty || !_scroll.hasClients) return;
-    final focus = _built[_rows.rowOfBeat(_focusIndex)];
-    if (focus == null || !focus.mounted) return;
-    final target = focus.findRenderObject();
-    if (target is! RenderBox || !target.hasSize) return;
-    final half = target.size.height / 2;
-    if ((_scroll.offset - half).abs() < 0.5) return;
-    _place(half);
-  }
-
-  void _place(double offset) {
-    _applying = true;
-    _userMoved = false;
-    _focus.place(offset);
-    _applying = false;
   }
 
   bool _matchesIndex(int index) {
@@ -369,7 +340,8 @@ class _ThreadViewState extends State<ThreadView>
     ).id;
     final changed = id != _focusId;
     final rowContext = _built[_rows.rowOfBeat(landed)];
-    if (rowContext != null && _isOnScreen(rowContext)) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (!reduced && rowContext != null && _isOnScreen(rowContext)) {
       setState(() {
         _focusId = id;
         _focusIndex = landed;
@@ -395,22 +367,26 @@ class _ThreadViewState extends State<ThreadView>
 
   void _reveal(BuildContext rowContext) {
     final box = rowContext.findRenderObject();
-    if (box is! RenderBox || !_scroll.hasClients) return;
+    final view = context.findRenderObject();
+    if (box is! RenderBox || view is! RenderBox || !_scroll.hasClients) {
+      return;
+    }
+    if (!box.hasSize || !view.hasSize || !box.attached) return;
+    final rowCenter = box
+        .localToGlobal(box.size.center(Offset.zero), ancestor: view)
+        .dy;
+    final visual = rowCenter - view.size.height / 2;
+    if (visual.abs() < 1) return;
     final position = _scroll.position;
-    final reveal = RenderAbstractViewport.of(box);
-    final raw = reveal.getOffsetToReveal(box, 0.5).offset;
-    final target = (raw + position.viewportDimension / 2).clamp(
+    // Anchor 0.5 moves the centre line with the offset, so a row outside the
+    // centre sliver travels twice the pixel delta. The centre row travels once.
+    final scale = _insideCentre(box) ? 1.0 : 2.0;
+    final target = (position.pixels + visual / scale).clamp(
       position.minScrollExtent,
       position.maxScrollExtent,
     );
     _revealing = true;
     _userMoved = false;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    if (reduced) {
-      _place(target);
-      _revealing = false;
-      return;
-    }
     _scroll
         .animateTo(
           target,
@@ -420,8 +396,18 @@ class _ThreadViewState extends State<ThreadView>
         .whenComplete(() => _revealing = false);
   }
 
+  bool _insideCentre(RenderBox box) {
+    final centre = _centerKey.currentContext?.findRenderObject();
+    RenderObject? node = box.parent;
+    while (node != null) {
+      if (node == centre) return true;
+      node = node.parent;
+    }
+    return false;
+  }
+
   bool _onScroll(ScrollNotification notification) {
-    if (_applying || _revealing || notification.depth != 0) return false;
+    if (_revealing || notification.depth != 0) return false;
     final drag = _pointerDrag(notification);
     final moved =
         notification is ScrollStartNotification ||
@@ -459,13 +445,23 @@ class _ThreadViewState extends State<ThreadView>
     if (rowIndex < 0) return;
     final rowContext = _built[rowIndex];
     if (rowContext == null || !rowContext.mounted) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _onSettled(rowIndex);
+      _reanchorBuilt(rowIndex);
+      return;
+    }
     final moved = _onSettled(rowIndex);
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    if (moved && !reduced) {
+    if (moved) {
       _revealAfterFrame(rowContext);
       return;
     }
     _reveal(rowContext);
+  }
+
+  void _reanchorBuilt(int rowIndex) {
+    final row = _rows.rows[rowIndex];
+    if (row is! ThreadBeatRow) return;
+    setState(() => _reanchor(target: row.beat));
   }
 
   bool _onSettled(int rowIndex) {

@@ -178,6 +178,40 @@ void main() {
     _expectCentred(tester, 'Old');
   });
 
+  testWidgets(
+    'focused read card stays centred when text scale changes its height',
+    (tester) async {
+      final stories = [
+        _story(
+          'a',
+          1996,
+          'Tractor',
+          body: 'The lane was long and the tractor was older than the gate.',
+        ),
+      ];
+      await tester.pumpWidget(
+        _readHost(stories, textScaler: TextScaler.noScaling),
+      );
+      _expectCentred(tester, 'Tractor');
+      final before = tester
+          .getSize(find.widgetWithText(ThreadBeatTile, 'Tractor'))
+          .height;
+
+      await tester.pumpWidget(
+        _readHost(stories, textScaler: const TextScaler.linear(2)),
+      );
+
+      final after = tester
+          .getSize(find.widgetWithText(ThreadBeatTile, 'Tractor'))
+          .height;
+      expect(after, greaterThan(before + 1));
+      _expectCentred(tester, 'Tractor');
+      await tester.pump();
+      _expectCentred(tester, 'Tractor');
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    },
+  );
+
   testWidgets('1000 story jump from newest to oldest', (tester) async {
     final stories = [
       for (var i = 0; i < 1000; i++) _story('s$i', 1000 + i, 'S$i'),
@@ -264,7 +298,25 @@ Widget _host(
   );
 }
 
-Story _story(String id, int year, String title) {
+Widget _readHost(List<Story> stories, {required TextScaler textScaler}) {
+  return MaterialApp(
+    theme: albumTheme(),
+    builder: (context, child) {
+      return MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: true,
+          textScaler: textScaler,
+        ),
+        child: child!,
+      );
+    },
+    home: Scaffold(
+      body: ThreadView(stories: stories, density: FamilyThreadDensity.read),
+    ),
+  );
+}
+
+Story _story(String id, int year, String title, {String? body}) {
   return Story(
     id: id,
     familyId: 'family',
@@ -272,5 +324,6 @@ Story _story(String id, int year, String title) {
     status: StoryStatus.published,
     timeframeStart: DateTime.utc(year, 6, 1),
     title: title,
+    body: body,
   );
 }
