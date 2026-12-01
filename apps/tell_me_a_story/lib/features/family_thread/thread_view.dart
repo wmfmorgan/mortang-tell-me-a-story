@@ -354,7 +354,7 @@ class _ThreadViewState extends State<ThreadView>
         _focusIndex = landed;
         if (changed) _announcement = _settledLabel();
       });
-      _revealAfterFrame(rowContext);
+      _revealAfterFrame();
     } else {
       setState(() {
         _focusId = id;
@@ -365,10 +365,12 @@ class _ThreadViewState extends State<ThreadView>
     if (changed) widget.onFocusChanged?.call(id);
   }
 
-  void _revealAfterFrame(BuildContext rowContext) {
+  void _revealAfterFrame() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !rowContext.mounted) return;
-      _reveal(rowContext);
+      if (!mounted || _beats.isEmpty) return;
+      final current = _built[_rows.rowOfBeat(_focusIndex)];
+      if (current == null || !current.mounted) return;
+      _reveal(current);
     });
   }
 
@@ -479,7 +481,7 @@ class _ThreadViewState extends State<ThreadView>
     }
     final moved = _onSettled(rowIndex);
     if (moved) {
-      _revealAfterFrame(rowContext);
+      _revealAfterFrame();
       return;
     }
     _reveal(rowContext);
