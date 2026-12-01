@@ -93,6 +93,7 @@ class _ThreadViewState extends State<ThreadView>
   var _centreGeneration = 0;
   var _userMoved = false;
   var _revealing = false;
+  var _revealToken = 0;
   var _noneMatch = false;
 
   @override
@@ -175,7 +176,12 @@ class _ThreadViewState extends State<ThreadView>
     _anchorIndex = landed;
     _focusIndex = landed;
     _centreGeneration += 1;
-    if (_scroll.hasClients) _scroll.position.correctPixels(0);
+    _revealToken += 1;
+    _userMoved = false;
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (position is ScrollPositionWithSingleContext) position.goIdle();
+    position.correctPixels(0);
   }
 
   void _retargetFocus() {
@@ -308,6 +314,7 @@ class _ThreadViewState extends State<ThreadView>
       ThreadCentreSliver(
         key: _centerKey,
         generation: _centreGeneration,
+        focused: _anchorIndex == _focusIndex,
         child: _rowAt(anchor, phone: phone, columnWidth: columnWidth),
       ),
       if (anchor < last)
@@ -366,44 +373,64 @@ class _ThreadViewState extends State<ThreadView>
   }
 
   void _reveal(BuildContext rowContext) {
-    final box = rowContext.findRenderObject();
-    final view = context.findRenderObject();
-    if (box is! RenderBox || view is! RenderBox || !_scroll.hasClients) {
+    _driveReveal(rowContext, ++_revealToken, null);
+  }
+
+  void _driveReveal(BuildContext rowContext, int token, double? seen) {
+    if (!mounted || token != _revealToken || !rowContext.mounted) return;
+    final move = _revealMove(rowContext);
+    if (move == null) {
+      _revealing = false;
       return;
     }
-    if (!box.hasSize || !view.hasSize || !box.attached) return;
-    final rowCenter = box
-        .localToGlobal(box.size.center(Offset.zero), ancestor: view)
-        .dy;
-    final visual = rowCenter - view.size.height / 2;
-    if (visual.abs() < 1) return;
+    final first = seen == null;
+    final changed = !first && (move.height - seen).abs() >= 0.5;
+    if ((first || changed) && !_animateReveal(move.dy) && first) {
+      _revealing = false;
+      return;
+    }
+    final scrolling =
+        _scroll.hasClients && _scroll.position.isScrollingNotifier.value;
+    if (!scrolling && !first && !changed) {
+      _revealing = false;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _driveReveal(rowContext, token, move.height);
+    });
+  }
+
+  bool _animateReveal(double dy) {
+    if (!_scroll.hasClients || dy.abs() < 0.5) return false;
     final position = _scroll.position;
-    // Anchor 0.5 moves the centre line with the offset, so a row outside the
-    // centre sliver travels twice the pixel delta. The centre row travels once.
-    final scale = _insideCentre(box) ? 1.0 : 2.0;
-    final target = (position.pixels + visual / scale).clamp(
+    final target = (position.pixels + dy).clamp(
       position.minScrollExtent,
       position.maxScrollExtent,
     );
+    if ((target - position.pixels).abs() < 0.5) return false;
     _revealing = true;
     _userMoved = false;
-    _scroll
-        .animateTo(
-          target,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        )
-        .whenComplete(() => _revealing = false);
+    _scroll.animateTo(
+      target,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+    return true;
   }
 
-  bool _insideCentre(RenderBox box) {
-    final centre = _centerKey.currentContext?.findRenderObject();
-    RenderObject? node = box.parent;
-    while (node != null) {
-      if (node == centre) return true;
-      node = node.parent;
-    }
-    return false;
+  ({double dy, double height})? _revealMove(BuildContext rowContext) {
+    final box = rowContext.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    if (!_scroll.hasClients) return null;
+    final viewport = RenderAbstractViewport.of(box);
+    if (viewport is! RenderViewport || !viewport.hasSize) return null;
+    final centre = box
+        .localToGlobal(box.size.center(Offset.zero), ancestor: viewport)
+        .dy;
+    return (
+      dy: centre - viewport.size.height * viewport.anchor,
+      height: box.size.height,
+    );
   }
 
   bool _onScroll(ScrollNotification notification) {

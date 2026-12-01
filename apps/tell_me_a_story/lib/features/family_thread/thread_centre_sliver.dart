@@ -12,15 +12,19 @@ class ThreadCentreSliver extends SingleChildRenderObjectWidget {
   const ThreadCentreSliver({
     super.key,
     required this.generation,
+    required this.focused,
     required Widget super.child,
   });
 
   /// Bumped by each re-anchor. A new value arms the next layout.
   final int generation;
 
+  /// Corrections run only while this row holds focus.
+  final bool focused;
+
   @override
   RenderObject createRenderObject(BuildContext context) {
-    return _RenderThreadCentreSliver(generation);
+    return _RenderThreadCentreSliver(generation, focused);
   }
 
   @override
@@ -28,16 +32,25 @@ class ThreadCentreSliver extends SingleChildRenderObjectWidget {
     BuildContext context,
     _RenderThreadCentreSliver renderObject,
   ) {
-    renderObject.generation = generation;
+    renderObject
+      ..generation = generation
+      ..focused = focused;
   }
 }
 
 class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
-  _RenderThreadCentreSliver(this._generation);
+  _RenderThreadCentreSliver(this._generation, this._focused);
 
   int _generation;
   int _appliedGeneration = -1;
   double _appliedHalf = 0;
+  bool _focused;
+
+  set focused(bool value) {
+    if (_focused == value) return;
+    _focused = value;
+    markNeedsLayout();
+  }
 
   set generation(int value) {
     if (_generation == value) return;
@@ -76,6 +89,7 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
   }
 
   double? _takeCorrection(double extent) {
+    if (!_focused) return null;
     final half = extent / 2;
     if (_generation != _appliedGeneration) {
       _appliedGeneration = _generation;
