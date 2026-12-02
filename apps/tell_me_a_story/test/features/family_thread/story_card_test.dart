@@ -174,17 +174,29 @@ void main() {
     },
   );
 
-  testWidgets('arrow keys do nothing while a card control has focus', (
+  testWidgets('arrow keys step the beat while Open story is focused', (
     tester,
   ) async {
-    await tester.pumpWidget(_plain(_pair()));
+    await tester.pumpWidget(
+      _plain([
+        _story('old', 1980, 'Old'),
+        _story('mid', 1996, 'Mid'),
+        _story('new', 2004, 'Newest'),
+      ]),
+    );
     await tester.pumpAndSettle();
+    await _key(tester, LogicalKeyboardKey.arrowUp);
+    await _key(tester, LogicalKeyboardKey.arrowUp);
+    expectOnFocusLine(tester, 'Old');
     await _tab(tester);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await tester.pumpAndSettle();
-
     expect(_buttonFocused(tester), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expectOnFocusLine(tester, 'Mid');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Newest');
   });
 

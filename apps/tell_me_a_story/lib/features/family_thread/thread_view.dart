@@ -642,7 +642,6 @@ class _ThreadViewState extends State<ThreadView>
       phone: phone,
       index: beatIndex,
       tile: _tile(beat, beatIndex, columnWidth, phone: phone),
-      mark: const SizedBox.shrink(),
       band: band,
     );
     return KeyedSubtree(key: ValueKey(_beatId(beat)), child: row);
@@ -726,21 +725,20 @@ class _BeatRow extends StatelessWidget {
     required this.phone,
     required this.index,
     required this.tile,
-    required this.mark,
     required this.band,
   });
 
   final bool phone;
   final int index;
   final Widget tile;
-  final Widget mark;
   final Widget band;
 
   @override
   Widget build(BuildContext context) {
+    const gap = SizedBox.shrink();
     final leading = phone
         ? const SizedBox(width: _phoneLeadWidth)
-        : Expanded(child: index.isEven ? tile : mark);
+        : Expanded(child: index.isEven ? tile : gap);
     final trailing = phone
         ? Expanded(
             child: Padding(
@@ -751,7 +749,7 @@ class _BeatRow extends StatelessWidget {
               child: tile,
             ),
           )
-        : Expanded(child: index.isEven ? mark : tile);
+        : Expanded(child: index.isEven ? gap : tile);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,

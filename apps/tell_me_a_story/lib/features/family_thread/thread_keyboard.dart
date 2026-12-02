@@ -58,9 +58,11 @@ class _ThreadKeyboardState extends State<ThreadKeyboard> {
     if (action == null || !_owns(node, action) || !_run(action)) {
       return KeyEventResult.ignored;
     }
+    if (!node.hasPrimaryFocus) _focus.requestFocus();
     return KeyEventResult.handled;
   }
 
+  // Navigation keys win over a focused child. Enter, zoom, and drill stay with the child.
   bool _owns(FocusNode node, _KeyAction action) {
     if (node.hasPrimaryFocus) return true;
     return switch (action) {

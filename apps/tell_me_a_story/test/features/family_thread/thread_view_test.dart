@@ -253,7 +253,7 @@ void main() {
         .position
         .pixels;
 
-    await tester.binding.setSurfaceSize(const Size(420, 800));
+    await tester.binding.setSurfaceSize(const Size(640, 800));
     await tester.pump();
 
     expect(

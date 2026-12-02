@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/theme/album_theme.dart';
 import '../../data/photos_api.dart';
@@ -70,9 +69,6 @@ const _openReserve = 200.0;
 /// Narrowest slot that still keeps a 4:3 cover readable.
 const _minSlotWidth = 48.0;
 
-/// Phone content column at 390. Wider phone slots keep the sideways card.
-const _phoneColumn = 302.0;
-
 class _StoryCardState extends State<StoryCard> {
   var _coverQuote = false;
 
@@ -97,10 +93,8 @@ class _StoryCardState extends State<StoryCard> {
 
   @override
   Widget build(BuildContext context) {
-    final width = math.max(0.0, columnWidth - (phone ? 0 : _cardEdgePad));
-    if (phone && width <= _phoneColumn) {
-      return _phoneCard(context, width);
-    }
+    if (phone) return _phoneCard(context, math.max(0.0, columnWidth));
+    final width = math.max(0.0, columnWidth - _cardEdgePad);
     return Padding(
       padding: const EdgeInsets.only(right: _cardEdgePad),
       child: _row(context, BoxConstraints(maxWidth: width)),
@@ -358,7 +352,6 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
-      onKeyEvent: _keepArrows,
       child: Container(
         key: const Key('open-story-ring'),
         padding: const EdgeInsets.all(2),
@@ -384,17 +377,4 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
       ),
     );
   }
-}
-
-KeyEventResult _keepArrows(FocusNode node, KeyEvent event) {
-  if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-    return KeyEventResult.ignored;
-  }
-  return switch (event.logicalKey) {
-    LogicalKeyboardKey.arrowUp ||
-    LogicalKeyboardKey.arrowDown ||
-    LogicalKeyboardKey.arrowLeft ||
-    LogicalKeyboardKey.arrowRight => KeyEventResult.handled,
-    _ => KeyEventResult.ignored,
-  };
 }
