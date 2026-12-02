@@ -174,7 +174,21 @@ void main() {
     },
   );
 
-  testWidgets('arrow keys step the beat while Open story is focused', (
+  testWidgets('arrow keys do nothing while a card control has focus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_plain(_pair()));
+    await tester.pumpAndSettle();
+    await _tab(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+
+    expect(_buttonFocused(tester), isTrue);
+    expectOnFocusLine(tester, 'Newest');
+  });
+
+  testWidgets('End from Open story lands on the last beat and returns focus', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -191,13 +205,14 @@ void main() {
     await _tab(tester);
     expect(_buttonFocused(tester), isTrue);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+
+    expectOnFocusLine(tester, 'Newest');
+    expect(_threadFocused(tester), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Mid');
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
-    expectOnFocusLine(tester, 'Newest');
   });
 
   testWidgets('thread keys still fire when the thread has focus', (

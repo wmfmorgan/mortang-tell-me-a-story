@@ -265,6 +265,14 @@ void main() {
       tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
       closeTo(pixels, 0.5),
     );
+
+    await tester.binding.setSurfaceSize(const Size(420, 800));
+    await tester.pump();
+
+    expect(
+      tester.getSize(find.widgetWithText(ThreadBeatTile, anchorTitle)).height,
+      isNot(closeTo(before, 1)),
+    );
   });
 
   testWidgets(

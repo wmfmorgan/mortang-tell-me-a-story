@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/album_theme.dart';
 import '../../data/photos_api.dart';
@@ -352,6 +353,7 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
+      onKeyEvent: _keepArrows,
       child: Container(
         key: const Key('open-story-ring'),
         padding: const EdgeInsets.all(2),
@@ -377,4 +379,17 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
       ),
     );
   }
+}
+
+KeyEventResult _keepArrows(FocusNode node, KeyEvent event) {
+  if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+    return KeyEventResult.ignored;
+  }
+  return switch (event.logicalKey) {
+    LogicalKeyboardKey.arrowUp ||
+    LogicalKeyboardKey.arrowDown ||
+    LogicalKeyboardKey.arrowLeft ||
+    LogicalKeyboardKey.arrowRight => KeyEventResult.handled,
+    _ => KeyEventResult.ignored,
+  };
 }
