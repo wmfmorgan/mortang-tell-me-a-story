@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/family_thread_density.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
+import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
@@ -126,6 +127,59 @@ void main() {
     );
     await tester.pumpAndSettle();
     _expectCentred(tester, 'Newest');
+  });
+
+  testWidgets('one decade label sits in the 56pt landmark row', (tester) async {
+    final stories = [
+      _story('old', 1982, 'Old'),
+      _story('mid', 1994, 'Mid'),
+      _story('new', 2004, 'Newest'),
+    ];
+    await tester.pumpWidget(_host(stories, focusStoryId: 'mid'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1990s'), findsOneWidget);
+    final label = tester.widget<Text>(find.text('1990s'));
+    expect(label.style?.fontSize, 28);
+    expect(label.style?.fontStyle, FontStyle.italic);
+    final mark = find.byKey(const ValueKey('landmark-1990'));
+    expect(tester.getSize(mark).height, 56);
+    final above = tester.getRect(find.widgetWithText(ThreadBeatTile, 'Old'));
+    final below = tester.getRect(find.widgetWithText(ThreadBeatTile, 'Mid'));
+    expect(below.top - above.bottom, greaterThanOrEqualTo(56));
+  });
+
+  testWidgets('phone decade label and card sit in the 302 column', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    const title = 'Summer at Cedar Creek';
+    await tester.pumpWidget(
+      _host([
+        _story('old', 2003, 'Older'),
+        _story('now', 2014, title),
+      ], focusStoryId: 'now'),
+    );
+    await tester.pumpAndSettle();
+
+    final view = tester.getRect(find.byType(ThreadView));
+    final label = tester.getRect(find.text('2010s'));
+    expect(find.text('2010s'), findsOneWidget);
+    expect(label.left - view.left, closeTo(72, 1));
+    expect(label.right, lessThanOrEqualTo(view.right));
+
+    final card = tester.getRect(find.byType(StoryCard));
+    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.width, closeTo(302, 1));
+    expect(card.right, closeTo(view.right - 16, 1));
+    final text = tester.widget<Text>(find.text(title));
+    final painter = TextPainter(
+      text: TextSpan(text: title, style: text.style),
+      maxLines: text.maxLines,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: tester.getSize(find.text(title)).width);
+    expect(painter.didExceedMaxLines, isFalse);
   });
 
   testWidgets(

@@ -20,6 +20,7 @@ class StoryCard extends StatefulWidget {
     required this.ink,
     required this.columnWidth,
     required this.semanticsLabel,
+    this.phone = false,
     this.moreLabel,
     this.showBody = false,
     this.onYear,
@@ -35,6 +36,9 @@ class StoryCard extends StatefulWidget {
 
   /// Width of the side column the card is laid out in.
   final double columnWidth;
+
+  /// Phone lays the title across the column instead of beside the art.
+  final bool phone;
   final String semanticsLabel;
   final String? moreLabel;
   final bool showBody;
@@ -66,12 +70,16 @@ const _openReserve = 200.0;
 /// Narrowest slot that still keeps a 4:3 cover readable.
 const _minSlotWidth = 48.0;
 
+/// Phone content column at 390. Wider phone slots keep the sideways card.
+const _phoneColumn = 302.0;
+
 class _StoryCardState extends State<StoryCard> {
   var _coverQuote = false;
 
   Story get story => widget.story;
   Color get ink => widget.ink;
   double get columnWidth => widget.columnWidth;
+  bool get phone => widget.phone;
   String get semanticsLabel => widget.semanticsLabel;
   String? get moreLabel => widget.moreLabel;
   bool get showBody => widget.showBody;
@@ -89,10 +97,32 @@ class _StoryCardState extends State<StoryCard> {
 
   @override
   Widget build(BuildContext context) {
-    final width = math.max(0.0, columnWidth - _cardEdgePad);
+    final width = math.max(0.0, columnWidth - (phone ? 0 : _cardEdgePad));
+    if (phone && width <= _phoneColumn) {
+      return _phoneCard(context, width);
+    }
     return Padding(
       padding: const EdgeInsets.only(right: _cardEdgePad),
       child: _row(context, BoxConstraints(maxWidth: width)),
+    );
+  }
+
+  Widget _phoneCard(BuildContext context, double width) {
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(height: width * 3 / 4, child: _art()),
+          _copy(context),
+          if (onOpen != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: _OpenStoryButton(onPressed: onOpen!),
+            ),
+        ],
+      ),
     );
   }
 
@@ -209,7 +239,7 @@ class _StoryCardState extends State<StoryCard> {
     return threadTap(
       Text(
         title,
-        maxLines: showBody ? 3 : 1,
+        maxLines: phone || showBody ? 3 : 1,
         overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(color: ink),
       ),

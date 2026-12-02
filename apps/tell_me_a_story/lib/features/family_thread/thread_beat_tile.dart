@@ -21,6 +21,7 @@ class ThreadBeatTile extends StatelessWidget {
     required this.beat,
     required this.focusStoryId,
     required this.columnWidth,
+    this.phone = false,
     this.distance = 0,
     this.ringToken = 0,
     this.onBeat,
@@ -37,6 +38,9 @@ class ThreadBeatTile extends StatelessWidget {
 
   /// Side column width passed to the focused card.
   final double columnWidth;
+
+  /// Phone column: the card fills from 72 to 16 short of the right edge.
+  final bool phone;
   final int distance;
   final int ringToken;
   final void Function({required bool focused})? onBeat;
@@ -83,6 +87,7 @@ class ThreadBeatTile extends StatelessWidget {
       StoryBeat(:final story) when distance == 0 => StoryCard(
         story: story,
         columnWidth: columnWidth,
+        phone: phone,
         ink: ink,
         semanticsLabel: _label(),
         showBody: true,
@@ -119,6 +124,7 @@ class ThreadBeatTile extends StatelessWidget {
     return StoryCard(
       story: card,
       columnWidth: columnWidth,
+      phone: phone,
       ink: ink,
       semanticsLabel: _storyLabel(year.year, card),
       moreLabel: onMore == null ? null : _yearMore(year, card),

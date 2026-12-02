@@ -96,6 +96,35 @@ void main() {
 
     expectOnFocusLine(tester, 'Tractor');
   });
+
+  testWidgets('arrow keys step years in chronological order', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        ThreadStories([
+          threadStory('a', 1991, 'Y1991'),
+          threadStory('b', 1998, 'Y1998'),
+          threadStory('c', 2003, 'Y2003'),
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expectOnFocusLine(tester, 'Y2003');
+    await _key(tester, LogicalKeyboardKey.arrowUp);
+    expectOnFocusLine(tester, 'Y1998');
+    await _key(tester, LogicalKeyboardKey.arrowUp);
+    expectOnFocusLine(tester, 'Y1991');
+    await _key(tester, LogicalKeyboardKey.arrowDown);
+    expectOnFocusLine(tester, 'Y1998');
+    await _key(tester, LogicalKeyboardKey.arrowRight);
+    expectOnFocusLine(tester, 'Y2003');
+    await _key(tester, LogicalKeyboardKey.arrowLeft);
+    expectOnFocusLine(tester, 'Y1998');
+    await _key(tester, LogicalKeyboardKey.arrowLeft);
+    expectOnFocusLine(tester, 'Y1991');
+  });
 }
 
 Future<void> _pumpBeats(WidgetTester tester, {bool animations = true}) async {

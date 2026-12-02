@@ -25,7 +25,12 @@ const threadPhoneBreakpoint = 600.0;
 const _phoneBandWidth = 16.0;
 const _wideBandWidth = 24.0;
 const _phoneLeadWidth = 32.0;
-const _phoneMarkMaxWidth = 160.0;
+
+/// Single-side content column: 72 from the left, 16 short of the right.
+const _phoneContentStart = 72.0;
+const _phoneContentEnd = 16.0;
+const _phoneContentInset =
+    _phoneContentStart - _phoneLeadWidth - _phoneBandWidth;
 const _fadeDuration = Duration(milliseconds: 150);
 
 class ThreadView extends StatefulWidget {
@@ -287,10 +292,8 @@ class _ThreadViewState extends State<ThreadView>
   }
 
   double _columnWidth(double width, bool phone) {
-    // Phone lead plus band, or half the width beside the band: [_BeatRow].
-    final band = phone ? _phoneBandWidth : _wideBandWidth;
-    if (phone) return width - _phoneLeadWidth - band;
-    return (width - band) / 2;
+    if (phone) return width - _phoneContentStart - _phoneContentEnd;
+    return (width - _wideBandWidth) / 2;
   }
 
   List<Widget> _slivers(
@@ -638,18 +641,24 @@ class _ThreadViewState extends State<ThreadView>
     final row = _BeatRow(
       phone: phone,
       index: beatIndex,
-      tile: _tile(beat, beatIndex, columnWidth),
-      mark: _markFor(beat, beatIndex),
+      tile: _tile(beat, beatIndex, columnWidth, phone: phone),
+      mark: const SizedBox.shrink(),
       band: band,
     );
     return KeyedSubtree(key: ValueKey(_beatId(beat)), child: row);
   }
 
-  Widget _tile(ThreadBeat beat, int index, double columnWidth) {
+  Widget _tile(
+    ThreadBeat beat,
+    int index,
+    double columnWidth, {
+    required bool phone,
+  }) {
     final focused = index == _focusIndex;
     final onBeat = widget.onBeat;
     return ThreadBeatTile(
       beat: beat,
+      phone: phone,
       columnWidth: columnWidth,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),
@@ -666,16 +675,6 @@ class _ThreadViewState extends State<ThreadView>
           ? () => widget.onMore!(beat)
           : null,
     );
-  }
-
-  Widget _markFor(ThreadBeat beat, int index) {
-    return switch (beat) {
-      DecadeBeat() => const SizedBox.shrink(),
-      YearBeat() || StoryBeat() =>
-        _startsDecade(_beats, index)
-            ? _decadeMark(threadDecadeOfYear(_yearOf(beat)))
-            : const SizedBox.shrink(),
-    };
   }
 }
 
@@ -740,17 +739,18 @@ class _BeatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final leading = phone
-        ? SizedBox(
-            width: _phoneLeadWidth,
-            child: OverflowBox(
-              maxWidth: _phoneMarkMaxWidth,
-              alignment: Alignment.centerRight,
-              child: mark,
-            ),
-          )
+        ? const SizedBox(width: _phoneLeadWidth)
         : Expanded(child: index.isEven ? tile : mark);
     final trailing = phone
-        ? Expanded(child: tile)
+        ? Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: _phoneContentInset,
+                right: _phoneContentEnd,
+              ),
+              child: tile,
+            ),
+          )
         : Expanded(child: index.isEven ? mark : tile);
     return IntrinsicHeight(
       child: Row(
@@ -783,7 +783,10 @@ class _LandmarkRow extends StatelessWidget {
         : Expanded(child: contentOnLeft ? const SizedBox.shrink() : label);
     final trailing = phone
         ? Expanded(
-            child: Align(alignment: Alignment.centerLeft, child: label),
+            child: Padding(
+              padding: const EdgeInsets.only(left: _phoneContentInset),
+              child: Align(alignment: Alignment.centerLeft, child: label),
+            ),
           )
         : Expanded(child: contentOnLeft ? label : const SizedBox.shrink());
     return SizedBox(
@@ -838,32 +841,5 @@ String _beatId(ThreadBeat beat) {
     DecadeBeat(:final decadeStart) => 'd$decadeStart',
     YearBeat(:final year) => 'y$year',
     StoryBeat(:final story) => story.id,
-  };
-}
-
-Widget _decadeMark(int decade) {
-  return Builder(
-    builder: (context) => ExcludeSemantics(
-      child: Text(
-        '${decade}s',
-        maxLines: 1,
-        style: Theme.of(context).textTheme.headlineLarge
-            ?.copyWith(fontSize: 40, height: 1, color: albumInkDim),
-      ),
-    ),
-  );
-}
-
-bool _startsDecade(List<ThreadBeat> beats, int index) {
-  if (index == 0) return true;
-  return threadDecadeOfYear(_yearOf(beats[index])) !=
-      threadDecadeOfYear(_yearOf(beats[index - 1]));
-}
-
-int _yearOf(ThreadBeat beat) {
-  return switch (beat) {
-    YearBeat(:final year) => year,
-    StoryBeat(:final story) => story.publishedStart.year,
-    DecadeBeat(:final decadeStart) => decadeStart,
   };
 }
