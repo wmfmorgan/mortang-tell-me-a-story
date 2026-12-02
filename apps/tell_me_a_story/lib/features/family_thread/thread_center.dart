@@ -30,3 +30,31 @@ abstract final class ThreadCenter {
     return ((center - inset - extent / 2) / extent).round().clamp(0, count - 1);
   }
 }
+
+/// Sub-pixel gap. Corrections, reveal retargets, and nearest-row ties
+/// ignore anything smaller.
+const threadPixelEpsilon = 0.5;
+
+/// Same threshold as [threadPixelEpsilon]. The name marks a nearest-row tie.
+const _tiePx = threadPixelEpsilon;
+
+/// Nearest eligible row.
+int nearestOnScreen({
+  required List<({int index, double centerY})> built,
+  required double focusLineY,
+  required bool Function(int index) eligible,
+}) {
+  var best = -1;
+  var bestDistance = double.infinity;
+  for (final row in built) {
+    if (!eligible(row.index)) continue;
+    final distance = (row.centerY - focusLineY).abs();
+    if (distance < bestDistance) {
+      best = row.index;
+      bestDistance = distance;
+    } else if (row.index > best && (distance - bestDistance).abs() <= _tiePx) {
+      best = row.index;
+    }
+  }
+  return best;
+}

@@ -50,14 +50,28 @@ class _ThreadKeyboardState extends State<ThreadKeyboard> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
     final action = _keyAction(
       key: event.logicalKey,
       controlOrMeta: keys.isControlPressed || keys.isMetaPressed,
     );
-    if (action == null || !_run(action)) return KeyEventResult.ignored;
+    if (action == null || !_owns(node, action) || !_run(action)) {
+      return KeyEventResult.ignored;
+    }
+    if (!node.hasPrimaryFocus) _focus.requestFocus();
     return KeyEventResult.handled;
+  }
+
+  // Navigation keys win over a focused child. Enter, zoom, and drill stay with the child.
+  bool _owns(FocusNode node, _KeyAction action) {
+    if (node.hasPrimaryFocus) return true;
+    return switch (action) {
+      _KeyAction.previous ||
+      _KeyAction.next ||
+      _KeyAction.first ||
+      _KeyAction.last => true,
+      _ => false,
+    };
   }
 
   bool _run(_KeyAction action) {
@@ -129,6 +143,8 @@ final _zoomKeys = <LogicalKeyboardKey>{
 final _actions = <LogicalKeyboardKey, _KeyAction>{
   LogicalKeyboardKey.arrowUp: _KeyAction.previous,
   LogicalKeyboardKey.arrowDown: _KeyAction.next,
+  LogicalKeyboardKey.arrowLeft: _KeyAction.previous,
+  LogicalKeyboardKey.arrowRight: _KeyAction.next,
   LogicalKeyboardKey.home: _KeyAction.first,
   LogicalKeyboardKey.end: _KeyAction.last,
   LogicalKeyboardKey.equal: _KeyAction.finer,
