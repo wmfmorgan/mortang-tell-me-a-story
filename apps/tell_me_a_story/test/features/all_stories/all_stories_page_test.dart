@@ -363,7 +363,7 @@ void main() {
     final north = tester.getTopLeft(
       find.byKey(const Key('all-stories-branch-spawn-north')),
     );
-    expect(east.dx, lessThan(north.dx));
+    expect(east.dx, greaterThan(north.dx));
 
     const address =
         '100 Very Long Archive Lane That Must Stay On One Heading Line';

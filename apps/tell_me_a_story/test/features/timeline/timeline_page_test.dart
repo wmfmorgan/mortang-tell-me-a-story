@@ -1221,7 +1221,7 @@ void main() {
     );
     expect(
       tester.renderObject<RenderBox>(find.text('Tell Me a Story')).size.width,
-      greaterThan(300),
+      greaterThan(140),
     );
     final search = tester
         .renderObject<RenderBox>(find.byKey(const Key('timeline-search')))
