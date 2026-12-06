@@ -54,6 +54,7 @@ void main() {
 
     expect(find.byType(Image), findsNWidgets(3));
     expect(find.text('+2'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('+2')).style?.fontSize, 13);
   });
 
   testWidgets('fan alt reads Picnic, 5 photos', (tester) async {

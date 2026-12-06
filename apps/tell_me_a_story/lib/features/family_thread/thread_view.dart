@@ -19,6 +19,8 @@ import 'thread_keyboard.dart';
 import 'thread_photo_cache.dart';
 import 'thread_filter.dart';
 import 'thread_pointer_handler.dart';
+import 'thread_row_metrics.dart'
+    show threadContentLead, threadLandmarkFont, threadPhoneTail;
 import 'thread_rows.dart';
 
 const threadPhoneBreakpoint = 600.0;
@@ -27,8 +29,8 @@ const _wideBandWidth = 24.0;
 const _phoneLeadWidth = 32.0;
 
 /// Single-side content column: 72 from the left, 16 short of the right.
-const _phoneContentStart = 72.0;
-const _phoneContentEnd = 16.0;
+const _phoneContentStart = threadContentLead;
+const _phoneContentEnd = threadPhoneTail;
 const _phoneContentInset =
     _phoneContentStart - _phoneLeadWidth - _phoneBandWidth;
 const _fadeDuration = Duration(milliseconds: 150);
@@ -808,9 +810,8 @@ class _LandmarkLabel extends StatelessWidget {
       child: Text(
         '${decade}s',
         maxLines: 1,
-        // TODO(#285): take this Newsreader italic from thread_row_metrics.dart.
         style: GoogleFonts.newsreader(
-          fontSize: 28,
+          fontSize: threadLandmarkFont,
           fontStyle: FontStyle.italic,
           height: 1,
           color: albumInkDim,
