@@ -24,30 +24,50 @@ const albumWhite = Color(0xFFFFFFFF);
 
 const albumCardRadius = 12.0;
 
+typedef AlbumFace = ({String family, int weight, bool italic});
+
+const albumFaces = <AlbumFace>[
+  (family: 'Newsreader', weight: 400, italic: false),
+  (family: 'Newsreader', weight: 400, italic: true),
+  (family: 'Newsreader', weight: 500, italic: false),
+  (family: 'Newsreader', weight: 600, italic: false),
+  (family: 'Newsreader', weight: 700, italic: false),
+  (family: 'Newsreader', weight: 700, italic: true),
+  (family: 'Literata', weight: 300, italic: false),
+  (family: 'Literata', weight: 400, italic: false),
+  (family: 'Literata', weight: 400, italic: true),
+  (family: 'Literata', weight: 500, italic: false),
+  (family: 'Literata', weight: 600, italic: false),
+  (family: 'SourceSans3', weight: 400, italic: false),
+  (family: 'SourceSans3', weight: 400, italic: true),
+  (family: 'SourceSans3', weight: 500, italic: false),
+  (family: 'SourceSans3', weight: 600, italic: false),
+  (family: 'SourceSans3', weight: 700, italic: false),
+];
+
 /// Loads every bundled album face. Call after the binding is up, and await
 /// the result before the first frame so text measurement matches the glyphs.
 Future<void> loadAlbumFonts() async {
   GoogleFonts.config.allowRuntimeFetching = false;
-  GoogleFonts.newsreader();
-  GoogleFonts.newsreader(fontStyle: FontStyle.italic);
-  GoogleFonts.newsreader(fontWeight: FontWeight.w500);
-  GoogleFonts.newsreader(fontWeight: FontWeight.w600);
-  GoogleFonts.newsreader(fontWeight: FontWeight.w700);
-  GoogleFonts.newsreader(
-    fontWeight: FontWeight.w700,
-    fontStyle: FontStyle.italic,
-  );
-  GoogleFonts.literata(fontWeight: FontWeight.w300);
-  GoogleFonts.literata();
-  GoogleFonts.literata(fontStyle: FontStyle.italic);
-  GoogleFonts.literata(fontWeight: FontWeight.w500);
-  GoogleFonts.literata(fontWeight: FontWeight.w600);
-  GoogleFonts.sourceSans3();
-  GoogleFonts.sourceSans3(fontStyle: FontStyle.italic);
-  GoogleFonts.sourceSans3(fontWeight: FontWeight.w500);
-  GoogleFonts.sourceSans3(fontWeight: FontWeight.w600);
-  GoogleFonts.sourceSans3(fontWeight: FontWeight.w700);
+  for (final face in albumFaces) {
+    _loadAlbumFace(face);
+  }
   await GoogleFonts.pendingFonts();
+}
+
+void _loadAlbumFace(AlbumFace face) {
+  final weight = FontWeight.values[(face.weight ~/ 100) - 1];
+  final style = face.italic ? FontStyle.italic : FontStyle.normal;
+  switch (face.family) {
+    case 'Newsreader':
+      GoogleFonts.newsreader(fontWeight: weight, fontStyle: style);
+    case 'Literata':
+      GoogleFonts.literata(fontWeight: weight, fontStyle: style);
+    case 'SourceSans3':
+      GoogleFonts.sourceSans3(fontWeight: weight, fontStyle: style);
+    default:
+      throw StateError('unknown family ${face.family}');
+  }
 }
 
 ColorScheme albumColorScheme() {

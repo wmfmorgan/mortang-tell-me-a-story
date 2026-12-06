@@ -376,7 +376,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('search-add-decade')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1990s'));
+    await tester.tap(find.widgetWithText(TextButton, '1990s'));
     await tester.pumpAndSettle();
     expect(find.text('1980s–1990s'), findsOneWidget);
     expect(search.last?.decades, [1980, 1990]);

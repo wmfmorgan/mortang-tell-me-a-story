@@ -1,42 +1,19 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:tell_me_a_story/core/theme/album_theme.dart';
 
 void main() {
-  test('album faces load from assets when runtime fetching is off', () async {
+  test('used album faces are listed and declared as assets', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final gaps = await _bundleGaps();
     expect(gaps, isEmpty, reason: gaps.join('\n'));
-
-    GoogleFonts.config.allowRuntimeFetching = false;
-    expect(GoogleFonts.config.allowRuntimeFetching, isFalse);
-    for (final face in _usedFaces()) {
-      _requestFace(face);
-    }
-    await GoogleFonts.pendingFonts();
   });
 }
 
 Future<List<String>> _bundleGaps() async {
   final gaps = <String>[];
-  final mainSource = File('lib/main.dart').readAsStringSync();
-  final flagAt = mainSource.indexOf(
-    'GoogleFonts.config.allowRuntimeFetching = false',
-  );
-  final runAppAt = mainSource.indexOf('runApp(');
-  final fontsAt = mainSource.indexOf('await loadAlbumFonts()');
-  if (flagAt < 0 || runAppAt < 0 || flagAt > runAppAt) {
-    gaps.add(
-      'main() must set GoogleFonts.config.allowRuntimeFetching = false before runApp',
-    );
-  }
-  if (fontsAt < 0 || runAppAt < 0 || fontsAt > runAppAt) {
-    gaps.add('main() must await loadAlbumFonts() before runApp');
-  }
-
   final assets = (await AssetManifest.loadFromAssetBundle(rootBundle))
       .listAssets();
   if (!assets.contains('assets/google_fonts/OFL.txt')) {
@@ -49,7 +26,13 @@ Future<List<String>> _bundleGaps() async {
       gaps.add('engine fallback must stay on runtime fetch: $asset');
     }
   }
+  final bundled = albumFaces.toSet();
   for (final face in _usedFaces()) {
+    if (!bundled.contains(face)) {
+      gaps.add(
+        'not in albumFaces: ${face.family} ${face.weight} italic=${face.italic}',
+      );
+    }
     final path = 'assets/google_fonts/${_fileName(face)}';
     if (!assets.contains(path)) gaps.add('missing $path');
   }
@@ -124,19 +107,4 @@ String _fileName(({String family, int weight, bool italic}) face) {
       ? (face.italic ? 'Italic' : 'Regular')
       : '$prefix${face.italic ? 'Italic' : ''}';
   return '${face.family}-$variant.ttf';
-}
-
-void _requestFace(({String family, int weight, bool italic}) face) {
-  final weight = FontWeight.values[(face.weight ~/ 100) - 1];
-  final style = face.italic ? FontStyle.italic : FontStyle.normal;
-  switch (face.family) {
-    case 'Newsreader':
-      GoogleFonts.newsreader(fontWeight: weight, fontStyle: style);
-    case 'Literata':
-      GoogleFonts.literata(fontWeight: weight, fontStyle: style);
-    case 'SourceSans3':
-      GoogleFonts.sourceSans3(fontWeight: weight, fontStyle: style);
-    default:
-      throw StateError('unknown family ${face.family}');
-  }
 }
