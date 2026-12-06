@@ -24,6 +24,32 @@ const albumWhite = Color(0xFFFFFFFF);
 
 const albumCardRadius = 12.0;
 
+/// Loads every bundled album face. Call after the binding is up, and await
+/// the result before the first frame so text measurement matches the glyphs.
+Future<void> loadAlbumFonts() async {
+  GoogleFonts.config.allowRuntimeFetching = false;
+  GoogleFonts.newsreader();
+  GoogleFonts.newsreader(fontStyle: FontStyle.italic);
+  GoogleFonts.newsreader(fontWeight: FontWeight.w500);
+  GoogleFonts.newsreader(fontWeight: FontWeight.w600);
+  GoogleFonts.newsreader(fontWeight: FontWeight.w700);
+  GoogleFonts.newsreader(
+    fontWeight: FontWeight.w700,
+    fontStyle: FontStyle.italic,
+  );
+  GoogleFonts.literata(fontWeight: FontWeight.w300);
+  GoogleFonts.literata();
+  GoogleFonts.literata(fontStyle: FontStyle.italic);
+  GoogleFonts.literata(fontWeight: FontWeight.w500);
+  GoogleFonts.literata(fontWeight: FontWeight.w600);
+  GoogleFonts.sourceSans3();
+  GoogleFonts.sourceSans3(fontStyle: FontStyle.italic);
+  GoogleFonts.sourceSans3(fontWeight: FontWeight.w500);
+  GoogleFonts.sourceSans3(fontWeight: FontWeight.w600);
+  GoogleFonts.sourceSans3(fontWeight: FontWeight.w700);
+  await GoogleFonts.pendingFonts();
+}
+
 ColorScheme albumColorScheme() {
   return const ColorScheme.light(
     primary: albumTerracotta,

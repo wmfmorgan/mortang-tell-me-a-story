@@ -27,10 +27,14 @@ Future<List<String>> _bundleGaps() async {
     'GoogleFonts.config.allowRuntimeFetching = false',
   );
   final runAppAt = mainSource.indexOf('runApp(');
+  final fontsAt = mainSource.indexOf('await loadAlbumFonts()');
   if (flagAt < 0 || runAppAt < 0 || flagAt > runAppAt) {
     gaps.add(
       'main() must set GoogleFonts.config.allowRuntimeFetching = false before runApp',
     );
+  }
+  if (fontsAt < 0 || runAppAt < 0 || fontsAt > runAppAt) {
+    gaps.add('main() must await loadAlbumFonts() before runApp');
   }
 
   final assets = (await AssetManifest.loadFromAssetBundle(rootBundle))
