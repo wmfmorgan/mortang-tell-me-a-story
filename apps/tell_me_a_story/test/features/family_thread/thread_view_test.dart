@@ -5,10 +5,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/family_thread_density.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
+import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
+import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -333,6 +335,285 @@ void main() {
     expect(find.text('S500', skipOffstage: false), findsNothing);
     expect(built, lessThan(40));
   });
+
+  testWidgets('settle collapses old and expands new in one 200ms ease-out', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host([
+        _story('a', 1989, 'Nineteen'),
+        _story('b', 1996, 'Ninety'),
+      ], focusStoryId: 'a'),
+    );
+    await tester.pumpAndSettle();
+    final collapsed = _rowHeight(tester, 'y1996');
+
+    await _dragUntil(tester, () {
+      return _lineOutsideRow(tester, 'y1989') &&
+          _closerToLine(tester, 'Ninety', 'Nineteen');
+    });
+    await _elapse(tester, 200);
+    await tester.pump(const Duration(milliseconds: 32));
+
+    _expectOnLine(tester, 'Ninety');
+    expect(_rowHeight(tester, 'y1989'), closeTo(collapsed, 0.5));
+    expect(_card(tester, 'y1996'), findsOneWidget);
+    expect(_medallion(tester, 'y1989'), findsOneWidget);
+    final centre = _tileCenter(tester, 'Ninety');
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(_tileCenter(tester, 'Ninety'), closeTo(centre, 0.5));
+
+    await tester.pumpWidget(
+      _host(
+        _readPair(),
+        focusStoryId: 'old',
+        density: FamilyThreadDensity.read,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final from = _rowHeight(tester, 'old');
+    final to = _rowHeight(tester, 'new');
+    expect(from, greaterThan(to + 8));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final mid = _rowHeight(tester, 'old');
+    expect(mid, lessThan(from - 0.5));
+    expect(mid, greaterThan(to + 0.5));
+    expect((from - mid) / (from - to), greaterThan(0.6));
+
+    await _elapse(tester, 100);
+    await tester.pump(const Duration(milliseconds: 32));
+    _expectOnLine(tester, 'Ninety');
+    expect(_rowHeight(tester, 'old'), closeTo(to, 0.5));
+    expect(_rowHeight(tester, 'new'), closeTo(from, 0.5));
+  });
+
+  testWidgets('no row changes height during a drag', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        _readPair(),
+        focusStoryId: 'old',
+        density: FamilyThreadDensity.read,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final oldHeight = _rowHeight(tester, 'old');
+    final newHeight = _rowHeight(tester, 'new');
+
+    final gesture = await tester.startGesture(_scrollCenter(tester));
+    await gesture.moveBy(const Offset(0, -80));
+    await tester.pump(const Duration(milliseconds: 40));
+    await gesture.moveBy(const Offset(0, -40));
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(_rowHeight(tester, 'old'), closeTo(oldHeight, 0.5));
+    expect(_rowHeight(tester, 'new'), closeTo(newHeight, 0.5));
+    expect(_cardFor(tester, 'old'), findsOneWidget);
+    await gesture.up();
+  });
+
+  testWidgets('grabbing during a settle freezes row heights', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        _readPair(),
+        focusStoryId: 'old',
+        density: FamilyThreadDensity.read,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final from = _rowHeight(tester, 'old');
+    final to = _rowHeight(tester, 'new');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    final mid = _rowHeight(tester, 'old');
+    expect(mid, lessThan(from - 0.5));
+    expect(mid, greaterThan(to + 0.5));
+
+    final gesture = await tester.startGesture(_scrollCenter(tester));
+    await gesture.moveBy(const Offset(0, -24));
+    await tester.pump();
+    final frozenOld = _rowHeight(tester, 'old');
+    final frozenNew = _rowHeight(tester, 'new');
+    await tester.pump(const Duration(milliseconds: 160));
+
+    expect(_rowHeight(tester, 'old'), closeTo(frozenOld, 0.5));
+    expect(_rowHeight(tester, 'new'), closeTo(frozenNew, 0.5));
+    await gesture.up();
+  });
+
+  testWidgets(
+    'focus line inside the expanded row keeps that beat and recentres',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      await tester.pumpWidget(
+        _host(
+          [
+            _story(
+              'old',
+              1996,
+              'Nineteen',
+              body:
+                  'The lane was long and the tractor was older than the gate.',
+            ),
+            _story('new', 1998, 'Ninety'),
+          ],
+          focusStoryId: 'old',
+          density: FamilyThreadDensity.read,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final focused = _rowHeight(tester, 'old');
+      final other = _rowHeight(tester, 'new');
+
+      await _dragUntil(tester, () {
+        return !_lineOutsideRow(tester, 'old') &&
+            _closerToLine(tester, 'Ninety', 'Nineteen');
+      });
+      await _elapse(tester, 200);
+      await tester.pump(const Duration(milliseconds: 16));
+
+      _expectOnLine(tester, 'Nineteen');
+      expect(_rowHeight(tester, 'old'), closeTo(focused, 0.5));
+      expect(_rowHeight(tester, 'new'), closeTo(other, 0.5));
+      expect(_cardFor(tester, 'old'), findsOneWidget);
+    },
+  );
+
+  testWidgets('reduced motion settles in one frame', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        _readPair(),
+        focusStoryId: 'old',
+        density: FamilyThreadDensity.read,
+        animations: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final expanded = _rowHeight(tester, 'old');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+
+    _expectOnLine(tester, 'Ninety');
+    expect(_rowHeight(tester, 'new'), closeTo(expanded, 0.5));
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('arrow down runs the same settle and ends expanded and centred', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host([
+        _story('a', 1989, 'Nineteen'),
+        _story('b', 1996, 'Ninety'),
+      ], focusStoryId: 'a'),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await _elapse(tester, 200);
+    await tester.pump(const Duration(milliseconds: 16));
+
+    _expectOnLine(tester, 'Ninety');
+    expect(_card(tester, 'y1996'), findsOneWidget);
+    expect(_medallion(tester, 'y1989'), findsOneWidget);
+  });
+
+  testWidgets('does not snap during an active drag', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host([
+        _story('old', 1980, 'Old'),
+        _story('mid', 1996, 'Mid'),
+        _story('new', 2004, 'Newest'),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    final start = _pixels(tester);
+
+    final gesture = await tester.startGesture(_scrollCenter(tester));
+    await gesture.moveBy(const Offset(0, 48));
+    await tester.pump();
+    final held = _pixels(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(held, isNot(closeTo(start, 8)));
+    expect(_pixels(tester), closeTo(held, 0.5));
+    await gesture.up();
+  });
+
+  testWidgets('stitch ring drawn once then static across a settle', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host([
+        _story('a', 1989, 'Nineteen'),
+        _story('b', 1996, 'Ninety'),
+      ], focusStoryId: 'a'),
+    );
+    await tester.pump();
+    expect(find.byType(StitchRing), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(find.byType(StitchRing), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(StitchRing), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+
+    await tester.pump(const Duration(milliseconds: 201));
+    await tester.pump();
+    expect(find.byType(StitchRing), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('no Opacity widget in the thread subtree during a settle', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        _readPair(),
+        focusStoryId: 'old',
+        density: FamilyThreadDensity.read,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(
+      find.descendant(
+        of: find.byType(ThreadView),
+        matching: find.byType(Opacity),
+      ),
+      findsNothing,
+    );
+  });
 }
 
 Future<({int frames, int ms, bool centred})> _framesUntilCentred(
@@ -382,9 +663,17 @@ Widget _host(
   List<Story> stories, {
   String? focusStoryId,
   FamilyThreadDensity density = FamilyThreadDensity.browse,
+  bool animations = true,
 }) {
   return MaterialApp(
     theme: albumTheme(),
+    builder: (context, child) {
+      if (animations) return child!;
+      return MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      );
+    },
     home: Scaffold(
       body: ThreadView(
         stories: stories,
@@ -393,6 +682,97 @@ Widget _host(
       ),
     ),
   );
+}
+
+List<Story> _readPair() {
+  return [
+    _story(
+      'old',
+      1989,
+      'Nineteen',
+      body: 'The lane was long and the tractor was older than the gate.',
+    ),
+    _story(
+      'new',
+      1996,
+      'Ninety',
+      body: 'Rain on the roof and a new tractor in the yard.',
+    ),
+  ];
+}
+
+double _rowHeight(WidgetTester tester, String key) {
+  return tester.getSize(find.byKey(ValueKey(key))).height;
+}
+
+double _tileCenter(WidgetTester tester, String text) {
+  return tester.getRect(find.widgetWithText(ThreadBeatTile, text)).center.dy;
+}
+
+void _expectOnLine(WidgetTester tester, String text) {
+  final view = tester.getRect(find.byType(ThreadView));
+  expect(_tileCenter(tester, text), closeTo(view.center.dy, 0.5));
+}
+
+Finder _card(WidgetTester tester, String key) {
+  return find.descendant(
+    of: find.byKey(ValueKey(key)),
+    matching: find.byType(StoryCard),
+  );
+}
+
+Finder _cardFor(WidgetTester tester, String key) => _card(tester, key);
+
+Finder _medallion(WidgetTester tester, String key) {
+  return find.descendant(
+    of: find.byKey(ValueKey(key)),
+    matching: find.byType(YearMedallion),
+  );
+}
+
+Offset _scrollCenter(WidgetTester tester) {
+  return tester.getCenter(find.byType(Scrollable));
+}
+
+double _pixels(WidgetTester tester) {
+  return tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+}
+
+bool _lineOutsideRow(WidgetTester tester, String key) {
+  final line = tester.getRect(find.byType(ThreadView)).center.dy;
+  final row = tester.getRect(find.byKey(ValueKey(key)));
+  return line < row.top || line > row.bottom;
+}
+
+bool _closerToLine(WidgetTester tester, String candidate, String current) {
+  final line = tester.getRect(find.byType(ThreadView)).center.dy;
+  final next = (_tileCenter(tester, candidate) - line).abs();
+  final held = (_tileCenter(tester, current) - line).abs();
+  return next < held;
+}
+
+Future<void> _elapse(WidgetTester tester, int milliseconds) async {
+  var left = milliseconds;
+  while (left > 0) {
+    final slice = left < 16 ? left : 16;
+    await tester.pump(Duration(milliseconds: slice));
+    left -= slice;
+  }
+}
+
+Future<void> _dragUntil(WidgetTester tester, bool Function() done) async {
+  final gesture = await tester.startGesture(_scrollCenter(tester));
+  var found = false;
+  for (var step = 0; step < 40 && !done(); step++) {
+    await gesture.moveBy(const Offset(0, -8));
+    await tester.pump(const Duration(milliseconds: 16));
+    found = done();
+  }
+  expect(found, isTrue, reason: 'drag never reached the target beat');
+  await gesture.moveBy(Offset.zero);
+  await tester.pump(const Duration(milliseconds: 80));
+  await gesture.up();
+  await tester.pump();
 }
 
 Widget _readHost(List<Story> stories, {required TextScaler textScaler}) {
