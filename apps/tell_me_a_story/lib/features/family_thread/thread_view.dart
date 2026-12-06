@@ -33,6 +33,7 @@ const _phoneContentEnd = 16.0;
 const _phoneContentInset =
     _phoneContentStart - _phoneLeadWidth - _phoneBandWidth;
 const _fadeDuration = Duration(milliseconds: 150);
+const _settleDuration = Duration(milliseconds: 200);
 
 class ThreadView extends StatefulWidget {
   const ThreadView({
@@ -104,7 +105,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   int? _collapsing;
   double? _collapsingFrom;
   double? _focusFrom;
-  var _revealSpan = const Duration(milliseconds: 200);
+  var _revealSpan = _settleDuration;
 
   @override
   void initState() {
@@ -113,9 +114,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _fade = AnimationController(vsync: this, duration: _fadeDuration, value: 1);
     _settle = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
+      duration: _settleDuration,
       value: 1,
-    );
+    )..addStatusListener(_onSettleDone);
     if (_beats.isEmpty) return;
     _reanchor(target: _beats[_indexOfFocus()]);
   }
@@ -510,12 +511,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     final moved = _onSettled(rowIndex);
-    if (!moved) _resumeSettle();
     if (moved) {
       _revealAfterFrame();
-      return;
+    } else {
+      _resumeSettle();
+      _reveal(rowContext);
     }
-    _reveal(rowContext);
   }
 
   ({int index, double top, double bottom})? _heldFocus(RenderBox view) {
@@ -683,11 +684,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       tile: _tile(beat, beatIndex, columnWidth, phone: phone),
       band: band,
     );
-    final from = _settleFrom(beatIndex);
-    final child = from == null
-        ? row
-        : ThreadSettleSize(animation: _settle, from: from, child: row);
-    return KeyedSubtree(key: ValueKey(_beatId(beat)), child: child);
+    return KeyedSubtree(
+      key: ValueKey(_beatId(beat)),
+      child: ThreadSettleSize(
+        animation: _settle,
+        from: _settleFrom(beatIndex),
+        child: row,
+      ),
+    );
   }
 
   double? _settleFrom(int beatIndex) {
@@ -716,7 +720,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       _clearSettle();
       return;
     }
-    _revealSpan = const Duration(milliseconds: 200);
+    _revealSpan = _settleDuration;
     _settle.value = 0;
     _settle.animateTo(1, duration: _revealSpan, curve: Curves.easeOut);
   }
@@ -728,12 +732,24 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     final left = (1 - _settle.value).clamp(0.0, 1.0);
-    _revealSpan = Duration(milliseconds: (200 * left).round());
+    _revealSpan = _settleDuration * left;
     if (_revealSpan <= Duration.zero) {
       _settle.value = 1;
       return;
     }
     _settle.animateTo(1, duration: _revealSpan, curve: Curves.easeOut);
+  }
+
+  void _onSettleDone(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) return;
+    if (_collapsing == null && _collapsingFrom == null && _focusFrom == null) {
+      return;
+    }
+    setState(() {
+      _collapsing = null;
+      _collapsingFrom = null;
+      _focusFrom = null;
+    });
   }
 
   void _stopSettleForDrag() {

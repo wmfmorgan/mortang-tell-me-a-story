@@ -4,13 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/family_thread_density.dart';
+import 'package:tell_me_a_story/data/photos_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_photo.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
+
+import '../../support/quiet_gateways.dart';
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -348,7 +353,6 @@ void main() {
       ], focusStoryId: 'a'),
     );
     await tester.pumpAndSettle();
-    final collapsed = _rowHeight(tester, 'y1996');
 
     await _dragUntil(tester, () {
       return _lineOutsideRow(tester, 'y1989') &&
@@ -358,13 +362,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 32));
 
     _expectOnLine(tester, 'Ninety');
-    expect(_rowHeight(tester, 'y1989'), closeTo(collapsed, 0.5));
-    expect(_card(tester, 'y1996'), findsOneWidget);
-    expect(_medallion(tester, 'y1989'), findsOneWidget);
+    expect(_card('y1996'), findsOneWidget);
+    expect(_medallion('y1989'), findsOneWidget);
     final centre = _tileCenter(tester, 'Ninety');
     await tester.pump(const Duration(milliseconds: 32));
     expect(_tileCenter(tester, 'Ninety'), closeTo(centre, 0.5));
+  });
 
+  testWidgets('read settle eases heights in one 200ms ease-out', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
     await tester.pumpWidget(
       _host(
         _readPair(),
@@ -392,6 +401,32 @@ void main() {
     expect(_rowHeight(tester, 'new'), closeTo(from, 0.5));
   });
 
+  testWidgets('a photo keeps its state across a settle', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        [
+          _story('a', 1989, 'Nineteen', photo: 'a.jpg'),
+          _story('b', 1996, 'Ninety', photo: 'b.jpg'),
+          _story('c', 2004, 'Later', photo: 'c.jpg'),
+        ],
+        photos: QuietPhotos.new,
+        photoCache: ThreadPhotoCache(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    final photo = tester.state(_photoIn('y2004'));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+
+    expect(tester.state(_photoIn('y2004')), same(photo));
+  });
+
   testWidgets('no row changes height during a drag', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
@@ -414,7 +449,7 @@ void main() {
 
     expect(_rowHeight(tester, 'old'), closeTo(oldHeight, 0.5));
     expect(_rowHeight(tester, 'new'), closeTo(newHeight, 0.5));
-    expect(_cardFor(tester, 'old'), findsOneWidget);
+    expect(_card('old'), findsOneWidget);
     await gesture.up();
   });
 
@@ -448,7 +483,23 @@ void main() {
 
     expect(_rowHeight(tester, 'old'), closeTo(frozenOld, 0.5));
     expect(_rowHeight(tester, 'new'), closeTo(frozenNew, 0.5));
+    var onBeat = _lineInside(tester, 'new');
+    for (var step = 0; step < 40 && !onBeat; step++) {
+      await gesture.moveBy(const Offset(0, -12));
+      await tester.pump();
+      onBeat = _lineInside(tester, 'new');
+    }
+    expect(onBeat, isTrue);
+    expect(_rowHeight(tester, 'old'), closeTo(frozenOld, 0.5));
+    expect(_rowHeight(tester, 'new'), closeTo(frozenNew, 0.5));
     await gesture.up();
+    await tester.pump();
+    await _elapse(tester, 200);
+    await tester.pump(const Duration(milliseconds: 32));
+
+    expect(_rowHeight(tester, 'old'), closeTo(to, 0.5));
+    expect(_rowHeight(tester, 'new'), closeTo(from, 0.5));
+    _expectOnLine(tester, 'Ninety');
   });
 
   testWidgets(
@@ -486,7 +537,7 @@ void main() {
       _expectOnLine(tester, 'Nineteen');
       expect(_rowHeight(tester, 'old'), closeTo(focused, 0.5));
       expect(_rowHeight(tester, 'new'), closeTo(other, 0.5));
-      expect(_cardFor(tester, 'old'), findsOneWidget);
+      expect(_card('old'), findsOneWidget);
     },
   );
 
@@ -532,8 +583,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
 
     _expectOnLine(tester, 'Ninety');
-    expect(_card(tester, 'y1996'), findsOneWidget);
-    expect(_medallion(tester, 'y1989'), findsOneWidget);
+    expect(_card('y1996'), findsOneWidget);
+    expect(_medallion('y1989'), findsOneWidget);
   });
 
   testWidgets('does not snap during an active drag', (tester) async {
@@ -560,9 +611,7 @@ void main() {
     await gesture.up();
   });
 
-  testWidgets('stitch ring drawn once then static across a settle', (
-    tester,
-  ) async {
+  testWidgets('one stitch ring and no frames after the settle', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     await tester.pumpWidget(
@@ -664,6 +713,8 @@ Widget _host(
   String? focusStoryId,
   FamilyThreadDensity density = FamilyThreadDensity.browse,
   bool animations = true,
+  PhotosGateway Function()? photos,
+  ThreadPhotoCache? photoCache,
 }) {
   return MaterialApp(
     theme: albumTheme(),
@@ -679,6 +730,8 @@ Widget _host(
         stories: stories,
         focusStoryId: focusStoryId,
         density: density,
+        photos: photos,
+        photoCache: photoCache,
       ),
     ),
   );
@@ -714,19 +767,24 @@ void _expectOnLine(WidgetTester tester, String text) {
   expect(_tileCenter(tester, text), closeTo(view.center.dy, 0.5));
 }
 
-Finder _card(WidgetTester tester, String key) {
+Finder _card(String key) {
   return find.descendant(
     of: find.byKey(ValueKey(key)),
     matching: find.byType(StoryCard),
   );
 }
 
-Finder _cardFor(WidgetTester tester, String key) => _card(tester, key);
-
-Finder _medallion(WidgetTester tester, String key) {
+Finder _medallion(String key) {
   return find.descendant(
     of: find.byKey(ValueKey(key)),
     matching: find.byType(YearMedallion),
+  );
+}
+
+Finder _photoIn(String key) {
+  return find.descendant(
+    of: find.byKey(ValueKey(key)),
+    matching: find.byType(ThreadPhoto),
   );
 }
 
@@ -738,10 +796,14 @@ double _pixels(WidgetTester tester) {
   return tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
 }
 
-bool _lineOutsideRow(WidgetTester tester, String key) {
+bool _lineInside(WidgetTester tester, String key) {
   final line = tester.getRect(find.byType(ThreadView)).center.dy;
   final row = tester.getRect(find.byKey(ValueKey(key)));
-  return line < row.top || line > row.bottom;
+  return line >= row.top && line <= row.bottom;
+}
+
+bool _lineOutsideRow(WidgetTester tester, String key) {
+  return !_lineInside(tester, key);
 }
 
 bool _closerToLine(WidgetTester tester, String candidate, String current) {
@@ -791,7 +853,7 @@ Widget _readHost(List<Story> stories, {required TextScaler textScaler}) {
   );
 }
 
-Story _story(String id, int year, String title, {String? body}) {
+Story _story(String id, int year, String title, {String? body, String? photo}) {
   return Story(
     id: id,
     familyId: 'family',
@@ -800,5 +862,7 @@ Story _story(String id, int year, String title, {String? body}) {
     timeframeStart: DateTime.utc(year, 6, 1),
     title: title,
     body: body,
+    photoPaths: photo == null ? const [] : [photo],
+    photoEditVersions: photo == null ? const [] : const [0],
   );
 }
