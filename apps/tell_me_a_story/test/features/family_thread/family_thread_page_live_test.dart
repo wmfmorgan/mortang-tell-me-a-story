@@ -183,6 +183,51 @@ void main() {
   );
 
   testWidgets(
+    'reload inserting 1980 above during a drag keeps the held tile still',
+    (tester) async {
+      final stories = ThreadStories([
+        threadStory('early', 1990, 'Early'),
+        threadStory('mid', 2000, 'Mid'),
+        threadStory('new', 2010, 'Newest'),
+      ]);
+      final live = FakeTimelineLive();
+      await tester.pumpWidget(_host(stories, live));
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(_threadScroll()),
+      );
+      await gesture.moveBy(const Offset(0, 160));
+      await tester.pump();
+      final held = tester.getRect(
+        find.widgetWithText(ThreadBeatTile, 'Newest'),
+      );
+
+      stories.rows = [
+        threadStory('old', 1980, 'Older'),
+        threadStory('early', 1990, 'Early'),
+        threadStory('mid', 2000, 'Mid'),
+        threadStory('new', 2010, 'Newest'),
+      ];
+      live.emit();
+      await tester.pump();
+      await tester.pump();
+
+      final still = tester.getRect(
+        find.widgetWithText(ThreadBeatTile, 'Newest'),
+      );
+      expect(still.center.dx, closeTo(held.center.dx, 1));
+      expect(still.center.dy, closeTo(held.center.dy, 1));
+
+      await gesture.up();
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expectOnFocusLine(tester, 'Newest');
+    },
+  );
+
+  testWidgets(
     'reload inserting a story above keeps the focused row on the focus line',
     (tester) async {
       final stories = ThreadStories([
