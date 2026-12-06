@@ -147,6 +147,7 @@ void main() {
     await _pumpMosaic(tester, 6);
     expect(find.byKey(const Key('decade-mosaic-tile')), findsNWidgets(3));
     expect(find.text('+2'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('+2')).style?.fontSize, 13);
   });
 
   testWidgets('images fade to 100, 60 and 30 by distance', (tester) async {
