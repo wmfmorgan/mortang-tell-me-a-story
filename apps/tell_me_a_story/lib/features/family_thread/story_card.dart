@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,7 +18,9 @@ class StoryCard extends StatefulWidget {
     super.key,
     required this.story,
     required this.ink,
+    required this.columnWidth,
     required this.semanticsLabel,
+    this.phone = false,
     this.moreLabel,
     this.showBody = false,
     this.onYear,
@@ -29,6 +33,12 @@ class StoryCard extends StatefulWidget {
 
   final Story story;
   final Color ink;
+
+  /// Width of the side column the card is laid out in.
+  final double columnWidth;
+
+  /// Phone lays the title across the column instead of beside the art.
+  final bool phone;
   final String semanticsLabel;
   final String? moreLabel;
   final bool showBody;
@@ -48,6 +58,9 @@ enum _CardArt { none, cover, fan }
 /// Browse row height when the card is not given a finite height.
 const _fallbackRowHeight = 64.0;
 
+/// Gap between the card and the side of its column.
+const _cardEdgePad = 4.0;
+
 /// Width kept for the date and title when Open story is absent.
 const _copyReserve = 96.0;
 
@@ -62,6 +75,8 @@ class _StoryCardState extends State<StoryCard> {
 
   Story get story => widget.story;
   Color get ink => widget.ink;
+  double get columnWidth => widget.columnWidth;
+  bool get phone => widget.phone;
   String get semanticsLabel => widget.semanticsLabel;
   String? get moreLabel => widget.moreLabel;
   bool get showBody => widget.showBody;
@@ -79,9 +94,30 @@ class _StoryCardState extends State<StoryCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (phone) return _phoneCard(context, math.max(0.0, columnWidth));
+    final width = math.max(0.0, columnWidth - _cardEdgePad);
     return Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: LayoutBuilder(builder: _row),
+      padding: const EdgeInsets.only(right: _cardEdgePad),
+      child: _row(context, BoxConstraints(maxWidth: width)),
+    );
+  }
+
+  Widget _phoneCard(BuildContext context, double width) {
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(height: width * 3 / 4, child: _art()),
+          _copy(context),
+          if (onOpen != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: _OpenStoryButton(onPressed: onOpen!),
+            ),
+        ],
+      ),
     );
   }
 
@@ -152,6 +188,7 @@ class _StoryCardState extends State<StoryCard> {
       label: semanticsLabel,
       excludeSemantics: true,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -197,7 +234,7 @@ class _StoryCardState extends State<StoryCard> {
     return threadTap(
       Text(
         title,
-        maxLines: showBody ? 3 : 1,
+        maxLines: phone || showBody ? 3 : 1,
         overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(color: ink),
       ),
@@ -208,16 +245,14 @@ class _StoryCardState extends State<StoryCard> {
   Widget _body(BuildContext context) {
     final text = _bodyText();
     if (text.isEmpty) return const SizedBox.shrink();
-    return Flexible(
-      child: threadTap(
-        Text(
-          text,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: ink),
-        ),
-        onCard,
+    return threadTap(
+      Text(
+        text,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: ink),
       ),
+      onCard,
     );
   }
 

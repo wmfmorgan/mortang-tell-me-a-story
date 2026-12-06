@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/album_theme.dart';
 import '../../data/family_thread_density.dart';
@@ -12,33 +13,25 @@ import 'thread_beat.dart';
 import 'thread_beat_model.dart';
 import 'thread_beat_tile.dart';
 import 'thread_center.dart';
+import 'thread_centre_sliver.dart';
 import 'thread_focus.dart';
-import 'thread_focus_controller.dart';
 import 'thread_keyboard.dart';
 import 'thread_photo_cache.dart';
 import 'thread_filter.dart';
 import 'thread_pointer_handler.dart';
+import 'thread_rows.dart';
 
 const threadPhoneBreakpoint = 600.0;
-const _browseExtent = 64.0;
-const _overviewExtent = 112.0;
-
-/// Three title lines plus the date at text scale 1. Read rows grow with the
-/// text scaler.
-const _readExtent = 124.0;
 const _phoneBandWidth = 16.0;
 const _wideBandWidth = 24.0;
 const _phoneLeadWidth = 32.0;
-const _phoneMarkMaxWidth = 160.0;
-const _fadeDuration = Duration(milliseconds: 150);
 
-double _extentFor(FamilyThreadDensity density) {
-  return switch (density) {
-    FamilyThreadDensity.overview => _overviewExtent,
-    FamilyThreadDensity.browse => _browseExtent,
-    FamilyThreadDensity.read => _readExtent,
-  };
-}
+/// Single-side content column: 72 from the left, 16 short of the right.
+const _phoneContentStart = 72.0;
+const _phoneContentEnd = 16.0;
+const _phoneContentInset =
+    _phoneContentStart - _phoneLeadWidth - _phoneBandWidth;
+const _fadeDuration = Duration(milliseconds: 150);
 
 class ThreadView extends StatefulWidget {
   const ThreadView({
@@ -92,30 +85,29 @@ class ThreadView extends StatefulWidget {
 class _ThreadViewState extends State<ThreadView>
     with SingleTickerProviderStateMixin {
   final _scroll = ScrollController();
-  late final ThreadFocusController _focus;
+  final _centerKey = GlobalKey();
+  final _built = <int, BuildContext>{};
   late final AnimationController _fade;
   late ThreadBeatModel _model;
   late List<ThreadBeat> _beats;
+  late ThreadRows _rows;
   String? _focusId;
   String? _announcement;
+  var _anchorIndex = 0;
   var _focusIndex = 0;
-  var _extent = _browseExtent;
-  var _viewport = -1.0;
-  var _centrePending = true;
+  var _centreGeneration = 0;
+  var _userMoved = false;
+  var _revealing = false;
+  var _revealToken = 0;
   var _noneMatch = false;
 
   @override
   void initState() {
     super.initState();
-    _focus = ThreadFocusController(scroll: _scroll, onSettled: _onSettled);
-    _bind(rebuildModel: true, regroup: true);
+    _loadBeats(rebuildModel: true, regroup: true);
     _fade = AnimationController(vsync: this, duration: _fadeDuration, value: 1);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _applyExtent();
+    if (_beats.isEmpty) return;
+    _reanchor(target: _beats[_indexOfFocus()]);
   }
 
   @override
@@ -128,13 +120,19 @@ class _ThreadViewState extends State<ThreadView>
     if (!storiesChanged && !densityChanged && !focusChanged && !filterChanged) {
       return;
     }
-    _bind(
+    final previousFocus = _focusId;
+    _loadBeats(
       rebuildModel: storiesChanged,
       regroup: storiesChanged || densityChanged,
     );
-    _applyExtent();
-    _centrePending = true;
     if (densityChanged) _fadeIn();
+    _anchorAfterUpdate(
+      storiesChanged: storiesChanged,
+      densityChanged: densityChanged,
+      focusChanged: focusChanged,
+      filterChanged: filterChanged,
+      previousFocus: previousFocus,
+    );
   }
 
   @override
@@ -144,14 +142,53 @@ class _ThreadViewState extends State<ThreadView>
     super.dispose();
   }
 
-  void _bind({required bool rebuildModel, required bool regroup}) {
+  void _loadBeats({required bool rebuildModel, required bool regroup}) {
     if (rebuildModel) _model = ThreadBeatModel.build(widget.stories);
     if (regroup) _beats = _model.beatsFor(widget.density);
-    _extent = _extentFor(widget.density);
+    _rows = ThreadRows.build(_beats, widget.density, widget.filter);
     _focusId = widget.focusStoryId ?? _newestId(widget.stories);
     _noneMatch = _noStoriesMatch();
     _retargetFocus();
-    _focusIndex = _indexOfFocus();
+  }
+
+  void _anchorAfterUpdate({
+    required bool storiesChanged,
+    required bool densityChanged,
+    required bool focusChanged,
+    required bool filterChanged,
+    required String? previousFocus,
+  }) {
+    if (_beats.isEmpty) {
+      _anchorIndex = 0;
+      _focusIndex = 0;
+      return;
+    }
+    final dropped = filterChanged && _filterDropped(previousFocus);
+    if (storiesChanged || densityChanged || dropped || focusChanged) {
+      _reanchor(target: _beats[_indexOfFocus()]);
+    }
+  }
+
+  bool _filterDropped(String? previousFocus) {
+    final story = _storyById(previousFocus);
+    return story != null && !widget.filter.matches(story);
+  }
+
+  /// New anchor is [target]. The centre sliver corrects on the next layout.
+  void _reanchor({required ThreadBeat target}) {
+    final index = _beats.indexOf(target);
+    final landed = index < 0 ? _indexOfFocus() : index;
+    _anchorIndex = landed;
+    _focusIndex = landed;
+    _centreGeneration += 1;
+    _revealToken += 1;
+    _userMoved = false;
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    // correctPixels(0) does not notify, so snap does not see a scroll end.
+    // goIdle is only on ScrollPositionWithSingleContext and drops animateTo before that reset.
+    if (position is ScrollPositionWithSingleContext) position.goIdle();
+    position.correctPixels(0);
   }
 
   void _retargetFocus() {
@@ -181,20 +218,6 @@ class _ThreadViewState extends State<ThreadView>
     return null;
   }
 
-  void _applyExtent() {
-    final next = _scaledExtent(_extentFor(widget.density));
-    if (next == _extent) return;
-    _extent = next;
-    _centrePending = true;
-  }
-
-  double _scaledExtent(double base) {
-    if (widget.density != FamilyThreadDensity.read) return base;
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    if (scale <= 1) return base;
-    return base * scale;
-  }
-
   void _fadeIn() {
     if (MediaQuery.disableAnimationsOf(context)) {
       _fade.value = 1;
@@ -211,7 +234,7 @@ class _ThreadViewState extends State<ThreadView>
     return ThreadKeyboard(
       onBeat: _moveBeat,
       beatCount: _beats.length,
-      currentIndex: _nearestIndex,
+      currentIndex: () => _focusIndex,
       matches: _matchesIndex,
       onDensityDelta: widget.onDensityDelta,
       onDrill: widget.onBeat == null ? null : _drill,
@@ -233,73 +256,85 @@ class _ThreadViewState extends State<ThreadView>
   Widget _scene() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final height = constraints.maxHeight;
-        if (height != _viewport) {
-          _viewport = height;
-          _centrePending = true;
-        }
-        _scheduleCentre();
-        return NotificationListener<ScrollNotification>(
-          onNotification: _onScroll,
-          child: Stack(
-            children: [
-              FadeTransition(
-                opacity: _fade,
-                child: _list(height, constraints.maxWidth),
-              ),
-              if (_announcement != null) _FocusAnnouncement(_announcement!),
-            ],
-          ),
+        return Stack(
+          children: [
+            FadeTransition(
+              opacity: _fade,
+              child: _list(constraints.maxHeight, constraints.maxWidth),
+            ),
+            if (_announcement != null) _FocusAnnouncement(_announcement!),
+          ],
         );
       },
     );
   }
 
   Widget _list(double height, double width) {
-    final pad = ThreadCenter.pad(height, _extent);
+    if (_rows.rows.isEmpty) return const SizedBox.shrink();
+    final phone = width < threadPhoneBreakpoint;
+    final anchor = _rows.rowOfBeat(_anchorIndex);
     return Semantics(
       container: true,
       explicitChildNodes: true,
       label: FamilyThreadCopy.threadList(widget.stories.length),
-      child: _ThreadList(
-        controller: _scroll,
-        itemExtent: _extent,
-        padding: EdgeInsets.symmetric(vertical: pad),
-        itemCount: _beats.length,
-        onDensityDelta: widget.onDensityDelta,
-        now: widget.now,
-        itemBuilder: (context, index) =>
-            _row(index, phone: width < threadPhoneBreakpoint),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: _ThreadScroll(
+          controller: _scroll,
+          center: _centerKey,
+          anchor: 0.5,
+          onDensityDelta: widget.onDensityDelta,
+          now: widget.now,
+          slivers: _slivers(anchor, height, phone, _columnWidth(width, phone)),
+        ),
       ),
     );
   }
 
-  void _scheduleCentre() {
-    if (!_centrePending || _viewport <= 0) return;
-    final offset = ThreadCenter.centerOffset(
-      _focusIndex,
-      _beats.length,
-      _viewport,
-      _extent,
-    );
-    _centrePending = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) {
-        _centrePending = true;
-        return;
-      }
-      if ((_scroll.offset - offset).abs() < 0.5) return;
-      _focus.place(offset);
-    });
+  double _columnWidth(double width, bool phone) {
+    if (phone) return width - _phoneContentStart - _phoneContentEnd;
+    return (width - _wideBandWidth) / 2;
   }
 
-  int _nearestIndex() {
-    return ThreadCenter.nearestIndex(
-      _scroll.hasClients ? _scroll.offset : 0,
-      _beats.length,
-      _viewport,
-      _extent,
-    );
+  List<Widget> _slivers(
+    int anchor,
+    double height,
+    bool phone,
+    double columnWidth,
+  ) {
+    final last = _rows.rows.length - 1;
+    return [
+      SliverToBoxAdapter(child: SizedBox(height: height / 2)),
+      if (anchor > 0)
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _rowAt(
+              anchor - 1 - index,
+              phone: phone,
+              columnWidth: columnWidth,
+            ),
+            childCount: anchor,
+          ),
+        ),
+      ThreadCentreSliver(
+        key: _centerKey,
+        generation: _centreGeneration,
+        focused: _anchorIndex == _focusIndex,
+        child: _rowAt(anchor, phone: phone, columnWidth: columnWidth),
+      ),
+      if (anchor < last)
+        SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _rowAt(
+              anchor + 1 + index,
+              phone: phone,
+              columnWidth: columnWidth,
+            ),
+            childCount: last - anchor,
+          ),
+        ),
+      SliverToBoxAdapter(child: SizedBox(height: height / 2)),
+    ];
   }
 
   bool _matchesIndex(int index) {
@@ -308,43 +343,220 @@ class _ThreadViewState extends State<ThreadView>
   }
 
   void _moveBeat(int index) {
-    _focus.moveToBeat(
-      index: index,
-      beats: _beats,
-      extent: _extent,
-      viewport: _viewport,
-      focusId: _focusId,
-      reducedMotion: MediaQuery.disableAnimationsOf(context),
+    if (_beats.isEmpty) return;
+    final landed = _rows.landOn(index);
+    final id = ThreadFocus.representative(
+      _beats[landed],
+      previousFocusId: _focusId,
       filter: widget.filter,
+    ).id;
+    final changed = id != _focusId;
+    final rowContext = _built[_rows.rowOfBeat(landed)];
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (!reduced && rowContext != null && _isOnScreen(rowContext)) {
+      setState(() {
+        _focusId = id;
+        _focusIndex = landed;
+        if (changed) _announcement = _settledLabel();
+      });
+      _revealAfterFrame();
+    } else {
+      setState(() {
+        _focusId = id;
+        _reanchor(target: _beats[landed]);
+        if (changed) _announcement = _settledLabel();
+      });
+    }
+    if (changed) widget.onFocusChanged?.call(id);
+  }
+
+  void _revealAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _beats.isEmpty) return;
+      final current = _built[_rows.rowOfBeat(_focusIndex)];
+      if (current == null || !current.mounted) return;
+      _reveal(current);
+    });
+  }
+
+  void _reveal(BuildContext rowContext) {
+    _driveReveal(rowContext, ++_revealToken, null);
+  }
+
+  void _driveReveal(BuildContext rowContext, int token, double? seen) {
+    if (!mounted || token != _revealToken || !rowContext.mounted) return;
+    final move = _revealMove(rowContext);
+    if (move == null) {
+      _revealing = false;
+      return;
+    }
+    final first = seen == null;
+    final grew = !first && (move.height - seen).abs() >= threadPixelEpsilon;
+    if (first || grew) {
+      final started = _animateReveal(move.dy);
+      if (first && !started) return _endReveal();
+    } else if (!_scroll.position.isScrollingNotifier.value) {
+      return _endReveal();
+    }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _driveReveal(rowContext, token, move.height),
+    );
+  }
+
+  void _endReveal() {
+    _revealing = false;
+  }
+
+  bool _animateReveal(double dy) {
+    if (!_scroll.hasClients || dy.abs() < threadPixelEpsilon) return false;
+    final position = _scroll.position;
+    final target = (position.pixels + dy).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if ((target - position.pixels).abs() < threadPixelEpsilon) return false;
+    _revealing = true;
+    _userMoved = false;
+    _scroll.animateTo(
+      target,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+    return true;
+  }
+
+  ({double dy, double height})? _revealMove(BuildContext rowContext) {
+    final box = rowContext.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    if (!_scroll.hasClients) return null;
+    final viewport = RenderAbstractViewport.of(box);
+    if (viewport is! RenderViewport || !viewport.hasSize) return null;
+    final centre = box
+        .localToGlobal(box.size.center(Offset.zero), ancestor: viewport)
+        .dy;
+    return (
+      dy: centre - viewport.size.height * viewport.anchor,
+      height: box.size.height,
     );
   }
 
   bool _onScroll(ScrollNotification notification) {
-    _focus.onNotification(
-      notification: notification,
-      beats: _beats,
-      extent: _extent,
-      viewport: _viewport,
-      focusId: _focusId,
-      reducedMotion: MediaQuery.disableAnimationsOf(context),
-      filter: widget.filter,
-    );
+    if (_revealing || notification.depth != 0) return false;
+    final drag = _pointerDrag(notification);
+    final moved =
+        notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification;
+    if (moved && drag) {
+      _userMoved = true;
+      return false;
+    }
+    if (moved || notification is! ScrollEndNotification || !_userMoved) {
+      return false;
+    }
+    if (drag && !MediaQuery.disableAnimationsOf(context)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _snapAfterFrame());
+      return false;
+    }
+    _userMoved = false;
+    _snapToNearest();
     return false;
   }
 
-  void _onSettled(String storyId) {
-    if (!mounted || storyId == _focusId) return;
+  void _snapAfterFrame() {
+    if (!mounted || !_scroll.hasClients) return;
+    _userMoved = false;
+    _snapToNearest();
+  }
+
+  void _snapToNearest() {
+    final view = context.findRenderObject();
+    if (view is! RenderBox || !view.hasSize) return;
+    final rowIndex = nearestOnScreen(
+      built: _centers(view),
+      focusLineY: view.size.height / 2,
+      eligible: _rows.eligible,
+    );
+    if (rowIndex < 0) return;
+    final rowContext = _built[rowIndex];
+    if (rowContext == null || !rowContext.mounted) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _reanchorOnSnap(rowIndex);
+      return;
+    }
+    final moved = _onSettled(rowIndex);
+    if (moved) {
+      _revealAfterFrame();
+      return;
+    }
+    _reveal(rowContext);
+  }
+
+  void _reanchorOnSnap(int rowIndex) {
+    if (!mounted || rowIndex < 0 || rowIndex >= _rows.rows.length) return;
+    final row = _rows.rows[rowIndex];
+    if (row is! ThreadBeatRow) return;
+    final id = ThreadFocus.representative(
+      row.beat,
+      previousFocusId: _focusId,
+      filter: widget.filter,
+    ).id;
+    final changed = id != _focusId || row.beatIndex != _focusIndex;
     setState(() {
-      _focusId = storyId;
-      _focusIndex = ThreadCenter.nearestIndex(
-        _scroll.offset,
-        _beats.length,
-        _viewport,
-        _extent,
-      );
+      _focusId = id;
+      _reanchor(target: row.beat);
+      if (changed) _announcement = _settledLabel();
+    });
+    if (changed) widget.onFocusChanged?.call(id);
+  }
+
+  bool _onSettled(int rowIndex) {
+    if (!mounted || rowIndex < 0 || rowIndex >= _rows.rows.length) return false;
+    final row = _rows.rows[rowIndex];
+    if (row is! ThreadBeatRow) return false;
+    final id = ThreadFocus.representative(
+      row.beat,
+      previousFocusId: _focusId,
+      filter: widget.filter,
+    ).id;
+    if (id == _focusId && row.beatIndex == _focusIndex) return false;
+    setState(() {
+      _focusId = id;
+      _focusIndex = row.beatIndex;
       _announcement = _settledLabel();
     });
-    widget.onFocusChanged?.call(storyId);
+    widget.onFocusChanged?.call(id);
+    return true;
+  }
+
+  List<({int index, double centerY})> _centers(RenderBox view) {
+    final built = <({int index, double centerY})>[];
+    final stale = <int>[];
+    for (final entry in _built.entries) {
+      final rowContext = entry.value;
+      if (!rowContext.mounted || entry.key >= _rows.rows.length) {
+        stale.add(entry.key);
+        continue;
+      }
+      final box = rowContext.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
+      built.add((index: entry.key, centerY: top + box.size.height / 2));
+    }
+    for (final index in stale) {
+      _built.remove(index);
+    }
+    return built;
+  }
+
+  bool _isOnScreen(BuildContext rowContext) {
+    if (!rowContext.mounted) return false;
+    final box = rowContext.findRenderObject();
+    final view = context.findRenderObject();
+    if (box is! RenderBox || view is! RenderBox) return false;
+    if (!box.attached || !box.hasSize || !view.hasSize) return false;
+    final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
+    final bottom = top + box.size.height;
+    return bottom > 0 && top < view.size.height;
   }
 
   String _settledLabel() {
@@ -371,27 +583,82 @@ class _ThreadViewState extends State<ThreadView>
     return index < 0 ? _beats.length - 1 : index;
   }
 
-  Widget _row(int index, {required bool phone}) {
-    final beat = _beats[index];
-    return _BeatRow(
-      phone: phone,
-      index: index,
-      tile: _tile(beat, index),
-      mark: _markFor(beat, index),
-      band: ThreadBand(
-        bandWidth: phone ? _phoneBandWidth : _wideBandWidth,
-        roundTop: index == 0,
-        roundBottom: index == _beats.length - 1,
-        knot: index == 0,
+  Widget _rowAt(
+    int rowIndex, {
+    required bool phone,
+    required double columnWidth,
+  }) {
+    final row = _rows.rows[rowIndex];
+    final band = _band(rowIndex, phone: phone);
+    final child = switch (row) {
+      ThreadLandmarkRow(:final decadeStart) => _LandmarkRow(
+        key: ValueKey('landmark-$decadeStart'),
+        decade: decadeStart,
+        phone: phone,
+        contentOnLeft: _contentOnLeft(rowIndex),
+        band: band,
       ),
+      ThreadBeatRow(:final beat, :final beatIndex) => _beatRow(
+        beat,
+        beatIndex,
+        phone: phone,
+        columnWidth: columnWidth,
+        band: band,
+      ),
+    };
+    return Builder(
+      builder: (context) {
+        _built[rowIndex] = context;
+        return child;
+      },
     );
   }
 
-  Widget _tile(ThreadBeat beat, int index) {
+  bool _contentOnLeft(int landmarkIndex) {
+    final next = landmarkIndex + 1;
+    if (next >= _rows.rows.length) return true;
+    final row = _rows.rows[next];
+    return row is ThreadBeatRow && row.beatIndex.isEven;
+  }
+
+  Widget _band(int rowIndex, {required bool phone}) {
+    final last = _rows.rows.length - 1;
+    return ThreadBand(
+      bandWidth: phone ? _phoneBandWidth : _wideBandWidth,
+      roundTop: rowIndex == 0,
+      roundBottom: rowIndex == last,
+      knot: rowIndex == 0,
+    );
+  }
+
+  Widget _beatRow(
+    ThreadBeat beat,
+    int beatIndex, {
+    required bool phone,
+    required double columnWidth,
+    required Widget band,
+  }) {
+    final row = _BeatRow(
+      phone: phone,
+      index: beatIndex,
+      tile: _tile(beat, beatIndex, columnWidth, phone: phone),
+      band: band,
+    );
+    return KeyedSubtree(key: ValueKey(_beatId(beat)), child: row);
+  }
+
+  Widget _tile(
+    ThreadBeat beat,
+    int index,
+    double columnWidth, {
+    required bool phone,
+  }) {
     final focused = index == _focusIndex;
     final onBeat = widget.onBeat;
     return ThreadBeatTile(
       beat: beat,
+      phone: phone,
+      columnWidth: columnWidth,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),
       ringToken: widget.ringToken,
@@ -408,31 +675,17 @@ class _ThreadViewState extends State<ThreadView>
           : null,
     );
   }
-
-  Widget _markFor(ThreadBeat beat, int index) {
-    return switch (beat) {
-      DecadeBeat() => const SizedBox.shrink(),
-      YearBeat() || StoryBeat() =>
-        _startsDecade(_beats, index)
-            ? _decadeMark(threadDecadeOfYear(_yearOf(beat)))
-            : const SizedBox.shrink(),
-    };
-  }
 }
 
-/// A [Listener] outside the list loses the pointer-signal race, because the
-/// inner [Scrollable] registers first. The handler has to sit under that
-/// scrollable, which means this list builds the viewport itself.
-class _ThreadList extends ListView {
-  _ThreadList({
+class _ThreadScroll extends CustomScrollView {
+  const _ThreadScroll({
     required ScrollController super.controller,
-    required super.itemExtent,
-    required super.padding,
-    required int super.itemCount,
-    required super.itemBuilder,
+    required super.center,
+    required super.anchor,
+    required super.slivers,
     required this.onDensityDelta,
     required this.now,
-  }) : super.builder();
+  });
 
   final ValueChanged<int>? onDensityDelta;
   final Duration Function()? now;
@@ -472,33 +725,108 @@ class _BeatRow extends StatelessWidget {
     required this.phone,
     required this.index,
     required this.tile,
-    required this.mark,
     required this.band,
   });
 
   final bool phone;
   final int index;
   final Widget tile;
-  final Widget mark;
   final Widget band;
 
   @override
   Widget build(BuildContext context) {
+    const gap = SizedBox.shrink();
     final leading = phone
-        ? SizedBox(
-            width: _phoneLeadWidth,
-            child: OverflowBox(
-              maxWidth: _phoneMarkMaxWidth,
-              alignment: Alignment.centerRight,
-              child: mark,
+        ? const SizedBox(width: _phoneLeadWidth)
+        : Expanded(child: index.isEven ? tile : gap);
+    final trailing = phone
+        ? Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: _phoneContentInset,
+                right: _phoneContentEnd,
+              ),
+              child: tile,
             ),
           )
-        : Expanded(child: index.isEven ? tile : mark);
-    final trailing = phone
-        ? Expanded(child: tile)
-        : Expanded(child: index.isEven ? mark : tile);
-    return Row(children: [leading, band, trailing]);
+        : Expanded(child: index.isEven ? gap : tile);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [leading, band, trailing],
+      ),
+    );
   }
+}
+
+class _LandmarkRow extends StatelessWidget {
+  const _LandmarkRow({
+    super.key,
+    required this.decade,
+    required this.phone,
+    required this.contentOnLeft,
+    required this.band,
+  });
+
+  final int decade;
+  final bool phone;
+  final bool contentOnLeft;
+  final Widget band;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = _LandmarkLabel(decade);
+    final leading = phone
+        ? const SizedBox(width: _phoneLeadWidth)
+        : Expanded(child: contentOnLeft ? const SizedBox.shrink() : label);
+    final trailing = phone
+        ? Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: _phoneContentInset),
+              child: Align(alignment: Alignment.centerLeft, child: label),
+            ),
+          )
+        : Expanded(child: contentOnLeft ? label : const SizedBox.shrink());
+    return SizedBox(
+      height: threadLandmarkRowExtent,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [leading, band, trailing],
+      ),
+    );
+  }
+}
+
+class _LandmarkLabel extends StatelessWidget {
+  const _LandmarkLabel(this.decade);
+
+  final int decade;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Text(
+        '${decade}s',
+        maxLines: 1,
+        // TODO(#285): take this Newsreader italic from thread_row_metrics.dart.
+        style: GoogleFonts.newsreader(
+          fontSize: 28,
+          fontStyle: FontStyle.italic,
+          height: 1,
+          color: albumInkDim,
+        ),
+      ),
+    );
+  }
+}
+
+bool _pointerDrag(ScrollNotification notification) {
+  return switch (notification) {
+    ScrollStartNotification(:final dragDetails) => dragDetails != null,
+    ScrollUpdateNotification(:final dragDetails) => dragDetails != null,
+    ScrollEndNotification(:final dragDetails) => dragDetails != null,
+    _ => false,
+  };
 }
 
 String? _newestId(List<Story> stories) {
@@ -506,29 +834,10 @@ String? _newestId(List<Story> stories) {
   return stories.last.id;
 }
 
-Widget _decadeMark(int decade) {
-  return Builder(
-    builder: (context) => ExcludeSemantics(
-      child: Text(
-        '${decade}s',
-        maxLines: 1,
-        style: Theme.of(context).textTheme.headlineLarge
-            ?.copyWith(fontSize: 40, height: 1, color: albumInkDim),
-      ),
-    ),
-  );
-}
-
-bool _startsDecade(List<ThreadBeat> beats, int index) {
-  if (index == 0) return true;
-  return threadDecadeOfYear(_yearOf(beats[index])) !=
-      threadDecadeOfYear(_yearOf(beats[index - 1]));
-}
-
-int _yearOf(ThreadBeat beat) {
+String _beatId(ThreadBeat beat) {
   return switch (beat) {
-    YearBeat(:final year) => year,
-    StoryBeat(:final story) => story.publishedStart.year,
-    DecadeBeat(:final decadeStart) => decadeStart,
+    DecadeBeat(:final decadeStart) => 'd$decadeStart',
+    YearBeat(:final year) => 'y$year',
+    StoryBeat(:final story) => story.id,
   };
 }

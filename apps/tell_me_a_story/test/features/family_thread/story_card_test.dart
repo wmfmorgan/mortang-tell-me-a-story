@@ -188,6 +188,33 @@ void main() {
     expectOnFocusLine(tester, 'Newest');
   });
 
+  testWidgets('End from Open story lands on the last beat and returns focus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _plain([
+        _story('old', 1980, 'Old'),
+        _story('mid', 1996, 'Mid'),
+        _story('new', 2004, 'Newest'),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await _key(tester, LogicalKeyboardKey.arrowUp);
+    await _key(tester, LogicalKeyboardKey.arrowUp);
+    expectOnFocusLine(tester, 'Old');
+    await _tab(tester);
+    expect(_buttonFocused(tester), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+
+    expectOnFocusLine(tester, 'Newest');
+    expect(_threadFocused(tester), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expectOnFocusLine(tester, 'Mid');
+  });
+
   testWidgets('thread keys still fire when the thread has focus', (
     tester,
   ) async {
