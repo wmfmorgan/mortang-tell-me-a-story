@@ -26,7 +26,14 @@ Future<List<String>> _bundleGaps() async {
       gaps.add('engine fallback must stay on runtime fetch: $asset');
     }
   }
-  final bundled = albumFaces.toSet();
+  final bundled = {
+    for (final face in albumFaces)
+      (
+        family: face.family.fontFamily,
+        weight: face.weight,
+        italic: face.italic,
+      ),
+  };
   for (final face in _usedFaces()) {
     if (!bundled.contains(face)) {
       gaps.add(

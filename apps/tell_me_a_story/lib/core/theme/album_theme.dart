@@ -24,25 +24,34 @@ const albumWhite = Color(0xFFFFFFFF);
 
 const albumCardRadius = 12.0;
 
-typedef AlbumFace = ({String family, int weight, bool italic});
+enum AlbumFontFamily {
+  newsreader('Newsreader'),
+  literata('Literata'),
+  sourceSans3('SourceSans3');
+
+  const AlbumFontFamily(this.fontFamily);
+  final String fontFamily;
+}
+
+typedef AlbumFace = ({AlbumFontFamily family, int weight, bool italic});
 
 const albumFaces = <AlbumFace>[
-  (family: 'Newsreader', weight: 400, italic: false),
-  (family: 'Newsreader', weight: 400, italic: true),
-  (family: 'Newsreader', weight: 500, italic: false),
-  (family: 'Newsreader', weight: 600, italic: false),
-  (family: 'Newsreader', weight: 700, italic: false),
-  (family: 'Newsreader', weight: 700, italic: true),
-  (family: 'Literata', weight: 300, italic: false),
-  (family: 'Literata', weight: 400, italic: false),
-  (family: 'Literata', weight: 400, italic: true),
-  (family: 'Literata', weight: 500, italic: false),
-  (family: 'Literata', weight: 600, italic: false),
-  (family: 'SourceSans3', weight: 400, italic: false),
-  (family: 'SourceSans3', weight: 400, italic: true),
-  (family: 'SourceSans3', weight: 500, italic: false),
-  (family: 'SourceSans3', weight: 600, italic: false),
-  (family: 'SourceSans3', weight: 700, italic: false),
+  (family: AlbumFontFamily.newsreader, weight: 400, italic: false),
+  (family: AlbumFontFamily.newsreader, weight: 400, italic: true),
+  (family: AlbumFontFamily.newsreader, weight: 500, italic: false),
+  (family: AlbumFontFamily.newsreader, weight: 600, italic: false),
+  (family: AlbumFontFamily.newsreader, weight: 700, italic: false),
+  (family: AlbumFontFamily.newsreader, weight: 700, italic: true),
+  (family: AlbumFontFamily.literata, weight: 300, italic: false),
+  (family: AlbumFontFamily.literata, weight: 400, italic: false),
+  (family: AlbumFontFamily.literata, weight: 400, italic: true),
+  (family: AlbumFontFamily.literata, weight: 500, italic: false),
+  (family: AlbumFontFamily.literata, weight: 600, italic: false),
+  (family: AlbumFontFamily.sourceSans3, weight: 400, italic: false),
+  (family: AlbumFontFamily.sourceSans3, weight: 400, italic: true),
+  (family: AlbumFontFamily.sourceSans3, weight: 500, italic: false),
+  (family: AlbumFontFamily.sourceSans3, weight: 600, italic: false),
+  (family: AlbumFontFamily.sourceSans3, weight: 700, italic: false),
 ];
 
 /// Loads every bundled album face. Call after the binding is up, and await
@@ -59,14 +68,12 @@ void _loadAlbumFace(AlbumFace face) {
   final weight = FontWeight.values[(face.weight ~/ 100) - 1];
   final style = face.italic ? FontStyle.italic : FontStyle.normal;
   switch (face.family) {
-    case 'Newsreader':
+    case AlbumFontFamily.newsreader:
       GoogleFonts.newsreader(fontWeight: weight, fontStyle: style);
-    case 'Literata':
+    case AlbumFontFamily.literata:
       GoogleFonts.literata(fontWeight: weight, fontStyle: style);
-    case 'SourceSans3':
+    case AlbumFontFamily.sourceSans3:
       GoogleFonts.sourceSans3(fontWeight: weight, fontStyle: style);
-    default:
-      throw StateError('unknown family ${face.family}');
   }
 }
 
