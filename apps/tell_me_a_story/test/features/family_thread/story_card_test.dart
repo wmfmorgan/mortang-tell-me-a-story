@@ -10,6 +10,7 @@ import 'package:tell_me_a_story/data/family_selection.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
+import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_keyboard.dart';
 
 import '../../support/family_thread_surface.dart';
@@ -148,7 +149,13 @@ void main() {
 
     expect(find.text('mid'), findsNothing);
     expectOnFocusLine(tester, 'Mid');
-    expect(find.text('Mid letter'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StoryCard),
+        matching: find.text('Mid letter'),
+      ),
+      findsOneWidget,
+    );
     expect(_offset(tester), closeTo(offset, 0.5));
   });
 

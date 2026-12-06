@@ -345,33 +345,54 @@ void main() {
     expect(built, lessThan(40));
   });
 
-  testWidgets('settle collapses old and expands new in one 200ms ease-out', (
-    tester,
-  ) async {
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.binding.setSurfaceSize(const Size(1280, 800));
-    await tester.pumpWidget(
-      _host([
-        _story('a', 1989, 'Nineteen'),
-        _story('b', 1996, 'Ninety'),
-      ], focusStoryId: 'a'),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'jump to a far year lands expanded and centred in its first frame',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      final stories = [
+        for (var year = 1900; year <= 2000; year++)
+          _story('s$year', year, 'Y$year'),
+      ];
+      await tester.pumpWidget(_host(stories, focusStoryId: 's2000'));
+      await tester.pumpAndSettle();
 
-    await _dragUntil(tester, () {
-      return _lineOutsideRow(tester, 'y1989') &&
-          _closerToLine(tester, 'Ninety', 'Nineteen');
-    });
-    await _elapse(tester, 200);
-    await tester.pump(const Duration(milliseconds: 32));
+      await tester.pumpWidget(_host(stories, focusStoryId: 's1900'));
 
-    _expectOnLine(tester, 'Ninety');
-    expect(_card('y1996'), findsOneWidget);
-    expect(_medallion('y1989'), findsOneWidget);
-    final centre = _tileCenter(tester, 'Ninety');
-    await tester.pump(const Duration(milliseconds: 32));
-    expect(_tileCenter(tester, 'Ninety'), closeTo(centre, 0.5));
-  });
+      _expectOnLine(tester, 'Y1900');
+      expect(_card('y1900'), findsOneWidget);
+      expect(_medallion('y1900'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'browse drag settles 1996 on the line and swaps card and medallion',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      await tester.pumpWidget(
+        _host([
+          _story('a', 1989, 'Nineteen'),
+          _story('b', 1996, 'Ninety'),
+        ], focusStoryId: 'a'),
+      );
+      await tester.pumpAndSettle();
+
+      await _dragUntil(tester, () {
+        return _lineOutsideRow(tester, 'y1989') &&
+            _closerToLine(tester, 'Ninety', 'Nineteen');
+      });
+      await _elapse(tester, 200);
+      await tester.pump(const Duration(milliseconds: 32));
+
+      _expectOnLine(tester, 'Ninety');
+      expect(_card('y1996'), findsOneWidget);
+      expect(_medallion('y1989'), findsOneWidget);
+      final centre = _tileCenter(tester, 'Ninety');
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(_tileCenter(tester, 'Ninety'), closeTo(centre, 0.5));
+    },
+  );
 
   testWidgets('read settle eases heights in one 200ms ease-out', (
     tester,

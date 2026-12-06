@@ -42,9 +42,13 @@ class _RenderThreadSettleSize extends RenderProxyBox {
 
   set animation(Animation<double> value) {
     if (identical(_animation, value)) return;
-    _animation.removeListener(markNeedsLayout);
+    _animation.removeListener(_tick);
     _animation = value;
-    _animation.addListener(markNeedsLayout);
+    _animation.addListener(_tick);
+  }
+
+  void _tick() {
+    if (_from != null) markNeedsLayout();
   }
 
   set from(double? value) {
@@ -56,12 +60,12 @@ class _RenderThreadSettleSize extends RenderProxyBox {
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _animation.addListener(markNeedsLayout);
+    _animation.addListener(_tick);
   }
 
   @override
   void detach() {
-    _animation.removeListener(markNeedsLayout);
+    _animation.removeListener(_tick);
     super.detach();
   }
 

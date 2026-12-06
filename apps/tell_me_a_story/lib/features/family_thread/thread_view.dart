@@ -102,6 +102,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _centreGeneration = 0;
   var _userMoved = false;
   var _revealing = false;
+  var _livePin = false;
+  var _fingerDown = false;
   var _revealToken = 0;
   var _noneMatch = false;
   int? _collapsing;
@@ -175,12 +177,51 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (_beats.isEmpty) {
       _anchorIndex = 0;
       _focusIndex = 0;
+      _livePin = false;
       return;
     }
     final dropped = filterChanged && _filterDropped(previousFocus);
-    if (storiesChanged || densityChanged || dropped || focusChanged) {
+    final jump = densityChanged || dropped || focusChanged;
+    if (storiesChanged && !jump && _motionBusy()) {
+      _livePin = true;
+      return;
+    }
+    _livePin = false;
+    if (storiesChanged || jump) {
       _reanchor(target: _beats[_indexOfFocus()]);
     }
+  }
+
+  bool _motionBusy() {
+    if (_settle.isAnimating || _revealing || _fingerDown) return true;
+    return _scroll.hasClients && _scroll.position.isScrollingNotifier.value;
+  }
+
+  void _pressDown(PointerDownEvent _) {
+    _fingerDown = true;
+  }
+
+  void _releaseFinger() {
+    _fingerDown = false;
+    if (_userMoved || !_livePin || _motionBusy()) return;
+    _finishLivePin(false);
+  }
+
+  bool _releaseLivePin() {
+    if (!_livePin || _beats.isEmpty || _motionBusy()) return false;
+    setState(() {
+      _livePin = false;
+      _reanchor(target: _beats[_indexOfFocus()]);
+    });
+    return true;
+  }
+
+  void _finishLivePin(bool dragged) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_releaseLivePin()) return;
+      if (!dragged) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _snapAfterFrame());
+    });
   }
 
   bool _filterDropped(String? previousFocus) {
@@ -292,15 +333,25 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       container: true,
       explicitChildNodes: true,
       label: FamilyThreadCopy.threadList(widget.stories.length),
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: _ThreadScroll(
-          controller: _scroll,
-          center: _centerKey,
-          anchor: 0.5,
-          onDensityDelta: widget.onDensityDelta,
-          now: widget.now,
-          slivers: _slivers(anchor, height, phone, _columnWidth(width, phone)),
+      child: Listener(
+        onPointerDown: _pressDown,
+        onPointerUp: (_) => _releaseFinger(),
+        onPointerCancel: (_) => _releaseFinger(),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: _ThreadScroll(
+            controller: _scroll,
+            center: _centerKey,
+            anchor: 0.5,
+            onDensityDelta: widget.onDensityDelta,
+            now: widget.now,
+            slivers: _slivers(
+              anchor,
+              height,
+              phone,
+              _columnWidth(width, phone),
+            ),
+          ),
         ),
       ),
     );
@@ -424,6 +475,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   void _endReveal() {
     _revealing = false;
+    if (mounted) _releaseLivePin();
   }
 
   bool _animateReveal(double dy) {
@@ -471,14 +523,20 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       _stopSettleForDrag();
     }
     if (_revealing) return false;
-    final moved =
+    final scrolling =
         notification is ScrollStartNotification ||
         notification is ScrollUpdateNotification;
-    if (moved && drag) {
+    if (scrolling && drag) {
       _userMoved = true;
       return false;
     }
-    if (moved || notification is! ScrollEndNotification || !_userMoved) {
+    if (notification is ScrollEndNotification &&
+        _livePin &&
+        !_settle.isAnimating) {
+      _finishLivePin(_userMoved);
+      return false;
+    }
+    if (scrolling || notification is! ScrollEndNotification || !_userMoved) {
       return false;
     }
     if (drag && !MediaQuery.disableAnimationsOf(context)) {
@@ -744,14 +802,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   void _onSettleDone(AnimationStatus status) {
     if (status != AnimationStatus.completed || !mounted) return;
-    if (_collapsing == null && _collapsingFrom == null && _focusFrom == null) {
-      return;
+    if (_collapsing != null || _collapsingFrom != null || _focusFrom != null) {
+      setState(() {
+        _collapsing = null;
+        _collapsingFrom = null;
+        _focusFrom = null;
+      });
     }
-    setState(() {
-      _collapsing = null;
-      _collapsingFrom = null;
-      _focusFrom = null;
-    });
+    _releaseLivePin();
   }
 
   void _stopSettleForDrag() {

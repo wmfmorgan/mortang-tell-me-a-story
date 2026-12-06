@@ -10,6 +10,8 @@ import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/data/family_selection.dart';
 import 'package:tell_me_a_story/data/family_thread_density.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
+import 'package:tell_me_a_story/features/family_thread/story_card.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 
 import '../../support/family_thread_surface.dart';
@@ -68,6 +70,29 @@ void main() {
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Newest');
+  });
+
+  testWidgets('density change lands with the target expanded', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        ThreadStories([
+          threadStory('old', 1980, 'Old'),
+          threadStory('new', 2004, 'Newest'),
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Read'));
+    await tester.pump();
+
+    expectOnFocusLine(tester, 'Newest');
+    expect(find.byType(StoryCard), findsOneWidget);
+    final focused = tester.getSize(
+      find.widgetWithText(ThreadBeatTile, 'Newest'),
+    );
+    final other = tester.getSize(find.widgetWithText(ThreadBeatTile, 'Old'));
+    expect(focused.height, greaterThan(other.height + 8));
   });
 
   testWidgets('read to browse to overview and back returns the same story', (
