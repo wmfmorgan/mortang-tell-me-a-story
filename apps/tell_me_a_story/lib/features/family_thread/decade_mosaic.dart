@@ -7,8 +7,9 @@ import '../../data/stories_api.dart';
 import 'thread_filter.dart';
 import 'thread_photo.dart';
 import 'thread_photo_cache.dart';
+import 'thread_row_metrics.dart';
 
-const _diameter = 112.0;
+const _diameter = threadMosaicFocused;
 const _moreFontSize = 13.0;
 
 class DecadeMosaic extends StatelessWidget {

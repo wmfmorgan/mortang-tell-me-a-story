@@ -89,6 +89,28 @@ void main() {
     expect(find.text('A'), findsNothing);
   });
 
+  testWidgets('year medallion is 64 and the mosaic is 112', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Column(
+          children: [
+            YearMedallion(
+              beat: YearBeat(year: 1996, stories: [_story('a', 1996, 'Ada')]),
+              filter: ThreadFilter.cleared,
+            ),
+            DecadeMosaic(
+              stories: [_story('b', 1990, 'Bea')],
+              filter: ThreadFilter.cleared,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(YearMedallion)), const Size(64, 64));
+    expect(tester.getSize(find.byType(DecadeMosaic)), const Size(112, 112));
+  });
+
   testWidgets('year medallion falls back to initial on albumBlush', (
     tester,
   ) async {

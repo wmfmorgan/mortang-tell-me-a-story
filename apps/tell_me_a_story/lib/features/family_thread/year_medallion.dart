@@ -8,8 +8,9 @@ import 'thread_filter.dart';
 import 'thread_focus.dart';
 import 'thread_photo.dart';
 import 'thread_photo_cache.dart';
+import 'thread_row_metrics.dart';
 
-const _diameter = 64.0;
+const _diameter = threadMedallion;
 
 class YearMedallion extends StatelessWidget {
   const YearMedallion({
