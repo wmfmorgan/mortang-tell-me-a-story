@@ -1,4 +1,4 @@
-/// UX §2.4, §2.5 and §7.1 rendered sizes. Not list extents.
+// UX §2.4, §2.5 and §7.1 rendered sizes. Not list extents.
 
 const threadLandmarkRowExtent = 56.0;
 const threadOverviewUnfocusedExtent = 104.0;
