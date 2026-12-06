@@ -372,7 +372,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('search-add-decade')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1980s'));
+    await tester.tap(find.widgetWithText(TextButton, '1980s'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('search-add-decade')));
     await tester.pumpAndSettle();
