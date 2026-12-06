@@ -40,6 +40,29 @@ void main() {
     );
   });
 
+  test('held row wins only while the focus line is inside it', () {
+    final built = [(index: 0, centerY: 50.0), (index: 1, centerY: 110.0)];
+    const held = (index: 0, top: 0.0, bottom: 100.0);
+    expect(
+      nearestOnScreen(
+        built: built,
+        focusLineY: 90,
+        eligible: (_) => true,
+        held: held,
+      ),
+      0,
+    );
+    expect(
+      nearestOnScreen(
+        built: built,
+        focusLineY: 104,
+        eligible: (_) => true,
+        held: held,
+      ),
+      1,
+    );
+  });
+
   test('nearest on-screen row is -1 when nothing is eligible', () {
     expect(
       nearestOnScreen(

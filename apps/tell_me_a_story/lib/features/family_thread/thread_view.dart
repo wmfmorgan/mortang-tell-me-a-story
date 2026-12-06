@@ -14,6 +14,7 @@ import 'thread_beat_model.dart';
 import 'thread_beat_tile.dart';
 import 'thread_center.dart';
 import 'thread_centre_sliver.dart';
+import 'thread_settle_size.dart';
 import 'thread_focus.dart';
 import 'thread_keyboard.dart';
 import 'thread_photo_cache.dart';
@@ -34,6 +35,7 @@ const _phoneContentEnd = threadPhoneTail;
 const _phoneContentInset =
     _phoneContentStart - _phoneLeadWidth - _phoneBandWidth;
 const _fadeDuration = Duration(milliseconds: 150);
+const _settleDuration = Duration(milliseconds: 200);
 
 class ThreadView extends StatefulWidget {
   const ThreadView({
@@ -84,12 +86,12 @@ class ThreadView extends StatefulWidget {
   State<ThreadView> createState() => _ThreadViewState();
 }
 
-class _ThreadViewState extends State<ThreadView>
-    with SingleTickerProviderStateMixin {
+class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   final _scroll = ScrollController();
   final _centerKey = GlobalKey();
   final _built = <int, BuildContext>{};
   late final AnimationController _fade;
+  late final AnimationController _settle;
   late ThreadBeatModel _model;
   late List<ThreadBeat> _beats;
   late ThreadRows _rows;
@@ -102,12 +104,21 @@ class _ThreadViewState extends State<ThreadView>
   var _revealing = false;
   var _revealToken = 0;
   var _noneMatch = false;
+  int? _collapsing;
+  double? _collapsingFrom;
+  double? _focusFrom;
+  var _revealSpan = _settleDuration;
 
   @override
   void initState() {
     super.initState();
     _loadBeats(rebuildModel: true, regroup: true);
     _fade = AnimationController(vsync: this, duration: _fadeDuration, value: 1);
+    _settle = AnimationController(
+      vsync: this,
+      duration: _settleDuration,
+      value: 1,
+    )..addStatusListener(_onSettleDone);
     if (_beats.isEmpty) return;
     _reanchor(target: _beats[_indexOfFocus()]);
   }
@@ -140,6 +151,7 @@ class _ThreadViewState extends State<ThreadView>
   @override
   void dispose() {
     _fade.dispose();
+    _settle.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -185,6 +197,7 @@ class _ThreadViewState extends State<ThreadView>
     _centreGeneration += 1;
     _revealToken += 1;
     _userMoved = false;
+    _clearSettle();
     if (!_scroll.hasClients) return;
     final position = _scroll.position;
     // correctPixels(0) does not notify, so snap does not see a scroll end.
@@ -356,11 +369,13 @@ class _ThreadViewState extends State<ThreadView>
     final rowContext = _built[_rows.rowOfBeat(landed)];
     final reduced = MediaQuery.disableAnimationsOf(context);
     if (!reduced && rowContext != null && _isOnScreen(rowContext)) {
+      if (changed) _armSettle(_focusIndex, landed);
       setState(() {
         _focusId = id;
         _focusIndex = landed;
         if (changed) _announcement = _settledLabel();
       });
+      if (changed) _runSettle();
       _revealAfterFrame();
     } else {
       setState(() {
@@ -394,10 +409,12 @@ class _ThreadViewState extends State<ThreadView>
     }
     final first = seen == null;
     final grew = !first && (move.height - seen).abs() >= threadPixelEpsilon;
-    if (first || grew) {
+    final off = move.dy.abs() >= threadPixelEpsilon;
+    final scrolling = _scroll.position.isScrollingNotifier.value;
+    if (off && (first || grew || !scrolling)) {
       final started = _animateReveal(move.dy);
-      if (first && !started) return _endReveal();
-    } else if (!_scroll.position.isScrollingNotifier.value) {
+      if (!started) return _endReveal();
+    } else if (!scrolling) {
       return _endReveal();
     }
     WidgetsBinding.instance.addPostFrameCallback(
@@ -417,14 +434,19 @@ class _ThreadViewState extends State<ThreadView>
       position.maxScrollExtent,
     );
     if ((target - position.pixels).abs() < threadPixelEpsilon) return false;
+    final duration = _revealDuration();
+    if (duration <= Duration.zero) return false;
     _revealing = true;
     _userMoved = false;
-    _scroll.animateTo(
-      target,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-    );
+    _scroll.animateTo(target, duration: duration, curve: Curves.easeOut);
     return true;
+  }
+
+  Duration _revealDuration() {
+    if (!_settle.isAnimating) return _revealSpan;
+    final elapsed = _settle.lastElapsedDuration ?? Duration.zero;
+    final left = _revealSpan - elapsed;
+    return left.isNegative ? Duration.zero : left;
   }
 
   ({double dy, double height})? _revealMove(BuildContext rowContext) {
@@ -443,8 +465,12 @@ class _ThreadViewState extends State<ThreadView>
   }
 
   bool _onScroll(ScrollNotification notification) {
-    if (_revealing || notification.depth != 0) return false;
+    if (notification.depth != 0) return false;
     final drag = _pointerDrag(notification);
+    if (drag && notification is ScrollStartNotification) {
+      _stopSettleForDrag();
+    }
+    if (_revealing) return false;
     final moved =
         notification is ScrollStartNotification ||
         notification is ScrollUpdateNotification;
@@ -477,6 +503,7 @@ class _ThreadViewState extends State<ThreadView>
       built: _centers(view),
       focusLineY: view.size.height / 2,
       eligible: _rows.eligible,
+      held: _heldFocus(view),
     );
     if (rowIndex < 0) return;
     final rowContext = _built[rowIndex];
@@ -488,9 +515,20 @@ class _ThreadViewState extends State<ThreadView>
     final moved = _onSettled(rowIndex);
     if (moved) {
       _revealAfterFrame();
-      return;
+    } else {
+      _resumeSettle();
+      _reveal(rowContext);
     }
-    _reveal(rowContext);
+  }
+
+  ({int index, double top, double bottom})? _heldFocus(RenderBox view) {
+    final index = _rows.rowOfBeat(_focusIndex);
+    final rowContext = _built[index];
+    if (rowContext == null || !rowContext.mounted) return null;
+    final box = rowContext.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
+    return (index: index, top: top, bottom: top + box.size.height);
   }
 
   void _reanchorOnSnap(int rowIndex) {
@@ -521,11 +559,13 @@ class _ThreadViewState extends State<ThreadView>
       filter: widget.filter,
     ).id;
     if (id == _focusId && row.beatIndex == _focusIndex) return false;
+    _armSettle(_focusIndex, row.beatIndex);
     setState(() {
       _focusId = id;
       _focusIndex = row.beatIndex;
       _announcement = _settledLabel();
     });
+    _runSettle();
     widget.onFocusChanged?.call(id);
     return true;
   }
@@ -646,7 +686,86 @@ class _ThreadViewState extends State<ThreadView>
       tile: _tile(beat, beatIndex, columnWidth, phone: phone),
       band: band,
     );
-    return KeyedSubtree(key: ValueKey(_beatId(beat)), child: row);
+    return KeyedSubtree(
+      key: ValueKey(_beatId(beat)),
+      child: ThreadSettleSize(
+        animation: _settle,
+        from: _settleFrom(beatIndex),
+        child: row,
+      ),
+    );
+  }
+
+  double? _settleFrom(int beatIndex) {
+    if (beatIndex == _collapsing) return _collapsingFrom;
+    if (beatIndex == _focusIndex) return _focusFrom;
+    return null;
+  }
+
+  void _armSettle(int fromBeat, int toBeat) {
+    _collapsing = fromBeat;
+    _collapsingFrom = _laidHeight(fromBeat);
+    _focusFrom = _laidHeight(toBeat);
+  }
+
+  double? _laidHeight(int beatIndex) {
+    if (beatIndex < 0 || beatIndex >= _beats.length) return null;
+    final rowContext = _built[_rows.rowOfBeat(beatIndex)];
+    if (rowContext == null || !rowContext.mounted) return null;
+    final box = rowContext.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.size.height;
+  }
+
+  void _runSettle() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _clearSettle();
+      return;
+    }
+    _revealSpan = _settleDuration;
+    _settle.value = 0;
+    _settle.animateTo(1, duration: _revealSpan, curve: Curves.easeOut);
+  }
+
+  void _resumeSettle() {
+    if (_settle.isAnimating || _settle.value >= 1) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _clearSettle();
+      return;
+    }
+    final left = (1 - _settle.value).clamp(0.0, 1.0);
+    _revealSpan = _settleDuration * left;
+    if (_revealSpan <= Duration.zero) {
+      _settle.value = 1;
+      return;
+    }
+    _settle.animateTo(1, duration: _revealSpan, curve: Curves.easeOut);
+  }
+
+  void _onSettleDone(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) return;
+    if (_collapsing == null && _collapsingFrom == null && _focusFrom == null) {
+      return;
+    }
+    setState(() {
+      _collapsing = null;
+      _collapsingFrom = null;
+      _focusFrom = null;
+    });
+  }
+
+  void _stopSettleForDrag() {
+    if (_settle.isAnimating) _settle.stop();
+    _revealToken += 1;
+    _revealing = false;
+  }
+
+  void _clearSettle() {
+    _collapsing = null;
+    _collapsingFrom = null;
+    _focusFrom = null;
+    if (_settle.isAnimating) _settle.stop();
+    if (_settle.value != 1) _settle.value = 1;
   }
 
   Widget _tile(
