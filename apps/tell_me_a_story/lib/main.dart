@@ -8,6 +8,7 @@ import 'core/router/auth_refresh.dart';
 import 'core/router/url_strategy_stub.dart'
     if (dart.library.html) 'core/router/url_strategy_web.dart';
 import 'core/supabase/supabase_init.dart';
+import 'core/theme/album_theme.dart';
 import 'data/families_api.dart';
 import 'data/invite_api.dart';
 import 'data/people_api.dart';
@@ -16,6 +17,7 @@ import 'data/profile_session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadAlbumFonts();
   configureUrlStrategy();
   installBeforeUnloadGuard();
   await initSupabase();

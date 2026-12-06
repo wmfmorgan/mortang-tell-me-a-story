@@ -24,6 +24,59 @@ const albumWhite = Color(0xFFFFFFFF);
 
 const albumCardRadius = 12.0;
 
+enum AlbumFontFamily {
+  newsreader('Newsreader'),
+  literata('Literata'),
+  sourceSans3('SourceSans3');
+
+  const AlbumFontFamily(this.fontFamily);
+  final String fontFamily;
+}
+
+typedef AlbumFace = ({AlbumFontFamily family, int weight, bool italic});
+
+const albumFaces = <AlbumFace>[
+  (family: AlbumFontFamily.newsreader, weight: 400, italic: false),
+  (family: AlbumFontFamily.newsreader, weight: 400, italic: true),
+  (family: AlbumFontFamily.newsreader, weight: 500, italic: false),
+  (family: AlbumFontFamily.newsreader, weight: 600, italic: false),
+  (family: AlbumFontFamily.newsreader, weight: 700, italic: false),
+  (family: AlbumFontFamily.newsreader, weight: 700, italic: true),
+  (family: AlbumFontFamily.literata, weight: 300, italic: false),
+  (family: AlbumFontFamily.literata, weight: 400, italic: false),
+  (family: AlbumFontFamily.literata, weight: 400, italic: true),
+  (family: AlbumFontFamily.literata, weight: 500, italic: false),
+  (family: AlbumFontFamily.literata, weight: 600, italic: false),
+  (family: AlbumFontFamily.sourceSans3, weight: 400, italic: false),
+  (family: AlbumFontFamily.sourceSans3, weight: 400, italic: true),
+  (family: AlbumFontFamily.sourceSans3, weight: 500, italic: false),
+  (family: AlbumFontFamily.sourceSans3, weight: 600, italic: false),
+  (family: AlbumFontFamily.sourceSans3, weight: 700, italic: false),
+];
+
+/// Loads every bundled album face. Call after the binding is up, and await
+/// the result before the first frame so text measurement matches the glyphs.
+Future<void> loadAlbumFonts() async {
+  GoogleFonts.config.allowRuntimeFetching = false;
+  for (final face in albumFaces) {
+    _loadAlbumFace(face);
+  }
+  await GoogleFonts.pendingFonts();
+}
+
+void _loadAlbumFace(AlbumFace face) {
+  final weight = FontWeight.values[(face.weight ~/ 100) - 1];
+  final style = face.italic ? FontStyle.italic : FontStyle.normal;
+  switch (face.family) {
+    case AlbumFontFamily.newsreader:
+      GoogleFonts.newsreader(fontWeight: weight, fontStyle: style);
+    case AlbumFontFamily.literata:
+      GoogleFonts.literata(fontWeight: weight, fontStyle: style);
+    case AlbumFontFamily.sourceSans3:
+      GoogleFonts.sourceSans3(fontWeight: weight, fontStyle: style);
+  }
+}
+
 ColorScheme albumColorScheme() {
   return const ColorScheme.light(
     primary: albumTerracotta,
