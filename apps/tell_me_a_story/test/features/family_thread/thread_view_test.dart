@@ -280,6 +280,10 @@ void main() {
       tester.getSize(find.widgetWithText(ThreadBeatTile, anchorTitle)).height,
       isNot(closeTo(before, 1)),
     );
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+      closeTo(pixels, 0.5),
+    );
   });
 
   testWidgets(

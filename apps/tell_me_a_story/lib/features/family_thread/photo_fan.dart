@@ -9,6 +9,7 @@ import '../../data/stories_api.dart';
 import 'family_thread_copy.dart';
 import 'thread_photo.dart';
 import 'thread_photo_cache.dart';
+import 'thread_row_metrics.dart';
 
 const _frontW = 96.0;
 const _frontH = 72.0;
@@ -150,7 +151,7 @@ class _FanChip extends StatelessWidget {
           '+$extra',
           style: GoogleFonts.sourceSans3(
             color: albumInk,
-            fontSize: 13,
+            fontSize: threadChipLabel,
             fontWeight: FontWeight.w600,
             height: 1,
           ),

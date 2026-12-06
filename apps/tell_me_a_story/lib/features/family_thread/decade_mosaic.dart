@@ -7,9 +7,9 @@ import '../../data/stories_api.dart';
 import 'thread_filter.dart';
 import 'thread_photo.dart';
 import 'thread_photo_cache.dart';
+import 'thread_row_metrics.dart';
 
-const _diameter = 112.0;
-const _moreFontSize = 13.0;
+const _diameter = threadMosaicFocused;
 
 class DecadeMosaic extends StatelessWidget {
   const DecadeMosaic({
@@ -76,7 +76,7 @@ class DecadeMosaic extends StatelessWidget {
           '+$extra',
           style: GoogleFonts.sourceSans3(
             color: albumInk,
-            fontSize: _moreFontSize,
+            fontSize: threadChipLabel,
             fontWeight: FontWeight.w600,
             height: 1,
           ),
