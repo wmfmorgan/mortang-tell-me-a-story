@@ -90,6 +90,8 @@ abstract final class FamilyThreadCopy {
   static String photoCount(int count) =>
       count == 1 ? '1 photo' : '$count photos';
 
+  static String chipOverflow(int count) => '+$count';
+
   static String photoAlt(String title) => title.trim();
 
   static String fanAlt(String title, int count) {
