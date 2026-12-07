@@ -829,10 +829,17 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     required double columnWidth,
     required Widget band,
   }) {
+    final side = _pinnedSideIndex(beat, beatIndex);
     final row = _BeatRow(
       phone: phone,
-      index: _pinnedSideIndex(beat, beatIndex),
-      tile: _tile(beat, beatIndex, columnWidth, phone: phone),
+      index: side,
+      tile: _tile(
+        beat,
+        beatIndex,
+        columnWidth,
+        phone: phone,
+        bandOnLeft: phone || side.isOdd,
+      ),
       band: band,
     );
     return KeyedSubtree(
@@ -1014,12 +1021,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     int index,
     double columnWidth, {
     required bool phone,
+    required bool bandOnLeft,
   }) {
     final focused = index == _focusIndex;
     final onBeat = widget.onBeat;
     return ThreadBeatTile(
       beat: beat,
       phone: phone,
+      bandOnLeft: bandOnLeft,
       columnWidth: columnWidth,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),
