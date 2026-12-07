@@ -71,9 +71,10 @@ Future<void> loadAlbumFonts() async {
 const albumFontStartupBound = Duration(seconds: 3);
 
 /// Waits for [load] (the bundled album faces by default) so the first frame
-/// can measure real glyphs, but no longer than [bound]. A hang or a thrown
-/// exception does not block past that. [load] is not cancelled, so faces
-/// that finish later still apply.
+/// can measure real glyphs, but no longer than [bound]. A hang, a thrown
+/// [Exception], or a missing face file ([FlutterError] from the asset
+/// bundle) does not block past that. A programmer [Error] still propagates.
+/// [load] is not cancelled, so faces that finish later still apply.
 Future<void> loadAlbumFontsBeforeFirstFrame({
   Future<void> Function()? load,
   Duration bound = albumFontStartupBound,
@@ -88,7 +89,7 @@ Future<void> loadAlbumFontsBeforeFirstFrame({
       )
       .catchError(
         (Object e, StackTrace s) => _logAlbumFontStartup(e, s),
-        test: (e) => e is Exception,
+        test: (e) => e is Exception || e is FlutterError,
       );
 }
 
