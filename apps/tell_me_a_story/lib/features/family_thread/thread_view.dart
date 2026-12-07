@@ -480,14 +480,10 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       });
       if (changed) _runSettle();
       _revealAfterFrame();
+      if (changed) widget.onFocusChanged?.call(id);
     } else {
-      setState(() {
-        _focusId = id;
-        _reanchor(target: _beats[landed]);
-        if (changed) _announcement = _settledLabel();
-      });
+      _focusBeat(landed, reanchor: true, storyChangeOnly: true);
     }
-    if (changed) widget.onFocusChanged?.call(id);
   }
 
   void _revealAfterFrame() {
@@ -646,42 +642,49 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _reanchorOnSnap(int rowIndex) {
-    if (!mounted || rowIndex < 0 || rowIndex >= _rows.rows.length) return;
-    final row = _rows.rows[rowIndex];
-    if (row is! ThreadBeatRow) return;
-    final id = ThreadFocus.representative(
-      row.beat,
-      previousFocusId: _focusId,
-      filter: widget.filter,
-    ).id;
-    final changed = id != _focusId || row.beatIndex != _focusIndex;
-    setState(() {
-      _focusId = id;
-      _reanchor(target: row.beat);
-      if (changed) _announcement = _settledLabel();
-    });
-    if (changed) widget.onFocusChanged?.call(id);
+    _focusBeat(_beatIndexAt(rowIndex), reanchor: true);
   }
 
   bool _onSettled(int rowIndex) {
-    if (!mounted || rowIndex < 0 || rowIndex >= _rows.rows.length) return false;
-    final row = _rows.rows[rowIndex];
-    if (row is! ThreadBeatRow) return false;
+    return _focusBeat(_beatIndexAt(rowIndex), reanchor: false);
+  }
+
+  int _beatIndexAt(int rowIndex) {
+    if (rowIndex < 0 || rowIndex >= _rows.rows.length) return -1;
+    return switch (_rows.rows[rowIndex]) {
+      ThreadBeatRow(:final beatIndex) => beatIndex,
+      ThreadLandmarkRow() => -1,
+    };
+  }
+
+  bool _focusBeat(
+    int beatIndex, {
+    required bool reanchor,
+    bool storyChangeOnly = false,
+  }) {
+    if (!mounted || beatIndex < 0 || beatIndex >= _beats.length) return false;
     final id = ThreadFocus.representative(
-      row.beat,
+      _beats[beatIndex],
       previousFocusId: _focusId,
       filter: widget.filter,
     ).id;
-    if (id == _focusId && row.beatIndex == _focusIndex) return false;
-    _armSettle(_focusIndex, row.beatIndex);
+    final storyChanged = id != _focusId;
+    final changed = storyChanged || beatIndex != _focusIndex;
+    final announce = storyChangeOnly ? storyChanged : changed;
+    if (!reanchor && !changed) return false;
+    if (!reanchor) _armSettle(_focusIndex, beatIndex);
     setState(() {
       _focusId = id;
-      _focusIndex = row.beatIndex;
-      _announcement = _settledLabel();
+      if (reanchor) {
+        _reanchor(target: _beats[beatIndex]);
+      } else {
+        _focusIndex = beatIndex;
+      }
+      if (announce) _announcement = _settledLabel();
     });
-    _runSettle();
-    widget.onFocusChanged?.call(id);
-    return true;
+    if (!reanchor) _runSettle();
+    if (announce) widget.onFocusChanged?.call(id);
+    return changed;
   }
 
   List<({int index, double centerY})> _centers(RenderBox view) {
