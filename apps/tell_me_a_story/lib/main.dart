@@ -17,7 +17,7 @@ import 'data/profile_session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await loadAlbumFonts();
+  await loadAlbumFontsBeforeFirstFrame();
   configureUrlStrategy();
   installBeforeUnloadGuard();
   await initSupabase();
