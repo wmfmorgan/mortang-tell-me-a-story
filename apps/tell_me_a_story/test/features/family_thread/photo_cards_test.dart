@@ -187,7 +187,9 @@ void main() {
     expect(find.text('The first line'), findsOneWidget);
   });
 
-  testWidgets('two photos with a gateway render a fan', (tester) async {
+  testWidgets('browse shows the lead photo only when there are two', (
+    tester,
+  ) async {
     final photos = _Photos();
     await tester.pumpWidget(
       _card(
@@ -198,9 +200,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(PhotoFan), findsOneWidget);
+    expect(find.byType(PhotoFan), findsNothing);
+    expect(find.byType(PhotoCover), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
     expect(find.byKey(const Key('quote-card')), findsNothing);
-    expect(find.byType(Image), findsNWidgets(2));
   });
 
   testWidgets('photos with a null gateway or cache render the quote card', (

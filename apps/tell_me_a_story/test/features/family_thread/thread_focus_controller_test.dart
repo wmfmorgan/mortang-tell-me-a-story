@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Focused 1996, Tractor'), findsNothing);
 
-    await _drag(tester, const Offset(0, 90));
+    await _drag(tester, const Offset(0, 280));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Focused 1996, Tractor'), findsOneWidget);
@@ -246,7 +246,7 @@ void main() {
           },
         ),
       );
-      await _drag(tester, const Offset(0, -180));
+      await _drag(tester, const Offset(0, -280));
       await tester.pumpAndSettle();
       expect(reported, ['later']);
 
@@ -260,7 +260,7 @@ void main() {
           },
         ),
       );
-      await _drag(tester, const Offset(0, 180));
+      await _drag(tester, const Offset(0, 280));
       await tester.pumpAndSettle();
 
       expect(reported.last, 'barn');

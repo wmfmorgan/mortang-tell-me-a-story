@@ -68,6 +68,8 @@ void main() {
   });
 
   testWidgets('nothing saved opens Browse on newest', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
     final store = _MemoryStore();
     await tester.pumpWidget(_host(ThreadStories(_pair()), store: store));
     await tester.pumpAndSettle();
@@ -128,6 +130,8 @@ void main() {
   });
 
   testWidgets('filters never restored', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
     final store = _MemoryStore(
       saved: {
         'fam-1': const FamilyThreadOpenState(
@@ -144,12 +148,14 @@ void main() {
   });
 
   testWidgets('writes on settle and on density change', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
     final store = _MemoryStore();
     await tester.pumpWidget(_host(ThreadStories(_pair()), store: store));
     await tester.pumpAndSettle();
     expect(store.writes, isEmpty);
 
-    await _drag(tester, const Offset(0, 90));
+    await _drag(tester, const Offset(0, 280));
     await tester.pumpAndSettle();
     expect(store.writes.single.familyId, 'fam-1');
     expect(store.writes.single.state.storyId, 'older');
