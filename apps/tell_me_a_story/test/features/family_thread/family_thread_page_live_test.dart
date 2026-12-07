@@ -5,6 +5,8 @@ import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/families_api.dart';
 import 'package:tell_me_a_story/data/family_selection.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 
 import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
@@ -138,6 +140,123 @@ void main() {
     expectOnFocusLine(tester, 'Later');
     expect(find.text('Focused'), findsNothing);
   });
+
+  testWidgets(
+    'reload while dragging waits for release, then keeps the focused story on the focus line',
+    (tester) async {
+      final stories = ThreadStories([
+        threadStory('early', 1990, 'Early'),
+        threadStory('mid', 2000, 'Mid'),
+        threadStory('new', 2010, 'Newest'),
+      ]);
+      final live = FakeTimelineLive();
+      await tester.pumpWidget(_host(stories, live));
+      await tester.pumpAndSettle();
+      expectOnFocusLine(tester, 'Newest');
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(_threadScroll()),
+      );
+      await gesture.moveBy(const Offset(0, 160));
+      await tester.pump();
+      expect(_offFocusLine(tester, 'Newest'), isTrue);
+
+      stories.rows = [
+        threadStory('early', 1990, 'Early'),
+        threadStory('mid', 2000, 'Mid'),
+        threadStory('new', 2010, 'Newest'),
+        threadStory('later', 2020, 'Later'),
+      ];
+      live.emit();
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Later', skipOffstage: false), findsOneWidget);
+      expect(_offFocusLine(tester, 'Newest'), isTrue);
+
+      await gesture.up();
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expectOnFocusLine(tester, 'Newest');
+    },
+  );
+
+  testWidgets(
+    'reload inserting 1980 above during a drag keeps the held tile still',
+    (tester) async {
+      final stories = ThreadStories([
+        threadStory('early', 1990, 'Early'),
+        threadStory('mid', 2000, 'Mid'),
+        threadStory('new', 2010, 'Newest'),
+      ]);
+      final live = FakeTimelineLive();
+      await tester.pumpWidget(_host(stories, live));
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(_threadScroll()),
+      );
+      await gesture.moveBy(const Offset(0, 160));
+      await tester.pump();
+      final held = tester.getRect(
+        find.widgetWithText(ThreadBeatTile, 'Newest'),
+      );
+
+      stories.rows = [
+        threadStory('old', 1980, 'Older'),
+        threadStory('early', 1990, 'Early'),
+        threadStory('mid', 2000, 'Mid'),
+        threadStory('new', 2010, 'Newest'),
+      ];
+      live.emit();
+      await tester.pump();
+      await tester.pump();
+
+      final still = tester.getRect(
+        find.widgetWithText(ThreadBeatTile, 'Newest'),
+      );
+      expect(still.center.dx, closeTo(held.center.dx, 1));
+      expect(still.center.dy, closeTo(held.center.dy, 1));
+
+      await gesture.up();
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expectOnFocusLine(tester, 'Newest');
+    },
+  );
+
+  testWidgets(
+    'reload inserting a story above keeps the focused row on the focus line',
+    (tester) async {
+      final stories = ThreadStories([
+        threadStory('focus', 2000, 'Focused'),
+        threadStory('later', 2010, 'Later'),
+      ]);
+      final live = FakeTimelineLive();
+      await tester.pumpWidget(_host(stories, live));
+      await tester.pumpAndSettle();
+      expectOnFocusLine(tester, 'Later');
+
+      stories.rows = [
+        threadStory('above', 1990, 'Above'),
+        threadStory('focus', 2000, 'Focused'),
+        threadStory('later', 2010, 'Later'),
+      ];
+      live.emit();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Above'), findsOneWidget);
+      expectOnFocusLine(tester, 'Later');
+    },
+  );
+}
+
+bool _offFocusLine(WidgetTester tester, String text) {
+  final tile = tester.getRect(find.widgetWithText(ThreadBeatTile, text));
+  final view = tester.getRect(find.byType(ThreadView));
+  return (tile.center.dy - view.center.dy).abs() > 24;
 }
 
 Finder _threadScroll() {

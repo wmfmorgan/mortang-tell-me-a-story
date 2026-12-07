@@ -12,6 +12,7 @@ import 'package:tell_me_a_story/data/family_thread_open_state.dart';
 import 'package:tell_me_a_story/data/family_thread_open_state_store.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
+import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_skeleton.dart';
 
 import '../../fakes/quiet_stories.dart';
@@ -56,7 +57,13 @@ void main() {
 
     expect(find.byType(ThreadSkeleton), findsNothing);
     expectOnFocusLine(tester, 'Older');
-    expect(find.text('Older letter'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StoryCard),
+        matching: find.text('Older letter'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Newest letter'), findsNothing);
   });
 
