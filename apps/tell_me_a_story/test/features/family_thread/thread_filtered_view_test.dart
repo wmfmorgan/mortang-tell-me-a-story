@@ -78,7 +78,7 @@ void main() {
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Kept');
 
-    await _drag(tester, const Offset(0, -72));
+    await _dragOntoSkipped(tester, const Offset(0, -72));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);
@@ -268,7 +268,7 @@ Story _story(String id, int year, String title, {String? person}) {
 
 Finder _threadScroll() => find.byType(Scrollable);
 
-Future<void> _drag(WidgetTester tester, Offset delta) async {
+Future<void> _dragOntoSkipped(WidgetTester tester, Offset delta) async {
   final gesture = await tester.startGesture(tester.getCenter(_threadScroll()));
   await gesture.moveBy(delta);
   await tester.pump(const Duration(milliseconds: 70));
