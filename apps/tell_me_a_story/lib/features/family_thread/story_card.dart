@@ -170,33 +170,43 @@ class _StoryCardState extends State<StoryCard> {
   }
 
   Widget _browseCopy(BuildContext context, double width) {
+    return Padding(
+      padding: const EdgeInsets.all(threadBodyPad),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _browseFacts(context, width),
+          const SizedBox(height: threadBeforeDivider),
+          const ColoredBox(
+            color: albumPillBorder,
+            child: SizedBox(height: threadDivider),
+          ),
+          _browseFooter(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _browseFacts(BuildContext context, double width) {
     return Semantics(
       label: _cardLabel,
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.all(threadBodyPad),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _browseDate(context),
-            const SizedBox(height: threadDateGap),
-            _browseTitle(context),
-            const SizedBox(height: threadBeforeDivider),
-            CardChips(
-              people: [for (final person in story.people) person.name],
-              place: story.placeLabel,
-              maxWidth: math.max(0, width - threadBodyPad * 2),
-            ),
-            if (moreLabel != null) _browseMore(context),
-            const SizedBox(height: threadBeforeDivider),
-            const ColoredBox(
-              color: albumPillBorder,
-              child: SizedBox(height: threadDivider),
-            ),
-            _browseFooter(context),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _browseDate(context),
+          const SizedBox(height: threadDateGap),
+          _browseTitle(context),
+          const SizedBox(height: threadBeforeDivider),
+          CardChips(
+            people: [for (final person in story.people) person.name],
+            place: story.placeLabel,
+            maxWidth: math.max(0, width - threadBodyPad * 2),
+          ),
+          if (moreLabel != null) _browseMore(context),
+        ],
       ),
     );
   }
@@ -379,33 +389,19 @@ class _StoryCardState extends State<StoryCard> {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _dateLine(context),
+          _date(context),
           _title(context),
-          if (showBody) _body(context),
-          if (showBody) _places(context),
+          _body(context),
+          _places(context),
         ],
       ),
     );
   }
 
-  Widget _dateLine(BuildContext context) {
-    if (showBody || moreLabel == null) return _date(context);
-    return Row(
-      children: [
-        Flexible(child: _date(context)),
-        const SizedBox(width: 8),
-        Flexible(child: _more(context)),
-      ],
-    );
-  }
-
   Widget _date(BuildContext context) {
-    final detail = _detail(story);
-    final date = storyDateLabelFor(story);
-    final line = !showBody && detail != null ? '$date · $detail' : date;
     return threadTap(
       Text(
-        line,
+        storyDateLabelFor(story),
         key: const Key('thread-year'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -421,7 +417,7 @@ class _StoryCardState extends State<StoryCard> {
     return threadTap(
       Text(
         title,
-        maxLines: phone || showBody ? 3 : 1,
+        maxLines: 3,
         overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(color: ink),
       ),
@@ -466,20 +462,6 @@ class _StoryCardState extends State<StoryCard> {
         style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink),
       ),
       onCard,
-    );
-  }
-
-  Widget _more(BuildContext context) {
-    return threadTap(
-      Text(
-        moreLabel!,
-        key: const Key('thread-more'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(color: albumTerracotta),
-      ),
-      onMore,
     );
   }
 }

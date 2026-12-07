@@ -299,6 +299,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return story != null && !widget.filter.matches(story);
   }
 
+  // A width change resizes the focused card, so centring has to correct. This build reads the field, so no setState.
   void _noteWidth(double width) {
     if (_laidWidth == width) return;
     if (_laidWidth != null) _centreDeltas = true;

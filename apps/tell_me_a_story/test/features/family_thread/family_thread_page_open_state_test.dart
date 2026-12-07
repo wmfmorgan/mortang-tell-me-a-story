@@ -155,7 +155,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.writes, isEmpty);
 
-    await _drag(tester, const Offset(0, 280));
+    await _drag(tester, threadOneRowDrag);
     await tester.pumpAndSettle();
     expect(store.writes.single.familyId, 'fam-1');
     expect(store.writes.single.state.storyId, 'older');

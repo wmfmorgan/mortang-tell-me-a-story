@@ -881,8 +881,13 @@ void main() {
     (tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.binding.setSurfaceSize(const Size(1280, 900));
+      var opened = false;
       await tester.pumpWidget(
-        _host([_focusedStory()], focusStoryId: 'tractor', onOpen: () {}),
+        _host(
+          [_focusedStory()],
+          focusStoryId: 'tractor',
+          onOpen: () => opened = true,
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -896,6 +901,10 @@ void main() {
       );
       expect(find.bySemanticsLabel('Ada'), findsNothing);
       expect(find.bySemanticsLabel('Ames'), findsNothing);
+      expect(find.bySemanticsLabel('Open story'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Open story'));
+      await tester.pump();
+      expect(opened, isTrue);
     },
   );
 

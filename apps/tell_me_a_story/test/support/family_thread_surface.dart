@@ -6,6 +6,9 @@ import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 
 import '../fakes/quiet_stories.dart';
 
+/// Drag far enough to leave one focused browse card.
+const threadOneRowDrag = Offset(0, 280);
+
 class ThreadStories extends QuietStories {
   ThreadStories(this.rows, {this.pending, this.origin, this.fail = false});
 
