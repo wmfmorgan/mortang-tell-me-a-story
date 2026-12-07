@@ -478,6 +478,42 @@ void main() {
     await gesture.up();
   });
 
+  testWidgets('releasing a drag on the same row does not jump in one frame', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        _readPair(),
+        focusStoryId: 'old',
+        density: FamilyThreadDensity.read,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    final gesture = await tester.startGesture(_scrollCenter(tester));
+    var onBeat = _lineInside(tester, 'new');
+    for (var step = 0; step < 40 && !onBeat; step++) {
+      await gesture.moveBy(const Offset(0, -12));
+      await tester.pump();
+      onBeat = _lineInside(tester, 'new');
+    }
+    expect(onBeat, isTrue);
+    final held = _pixels(tester);
+
+    await gesture.up();
+    await tester.pump();
+    await tester.pump();
+
+    expect(_pixels(tester), closeTo(held, 24));
+    expect(_lineInside(tester, 'new'), isTrue);
+  });
+
   testWidgets('grabbing during a settle freezes row heights', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
