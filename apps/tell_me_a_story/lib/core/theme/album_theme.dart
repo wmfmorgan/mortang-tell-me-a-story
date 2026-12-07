@@ -77,19 +77,22 @@ const albumFontStartupBound = Duration(seconds: 3);
 Future<void> loadAlbumFontsBeforeFirstFrame({
   Future<void> Function()? load,
   Duration bound = albumFontStartupBound,
-}) async {
-  try {
-    await (load ?? loadAlbumFonts)().timeout(
-      bound,
-      onTimeout: () => _logAlbumFontStartup(
-        TimeoutException('bundled album fonts', bound),
-        StackTrace.current,
-      ),
-    );
-  } on Exception catch (error, stackTrace) {
-    // A failed fetch must not keep the first frame from running.
-    _logAlbumFontStartup(error, stackTrace);
-  }
+}) {
+  return (load ?? loadAlbumFonts)()
+      .timeout(
+        bound,
+        onTimeout: () => _logAlbumFontStartup(
+          TimeoutException('bundled album fonts', bound),
+          StackTrace.current,
+        ),
+      )
+      .catchError((Object error, StackTrace stackTrace) {
+        if (error is! Exception) {
+          Error.throwWithStackTrace(error, stackTrace);
+        }
+        // A failed fetch must not keep the first frame from running.
+        _logAlbumFontStartup(error, stackTrace);
+      });
 }
 
 void _logAlbumFontStartup(Exception error, StackTrace stackTrace) {
