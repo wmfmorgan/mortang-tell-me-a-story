@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/album_theme.dart';
 import 'family_thread_copy.dart';
+import 'thread_row_metrics.dart';
 
 const _height = 28.0;
 const _pad = 8.0;
@@ -11,7 +12,10 @@ const _iconGap = 4.0;
 const _gap = 8.0;
 const _radius = 8.0;
 
-typedef _Chip = ({String label, IconData? icon});
+// Painted glyphs can pass TextPainter's ceil and overflow the row.
+const _textSlack = 2.0;
+
+typedef _Chip = ({String label, IconData? icon, double width});
 
 class CardChips extends StatelessWidget {
   const CardChips({
@@ -29,9 +33,10 @@ class CardChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = _rows(context);
-    if (rows.isEmpty) return const SizedBox.shrink();
     final scaler = MediaQuery.textScalerOf(context);
+    final all = _entries(context, scaler);
+    if (all.isEmpty) return const SizedBox.shrink();
+    final rows = _fitted(context, all, scaler);
     final height = scaler.scale(_height);
     return ExcludeFocus(
       child: ExcludeSemantics(
@@ -41,7 +46,7 @@ class CardChips extends StatelessWidget {
           children: [
             for (var i = 0; i < rows.length; i++) ...[
               if (i > 0) const SizedBox(height: _gap),
-              _row(context, rows[i], height, scaler),
+              _row(rows[i], height, scaler),
             ],
           ],
         ),
@@ -49,98 +54,85 @@ class CardChips extends StatelessWidget {
     );
   }
 
-  List<List<_Chip>> _rows(BuildContext context) {
-    final all = _entries();
-    if (all.isEmpty) return const [];
-    final scaler = MediaQuery.textScalerOf(context);
-    final shown = _fitted(context, all, scaler);
-    final widths = [for (final chip in shown) _width(context, chip, scaler)];
-    return [
-      for (final indexes in _groups(widths))
-        [for (final index in indexes) shown[index]],
-    ];
-  }
-
-  List<_Chip> _entries() {
+  List<_Chip> _entries(BuildContext context, TextScaler scaler) {
     final placeLabel = place?.trim() ?? '';
     return [
       for (final name in people)
-        if (name.trim().isNotEmpty) (label: name.trim(), icon: Icons.person),
-      if (placeLabel.isNotEmpty) (label: placeLabel, icon: Icons.location_on),
+        if (name.trim().isNotEmpty)
+          _chip(context, name.trim(), Icons.person, scaler),
+      if (placeLabel.isNotEmpty)
+        _chip(context, placeLabel, Icons.location_on, scaler),
     ];
   }
 
-  List<_Chip> _fitted(
+  List<List<_Chip>> _fitted(
     BuildContext context,
     List<_Chip> all,
     TextScaler scaler,
   ) {
-    if (!maxWidth.isFinite) return all;
-    final widths = [for (final chip in all) _width(context, chip, scaler)];
-    if (_groups(widths).length <= maxRows) return all;
+    var rows = _groups(all);
+    if (rows.length <= maxRows) return rows;
     for (var keep = all.length - 1; keep >= 0; keep--) {
-      final overflow = _overflow(all.length - keep);
-      final candidate = [
-        ...widths.take(keep),
-        _width(context, overflow, scaler),
-      ];
-      if (_groups(candidate).length <= maxRows) {
-        return [...all.take(keep), overflow];
-      }
+      final hidden = all.length - keep;
+      rows = _groups([
+        ...all.take(keep),
+        _chip(context, FamilyThreadCopy.chipOverflow(hidden), null, scaler),
+      ]);
+      if (rows.length <= maxRows) return rows;
     }
-    return [_overflow(all.length)];
+    return rows;
   }
 
-  List<List<int>> _groups(List<double> widths) {
-    final rows = <List<int>>[[]];
+  List<List<_Chip>> _groups(List<_Chip> chips) {
+    final rows = <List<_Chip>>[[]];
     var used = 0.0;
-    for (var i = 0; i < widths.length; i++) {
+    for (final chip in chips) {
       final gap = rows.last.isEmpty ? 0.0 : _gap;
-      final next = used + gap + widths[i];
+      final next = used + gap + chip.width;
       if (rows.last.isNotEmpty && next > maxWidth) {
-        rows.add([i]);
-        used = widths[i];
+        rows.add([chip]);
+        used = chip.width;
         continue;
       }
-      rows.last.add(i);
+      rows.last.add(chip);
       used = next;
     }
     return rows;
   }
 
-  _Chip _overflow(int count) =>
-      (label: FamilyThreadCopy.chipOverflow(count), icon: null);
-
-  Widget _row(
+  _Chip _chip(
     BuildContext context,
-    List<_Chip> chips,
-    double height,
+    String label,
+    IconData? icon,
     TextScaler scaler,
   ) {
+    return (
+      label: label,
+      icon: icon,
+      width: _width(context, label, icon, scaler),
+    );
+  }
+
+  Widget _row(List<_Chip> chips, double height, TextScaler scaler) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < chips.length; i++) ...[
           if (i > 0) const SizedBox(width: _gap),
-          _face(context, chips[i], height, scaler),
+          _face(chips[i], height, scaler),
         ],
       ],
     );
   }
 
-  Widget _face(
-    BuildContext context,
-    _Chip chip,
-    double height,
-    TextScaler scaler,
-  ) {
+  Widget _face(_Chip chip, double height, TextScaler scaler) {
     final icon = chip.icon;
-    final tight = maxWidth.isFinite && _width(context, chip, scaler) > maxWidth;
+    final tight = chip.width > maxWidth;
     final label = Text(
       chip.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: _label(),
+      style: _labelStyle(),
     );
     return SizedBox(
       width: tight ? maxWidth : null,
@@ -169,19 +161,26 @@ class CardChips extends StatelessWidget {
   }
 }
 
-double _width(BuildContext context, _Chip chip, TextScaler scaler) {
+double _width(
+  BuildContext context,
+  String label,
+  IconData? icon,
+  TextScaler scaler,
+) {
   final painter = TextPainter(
-    text: TextSpan(text: chip.label, style: _label()),
+    text: TextSpan(text: label, style: _labelStyle()),
     textDirection: Directionality.of(context),
     textScaler: scaler,
     maxLines: 1,
   )..layout();
-  final text = painter.width.ceilToDouble() + 2;
+  final text = painter.width.ceilToDouble() + _textSlack;
   painter.dispose();
-  final icon = chip.icon == null ? 0.0 : scaler.scale(_iconSize) + _iconGap;
-  return _pad + icon + text + _pad;
+  final iconWidth = icon == null ? 0.0 : scaler.scale(_iconSize) + _iconGap;
+  return _pad + iconWidth + text + _pad;
 }
 
-TextStyle _label() {
-  return GoogleFonts.sourceSans3(fontSize: 13, height: 1, color: albumInk);
-}
+TextStyle _labelStyle() => GoogleFonts.sourceSans3(
+  fontSize: threadChipLabel,
+  height: 1,
+  color: albumInk,
+);

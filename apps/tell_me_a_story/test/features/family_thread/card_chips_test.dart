@@ -8,17 +8,27 @@ import 'package:tell_me_a_story/features/family_thread/card_chips.dart';
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
+  testWidgets('chips list people then place on one row', (tester) async {
+    await _pump(
+      tester,
+      const CardChips(people: ['Ada', 'Bea'], place: 'Farm', maxWidth: 600),
+      600,
+    );
+    _expectPeopleThenPlace(tester);
+    _expectChipFace(tester);
+  });
+
   testWidgets(
     'chips list people then place in at most 2 rows with the rest as +n',
     (tester) async {
-      await _pump(
-        tester,
-        const CardChips(people: ['Ada', 'Bea'], place: 'Farm', maxWidth: 600),
-        600,
-      );
-      _expectPeopleThenPlace(tester);
-      _expectChipFace(tester);
-
+      const names = [
+        'Annabelle',
+        'Beatrice',
+        'Catherine',
+        'Dorothy',
+        'Eleanor',
+        'Farmhouse',
+      ];
       await _pump(
         tester,
         const CardChips(
@@ -28,7 +38,13 @@ void main() {
         ),
         140,
       );
-      expect(find.textContaining(RegExp(r'^\+\d+$')), findsOneWidget);
+      final plus = find.textContaining(RegExp(r'^\+\d+$'));
+      expect(plus, findsOneWidget);
+      final n = int.parse(tester.widget<Text>(plus).data!.substring(1));
+      final visible = names
+          .where((name) => find.text(name).evaluate().isNotEmpty)
+          .length;
+      expect(visible + n, names.length);
       expect(find.text('Annabelle'), findsOneWidget);
       expect(find.byIcon(Icons.location_on), findsNothing);
       expect(_span(tester), lessThanOrEqualTo(28 + 8 + 28 + 0.5));
@@ -128,6 +144,7 @@ void _expectChipFace(WidgetTester tester) {
 Future<double> _widthForTwoChips(WidgetTester tester) async {
   await _pump(tester, const CardChips(people: ['Ada'], maxWidth: 800), 800);
   final chip = tester.getSize(_inside(find.byType(DecoratedBox)).first).width;
+  // Each chip's text measure is 2px short of the paint, so a pair needs 4px.
   return chip * 2 + 8 + 4;
 }
 
