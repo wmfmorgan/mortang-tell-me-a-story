@@ -507,11 +507,15 @@ void main() {
     final held = _pixels(tester);
 
     await gesture.up();
-    await tester.pump();
-    await tester.pump();
-
-    // 24px allows one frame of motion. The bug snapped 60px back to the pre-drag distance.
-    expect(_pixels(tester), closeTo(held, 24));
+    var previous = held;
+    for (var frame = 0; frame < 50; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = _pixels(tester);
+      // 24px allows one frame of motion. The bug snapped 60px back to the pre-drag distance.
+      expect(now, closeTo(previous, 24), reason: 'frame $frame');
+      previous = now;
+      if (!tester.binding.hasScheduledFrame) break;
+    }
     expect(_lineInside(tester, 'new'), isTrue);
   });
 
@@ -555,9 +559,7 @@ void main() {
     expect(_rowHeight(tester, 'old'), closeTo(frozenOld, 0.5));
     expect(_rowHeight(tester, 'new'), closeTo(frozenNew, 0.5));
     await gesture.up();
-    await tester.pump();
-    await _elapse(tester, 200);
-    await tester.pump(const Duration(milliseconds: 32));
+    await tester.pumpAndSettle();
 
     expect(_rowHeight(tester, 'old'), closeTo(to, 0.5));
     expect(_rowHeight(tester, 'new'), closeTo(from, 0.5));

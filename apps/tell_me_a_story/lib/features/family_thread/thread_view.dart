@@ -117,7 +117,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   double? _collapsingFrom;
   double? _focusFrom;
   var _revealSpan = _settleDuration;
-  var _closingSettle = false;
   _SettleDrive? _drive;
 
   @override
@@ -523,12 +522,27 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (_drive != null || _settle.value < 1) return;
     final move = _revealMove(rowContext);
     if (move == null) return;
-    _animateReveal(move.dy);
+    if (!_animateReveal(move.dy)) _reanchorIfOnLine();
   }
 
   void _endReveal() {
     _revealing = false;
-    if (mounted) _releaseLivePin();
+    if (!mounted) return;
+    _reanchorIfOnLine();
+    _releaseLivePin();
+  }
+
+  void _reanchorIfOnLine() {
+    if (_pointers.isNotEmpty || _beats.isEmpty) return;
+    if (_scroll.hasClients && _scroll.position.isScrollingNotifier.value) {
+      return;
+    }
+    if (_focusIndex == _anchorIndex) return;
+    final row = _rowContext(_focusIndex);
+    if (row == null) return;
+    final move = _revealMove(row);
+    if (move == null || move.dy.abs() >= threadPixelEpsilon) return;
+    setState(() => _reanchorAtRest(target: _beats[_focusIndex]));
   }
 
   bool _animateReveal(double dy) {
@@ -951,16 +965,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _onSettleDone(AnimationStatus status) {
-    if (_closingSettle || status != AnimationStatus.completed || !mounted) {
-      return;
-    }
+    if (status != AnimationStatus.completed || !mounted) return;
     final driven = _drive != null;
     final pending =
         _focusFrom != null || _collapsing != null || _collapsingFrom != null;
     _drive = null;
     final scrolling =
         _scroll.hasClients && _scroll.position.isScrollingNotifier.value;
-    final idle = _pointers.isEmpty && !scrolling;
+    final idle = driven && _pointers.isEmpty && !scrolling;
     final held =
         _collapsing != null || _collapsingFrom != null || _focusFrom != null;
     if (held || idle) {
@@ -984,7 +996,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _clearSettle() {
-    _closingSettle = true;
     _drive = null;
     _revealToken += 1;
     _collapsing = null;
@@ -992,7 +1003,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _focusFrom = null;
     if (_settle.isAnimating) _settle.stop();
     if (_settle.value != 1) _settle.value = 1;
-    _closingSettle = false;
   }
 
   Widget _tile(
