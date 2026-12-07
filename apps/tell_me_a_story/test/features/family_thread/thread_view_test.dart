@@ -242,7 +242,7 @@ void main() {
 
   testWidgets('disarms when focus leaves its row', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
     const anchorTitle = 'Harvest carried home by wagon across the north field';
     final stories = [
       _story('old', 1980, 'Old'),
@@ -896,10 +896,6 @@ Finder _inRow(int year, Finder matching) {
     of: find.byKey(ValueKey('y$year')),
     matching: matching,
   );
-}
-
-double _tileTop(WidgetTester tester, int year) {
-  return tester.getRect(_inRow(year, find.byType(ThreadBeatTile))).top;
 }
 
 void _expectLandmark(
