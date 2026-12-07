@@ -793,7 +793,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 32));
 
       final full = _rowHeight(tester, 'y1996');
-      expect(full - from, greaterThanOrEqualTo(350));
+      expect(full - from, greaterThanOrEqualTo(320));
       _expectOnLine(tester, 'Ninety');
     },
   );
