@@ -86,16 +86,13 @@ Future<void> loadAlbumFontsBeforeFirstFrame({
           StackTrace.current,
         ),
       )
-      .catchError((Object error, StackTrace stackTrace) {
-        if (error is! Exception) {
-          Error.throwWithStackTrace(error, stackTrace);
-        }
-        // A failed fetch must not keep the first frame from running.
-        _logAlbumFontStartup(error, stackTrace);
-      });
+      .catchError(
+        (Object e, StackTrace s) => _logAlbumFontStartup(e, s),
+        test: (e) => e is Exception,
+      );
 }
 
-void _logAlbumFontStartup(Exception error, StackTrace stackTrace) {
+void _logAlbumFontStartup(Object error, StackTrace stackTrace) {
   if (!kDebugMode) return;
   debugPrint('Album fonts did not finish before startup: $error\n$stackTrace');
 }
