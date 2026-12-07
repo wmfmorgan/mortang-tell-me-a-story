@@ -187,7 +187,9 @@ void main() {
     expect(find.text('The first line'), findsOneWidget);
   });
 
-  testWidgets('two photos with a gateway render a fan', (tester) async {
+  testWidgets('two photos in browse render the lead cover only', (
+    tester,
+  ) async {
     final photos = _Photos();
     await tester.pumpWidget(
       _card(
@@ -198,9 +200,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(PhotoFan), findsOneWidget);
+    expect(find.byType(PhotoFan), findsNothing);
+    expect(find.byType(PhotoCover), findsOneWidget);
     expect(find.byKey(const Key('quote-card')), findsNothing);
-    expect(find.byType(Image), findsNWidgets(2));
+    expect(find.byType(Image), findsOneWidget);
+    expect(photos.calls, ['a.jpg']);
   });
 
   testWidgets('photos with a null gateway or cache render the quote card', (
@@ -317,24 +321,21 @@ Widget _card(
   PhotosGateway Function()? photos,
   ThreadPhotoCache? cache,
 }) {
+  final card = StoryCard(
+    story: story,
+    columnWidth: 480,
+    ink: albumInk,
+    semanticsLabel: 'card',
+    showBody: showBody,
+    photos: photos,
+    cache: cache,
+  );
   return MaterialApp(
     theme: albumTheme(),
     home: Scaffold(
       body: Align(
         alignment: Alignment.topLeft,
-        child: SizedBox(
-          height: 124,
-          width: 480,
-          child: StoryCard(
-            story: story,
-            columnWidth: 480,
-            ink: albumInk,
-            semanticsLabel: 'card',
-            showBody: showBody,
-            photos: photos,
-            cache: cache,
-          ),
-        ),
+        child: showBody ? SizedBox(height: 124, width: 480, child: card) : card,
       ),
     ),
   );

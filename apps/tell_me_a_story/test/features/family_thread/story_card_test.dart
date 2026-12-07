@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -7,11 +11,20 @@ import 'package:tell_me_a_story/core/theme/album_header.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/families_api.dart';
 import 'package:tell_me_a_story/data/family_selection.dart';
+import 'package:tell_me_a_story/data/photos_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
+import 'package:tell_me_a_story/features/family_thread/hollow_dot.dart';
+import 'package:tell_me_a_story/features/family_thread/photo_cover.dart';
+import 'package:tell_me_a_story/features/family_thread/photo_fan.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_beat.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_keyboard.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
+import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
 
 import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
@@ -36,6 +49,7 @@ void main() {
   });
 
   testWidgets('unfocused year snaps and opens its card', (tester) async {
+    _tall(tester);
     await tester.pumpWidget(_plain(_pair(barnBody: 'Barn letter')));
     await tester.pumpAndSettle();
 
@@ -63,6 +77,7 @@ void main() {
   testWidgets('{k} more in {year} opens Read on the next story', (
     tester,
   ) async {
+    _tall(tester);
     await tester.pumpWidget(_plain(_year()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1996'));
@@ -253,6 +268,246 @@ void main() {
     expectOnFocusLine(tester, 'Newest');
     expect(find.byType(StitchRing), findsOneWidget);
   });
+
+  testWidgets('browse card is upright with the photo on top', (tester) async {
+    final photos = _BytesPhotos();
+    await _pumpCard(
+      tester,
+      _story('s', 1996, 'Picnic', paths: const ['picnic.jpg']),
+      photos: () => photos,
+      cache: ThreadPhotoCache(),
+    );
+
+    final photo = tester.getRect(find.byType(AspectRatio));
+    final title = tester.getRect(find.text('Picnic'));
+    expect(photo.bottom, lessThanOrEqualTo(title.top));
+    expect(photo.width, greaterThan(photo.height));
+  });
+
+  testWidgets('card width clamps 280 to 360 and fills the single-side column', (
+    tester,
+  ) async {
+    final story = _story('s', 1996, 'Picnic');
+    await _pumpCard(tester, story, columnWidth: 800);
+    expect(
+      tester.getSize(find.byKey(const Key('browse-story-card'))).width,
+      360,
+    );
+
+    await _pumpCard(tester, story, columnWidth: 100);
+    expect(
+      tester.getSize(find.byKey(const Key('browse-story-card'))).width,
+      280,
+    );
+
+    await _pumpCard(tester, story, columnWidth: 302, phone: true);
+    expect(
+      tester.getSize(find.byKey(const Key('browse-story-card'))).width,
+      302,
+    );
+
+    await _pumpCard(tester, story, columnWidth: 400, phone: true);
+    expect(
+      tester.getSize(find.byKey(const Key('browse-story-card'))).width,
+      400,
+    );
+  });
+
+  testWidgets('cover is card width by three quarters (360 by 270)', (
+    tester,
+  ) async {
+    await _pumpCard(tester, _story('s', 1996, 'Picnic'), columnWidth: 360);
+
+    final card = tester.getSize(find.byKey(const Key('browse-story-card')));
+    final cover = tester.getSize(find.byType(AspectRatio));
+    expect(card.width, 360);
+    expect(cover.width, 360);
+    expect(cover.height, 270);
+  });
+
+  testWidgets('lead photo only with 5 photos', (tester) async {
+    final photos = _BytesPhotos();
+    await _pumpCard(
+      tester,
+      _story(
+        's',
+        1996,
+        'Picnic',
+        paths: const ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg'],
+      ),
+      photos: () => photos,
+      cache: ThreadPhotoCache(),
+    );
+
+    expect(find.byType(PhotoFan), findsNothing);
+    expect(find.byType(PhotoCover), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(photos.calls, ['a.jpg']);
+  });
+
+  testWidgets('no photo fills the same 4:3 area with the quote', (
+    tester,
+  ) async {
+    await _pumpCard(
+      tester,
+      _story('s', 1996, 'Picnic', body: 'Rain on the roof'),
+      columnWidth: 360,
+    );
+
+    final cover = tester.getSize(find.byType(AspectRatio));
+    expect(cover, const Size(360, 270));
+    expect(find.byKey(const Key('quote-card')), findsOneWidget);
+    expect(find.text('Rain on the roof'), findsOneWidget);
+    expect(find.text('“'), findsOneWidget);
+  });
+
+  testWidgets(
+    'title stops at 3 lines with ellipsis and the full title stays in semantics',
+    (tester) async {
+      final title = List.filled(30, 'Grandmother').join(' ');
+      await _pumpCard(tester, _story('s', 1996, title), columnWidth: 360);
+
+      final text = tester.widget<Text>(find.text(title));
+      expect(text.maxLines, 3);
+      expect(text.overflow, TextOverflow.ellipsis);
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text(title))
+            .didExceedMaxLines,
+        isTrue,
+      );
+      expect(find.bySemanticsLabel(title), findsOneWidget);
+    },
+  );
+
+  testWidgets('footer reads 3 photos, 1 photo, or nothing', (tester) async {
+    await _pumpCard(
+      tester,
+      _story('s', 1996, 'Picnic', paths: const ['a.jpg', 'b.jpg', 'c.jpg']),
+    );
+    expect(find.text('3 photos'), findsOneWidget);
+
+    await _pumpCard(
+      tester,
+      _story('s', 1996, 'Picnic', paths: const ['a.jpg']),
+    );
+    expect(find.text('1 photo'), findsOneWidget);
+    expect(find.text('1 photos'), findsNothing);
+
+    await _pumpCard(tester, _story('s', 1996, 'Picnic'));
+    expect(find.text('0 photos'), findsNothing);
+    expect(find.textContaining(RegExp(r'\d+ photos?')), findsNothing);
+  });
+
+  testWidgets('Open story target is at least 44 by 44 and opens /stories/:id', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_router(_pair()));
+    await tester.pumpAndSettle();
+
+    final target = tester.getSize(find.byKey(const Key('open-story')));
+    expect(target.width, greaterThanOrEqualTo(44));
+    expect(target.height, greaterThanOrEqualTo(44));
+    expect(find.byIcon(Icons.arrow_forward), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('open-story')));
+    await tester.pumpAndSettle();
+    expect(find.text('new'), findsOneWidget);
+  });
+
+  testWidgets(
+    'card height equals its computed height within 0.5 at 1.0 and 2.0 text scale',
+    (tester) async {
+      final story = _story(
+        's',
+        1996,
+        'Picnic',
+        people: const [(id: 'p', name: 'Ada')],
+      );
+      for (final scale in [1.0, 2.0]) {
+        await _pumpCard(tester, story, columnWidth: 360, textScale: scale);
+        final height = tester
+            .getSize(find.byKey(const Key('browse-story-card')))
+            .height;
+        expect(height, closeTo(_browseHeight(scale), 0.5));
+      }
+    },
+  );
+
+  testWidgets(
+    'browse unfocused row shows the medallion, year, and place · people',
+    (tester) async {
+      final story = _story(
+        'barn',
+        1990,
+        'Barn',
+        placeLabel: 'Farm',
+        people: const [(id: 'p', name: 'Ada')],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: albumTheme(),
+          home: SizedBox(
+            width: 400,
+            child: ThreadBeatTile(
+              beat: YearBeat(year: 1990, stories: [story]),
+              focusStoryId: 'other',
+              columnWidth: 400,
+              distance: 1,
+              bandOnLeft: false,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('1990'), findsOneWidget);
+      expect(find.text('Farm · Ada'), findsOneWidget);
+      expect(tester.getSize(find.byType(YearMedallion)), const Size(64, 64));
+      final title = tester.widget<Text>(find.text('Barn'));
+      expect(title.maxLines, 2);
+      expect(title.style?.fontSize, 18);
+      expect(title.style?.fontWeight, FontWeight.w400);
+      expect(title.style?.color, albumInk);
+      final medal = tester.getRect(find.byType(YearMedallion));
+      final titleRect = tester.getRect(find.text('Barn'));
+      expect(medal.left - titleRect.right, closeTo(12, 0.5));
+    },
+  );
+
+  testWidgets('browse non-matching row is 44 tall with the title', (
+    tester,
+  ) async {
+    final story = _story('skipped', 1996, 'Skipped');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: ThreadBeatTile(
+            beat: YearBeat(year: 1996, stories: [story]),
+            focusStoryId: 'other',
+            columnWidth: 320,
+            filter: const ThreadFilter(personIds: {'nobody'}),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Skipped'), findsOneWidget);
+    expect(tester.getSize(find.byType(HollowDot)), const Size(12, 12));
+    expect(tester.getSize(find.byType(ThreadBeatTile)).height, 44);
+    expect(
+      find.bySemanticsLabel("Skipped, 1996, doesn't match filters"),
+      findsOneWidget,
+    );
+  });
+}
+
+void _tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 }
 
 Future<void> _key(WidgetTester tester, LogicalKeyboardKey key) async {
@@ -383,7 +638,15 @@ List<Story> _span() {
   ];
 }
 
-Story _story(String id, int year, String title, {String body = ''}) {
+Story _story(
+  String id,
+  int year,
+  String title, {
+  String body = '',
+  String? placeLabel,
+  List<({String id, String name})> people = const [],
+  List<String> paths = const [],
+}) {
   return Story(
     id: id,
     familyId: 'fam-1',
@@ -393,8 +656,75 @@ Story _story(String id, int year, String title, {String body = ''}) {
     datePrecision: StoryDatePrecision.year,
     title: title,
     body: body.isEmpty ? null : body,
+    placeLabel: placeLabel,
+    people: people,
+    photoPaths: paths,
+    photoEditVersions: [for (final _ in paths) 0],
   );
 }
+
+Future<void> _pumpCard(
+  WidgetTester tester,
+  Story story, {
+  double columnWidth = 360,
+  bool phone = false,
+  double textScale = 1,
+  PhotosGateway Function()? photos,
+  ThreadPhotoCache? cache,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: albumTheme(),
+      builder: (context, child) {
+        return MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        );
+      },
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: StoryCard(
+            story: story,
+            columnWidth: columnWidth,
+            phone: phone,
+            ink: albumInk,
+            semanticsLabel: story.title?.trim() ?? '',
+            onOpen: () {},
+            photos: photos,
+            cache: cache,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+double _browseHeight(double scale) {
+  const width = 360.0;
+  final photo = width * 3 / 4;
+  final date = 12 * scale;
+  final title = 24 * 1.2 * scale;
+  final chips = 28 * scale;
+  return photo + 16 + date + 4 + title + 12 + chips + 12 + 1 + 44 + 16;
+}
+
+class _BytesPhotos extends QuietPhotos {
+  final calls = <String>[];
+
+  @override
+  Future<Uint8List> downloadBytes(String storagePath) async {
+    calls.add(storagePath);
+    return _png;
+  }
+}
+
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AA'
+  'AAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+);
 
 final _families = TestFamilies([
   MemberFamily(id: 'fam-1', name: 'Ada', createdAt: DateTime.utc(2020)),
