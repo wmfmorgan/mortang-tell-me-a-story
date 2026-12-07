@@ -21,12 +21,20 @@ import 'thread_photo_cache.dart';
 import 'thread_filter.dart';
 import 'thread_pointer_handler.dart';
 import 'thread_row_metrics.dart'
-    show threadContentLead, threadLandmarkFont, threadPhoneTail;
+    show
+        threadBandLane,
+        threadContentLead,
+        threadLandmarkFont,
+        threadOuterMargin,
+        threadPhoneTail,
+        threadSideColumn,
+        threadSideGap;
 import 'thread_rows.dart';
 
 const threadPhoneBreakpoint = 600.0;
 const _phoneBandWidth = 16.0;
 const _wideBandWidth = 24.0;
+const _wideBandInset = (threadBandLane - _wideBandWidth) / 2;
 const _phoneLeadWidth = 32.0;
 
 /// Single-side content column: 72 from the left, 16 short of the right.
@@ -111,6 +119,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _snapWhenPinReleases = false;
   final _pointers = <int>{};
   Map<String, int>? _pinnedSide;
+  List<int> _sideRanks = const [];
   var _revealToken = 0;
   var _noneMatch = false;
   int? _collapsing;
@@ -146,7 +155,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     final heldFocus = _beatStoryId(_focusIndex);
     final heldAnchor = _beatStoryId(_anchorIndex);
     final pinnedSides = <String, int>{
-      for (var i = 0; i < _beats.length; i++) _beatId(_beats[i]): i,
+      for (var i = 0; i < _beats.length; i++) _beatId(_beats[i]): _sideRanks[i],
     };
     _loadBeats(
       rebuildModel: storiesChanged,
@@ -182,6 +191,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _retargetFocus();
     final live = {for (final row in _rows.rows) _rowId(row)};
     _rowKeys.removeWhere((id, _) => !live.contains(id));
+    _sideRanks = _sideRanksOf(_beats);
   }
 
   void _anchorAfterUpdate({
@@ -429,7 +439,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   double _columnWidth(double width, bool phone) {
     if (phone) return width - _phoneContentStart - _phoneContentEnd;
-    return (width - _wideBandWidth) / 2;
+    return threadSideColumn(width);
   }
 
   List<Widget> _slivers(
@@ -809,7 +819,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     final next = landmarkIndex + 1;
     if (next >= _rows.rows.length) return true;
     final row = _rows.rows[next];
-    return row is ThreadBeatRow && row.beatIndex.isEven;
+    return row is ThreadBeatRow && _sideRanks[row.beatIndex].isEven;
   }
 
   Widget _band(int rowIndex, {required bool phone}) {
@@ -854,8 +864,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   int _pinnedSideIndex(ThreadBeat beat, int beatIndex) {
     final sides = _pinnedSide;
-    if (sides == null) return beatIndex;
-    return sides[_beatId(beat)] ?? beatIndex;
+    final rank = _sideRanks[beatIndex];
+    if (sides == null) return rank;
+    return sides[_beatId(beat)] ?? rank;
   }
 
   double? _settleFrom(int beatIndex) {
@@ -1093,6 +1104,27 @@ class _FocusAnnouncement extends StatelessWidget {
 
 bool _bandOnLeft(int index, {required bool phone}) => phone || index.isOdd;
 
+List<int> _sideRanksOf(List<ThreadBeat> beats) {
+  final order = List<int>.generate(beats.length, (index) => index)
+    ..sort((a, b) {
+      final byAge = _beatAge(beats[a]).compareTo(_beatAge(beats[b]));
+      return byAge != 0 ? byAge : a.compareTo(b);
+    });
+  final ranks = List<int>.filled(beats.length, 0);
+  for (var rank = 0; rank < order.length; rank++) {
+    ranks[order[rank]] = rank;
+  }
+  return ranks;
+}
+
+int _beatAge(ThreadBeat beat) {
+  return switch (beat) {
+    DecadeBeat(:final decadeStart) => decadeStart,
+    YearBeat(:final year) => year,
+    StoryBeat(:final story) => story.publishedStart.millisecondsSinceEpoch,
+  };
+}
+
 class _BeatRow extends StatelessWidget {
   const _BeatRow({
     required this.phone,
@@ -1108,13 +1140,17 @@ class _BeatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const gap = SizedBox.shrink();
-    final bandOnLeft = _bandOnLeft(index, phone: phone);
-    final leading = phone
-        ? const SizedBox(width: _phoneLeadWidth)
-        : Expanded(child: bandOnLeft ? gap : tile);
-    final trailing = phone
-        ? Expanded(
+    return phone ? _phoneRow() : _wideRow();
+  }
+
+  Widget _phoneRow() {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(width: _phoneLeadWidth),
+          band,
+          Expanded(
             child: Padding(
               padding: const EdgeInsets.only(
                 left: _phoneContentInset,
@@ -1122,14 +1158,36 @@ class _BeatRow extends StatelessWidget {
               ),
               child: tile,
             ),
-          )
-        : Expanded(child: bandOnLeft ? tile : gap);
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _wideRow() {
+    final onLeft = !_bandOnLeft(index, phone: false);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [leading, band, trailing],
+        children: [
+          const SizedBox(width: threadOuterMargin),
+          Expanded(child: _wideSlot(onLeft, Alignment.centerRight)),
+          const SizedBox(width: threadSideGap),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _wideBandInset),
+            child: band,
+          ),
+          const SizedBox(width: threadSideGap),
+          Expanded(child: _wideSlot(!onLeft, Alignment.centerLeft)),
+          const SizedBox(width: threadOuterMargin),
+        ],
       ),
     );
+  }
+
+  Widget _wideSlot(bool show, Alignment alignment) {
+    if (!show) return const SizedBox.shrink();
+    return Align(alignment: alignment, child: tile);
   }
 }
 
