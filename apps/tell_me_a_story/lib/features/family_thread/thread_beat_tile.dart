@@ -68,7 +68,7 @@ class ThreadBeatTile extends StatelessWidget {
       );
     }
     final ink = distance >= 2 ? albumInkDim : albumInk;
-    return Stack(
+    final child = Stack(
       fit: StackFit.loose,
       children: [
         _main(ink),
@@ -76,6 +76,19 @@ class ThreadBeatTile extends StatelessWidget {
           Positioned.fill(child: StitchRing(key: ValueKey<int>(ringToken))),
       ],
     );
+    if (!_browseFocus) return child;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: threadBrowseFocusPad / 2),
+      child: child,
+    );
+  }
+
+  bool get _browseFocus {
+    if (distance != 0) return false;
+    return switch (beat) {
+      YearBeat() => true,
+      DecadeBeat() || StoryBeat() => false,
+    };
   }
 
   Widget _main(Color ink) {

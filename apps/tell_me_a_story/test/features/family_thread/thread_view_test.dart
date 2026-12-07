@@ -856,7 +856,7 @@ void main() {
     }
   });
 
-  testWidgets('focused browse row height equals the card at 800 and 1280', (
+  testWidgets('focused browse row is the card plus 32 at 800 and 1280', (
     tester,
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -871,7 +871,8 @@ void main() {
       await tester.pumpAndSettle();
       final row = tester.getSize(find.byKey(const ValueKey('y1996')));
       final card = tester.getSize(_card('y1996'));
-      expect(row.height, closeTo(card.height, 0.5), reason: '$width');
+      // UX §2.4: card height + 16 above and below.
+      expect(row.height, closeTo(card.height + 32, 1), reason: '$width');
     }
   });
 

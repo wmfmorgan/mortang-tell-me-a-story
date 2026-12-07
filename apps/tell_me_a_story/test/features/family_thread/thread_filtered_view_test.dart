@@ -86,7 +86,7 @@ void main() {
     expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);
     expectOnFocusLine(tester, 'Kept');
 
-    await _dragOntoSkipped(tester, const Offset(0, -200));
+    await _dragOntoSkipped(tester, const Offset(0, -250));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);

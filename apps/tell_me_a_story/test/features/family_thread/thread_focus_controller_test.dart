@@ -133,6 +133,8 @@ void main() {
   });
 
   testWidgets('beats two away use albumInkDim text', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
     await tester.pumpWidget(
       _host([
         threadStory('far', 2002, 'Far'),
