@@ -774,6 +774,39 @@ void main() {
     );
   });
 
+  testWidgets('oldest browse beat is on the left and sides alternate from it', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(944, 2000));
+    await _pumpYears(tester, const [1978, 1976, 1974, 1972]);
+    _expectAlternatingFromOldest(tester);
+
+    await _pumpYears(tester, const [1972, 1974, 1976, 1978]);
+    _expectAlternatingFromOldest(tester);
+  });
+
+  testWidgets('at the 944 thread area row content starts 62 from the spine', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(944, 2000));
+    await tester.pumpWidget(
+      _host([
+        _story('y1972', 1972, 'Barn'),
+        _story('y1974', 1974, 'Creek'),
+        _story('y1976', 1976, 'Market'),
+        _story('y1978', 1978, 'Picnic'),
+      ], focusStoryId: 'y1978'),
+    );
+    await tester.pumpAndSettle();
+
+    final view = tester.getRect(find.byType(ThreadView));
+    expect(view.width, 944);
+    _expectInnerEdge(tester, 1972, onLeft: true);
+    _expectInnerEdge(tester, 1974, onLeft: false);
+  });
+
   testWidgets('a browse row that grows during settle ends on the focus line', (
     tester,
   ) async {
@@ -825,6 +858,48 @@ void _expectCentred(WidgetTester tester, String text) {
   final tile = tester.getRect(find.widgetWithText(ThreadBeatTile, text));
   final view = tester.getRect(find.byType(ThreadView));
   expect(tile.center.dy, closeTo(view.center.dy, 1));
+}
+
+Future<void> _pumpYears(WidgetTester tester, List<int> years) async {
+  await tester.pumpWidget(
+    _host([
+      for (final year in years) _story('y$year', year, 'Y$year'),
+    ], focusStoryId: 'y${years[years.length ~/ 2]}'),
+  );
+  await tester.pumpAndSettle();
+}
+
+void _expectAlternatingFromOldest(WidgetTester tester) {
+  _expectBeatSide(tester, 1972, onLeft: true);
+  _expectBeatSide(tester, 1974, onLeft: false);
+  _expectBeatSide(tester, 1976, onLeft: true);
+  _expectBeatSide(tester, 1978, onLeft: false);
+}
+
+void _expectBeatSide(WidgetTester tester, int year, {required bool onLeft}) {
+  final tile = tester.getRect(_inRow(year, find.byType(ThreadBeatTile)));
+  final spine = tester.getRect(_inRow(year, find.byType(ThreadBand))).center.dx;
+  expect(tile.center.dx < spine, onLeft, reason: '$year');
+}
+
+void _expectInnerEdge(WidgetTester tester, int year, {required bool onLeft}) {
+  final medal = tester.getRect(_inRow(year, find.byType(YearMedallion)));
+  final tile = tester.getRect(_inRow(year, find.byType(ThreadBeatTile)));
+  final spine = tester.getRect(_inRow(year, find.byType(ThreadBand))).center.dx;
+  final gap = onLeft ? spine - medal.right : medal.left - spine;
+  expect(gap, closeTo(62, 1), reason: '$year');
+  expect(tile.width, closeTo(394, 1), reason: '$year');
+}
+
+Finder _inRow(int year, Finder matching) {
+  return find.descendant(
+    of: find.byKey(ValueKey('y$year')),
+    matching: matching,
+  );
+}
+
+double _tileTop(WidgetTester tester, int year) {
+  return tester.getRect(_inRow(year, find.byType(ThreadBeatTile))).top;
 }
 
 void _expectLandmark(
