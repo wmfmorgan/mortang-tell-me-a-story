@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -62,6 +65,36 @@ Future<void> loadAlbumFonts() async {
     _loadAlbumFace(face);
   }
   await GoogleFonts.pendingFonts();
+}
+
+/// How long startup waits for bundled album faces before showing the app.
+const albumFontStartupBound = Duration(seconds: 3);
+
+/// Waits for [load] (the bundled album faces by default) so the first frame
+/// can measure real glyphs, but no longer than [bound]. A hang or a thrown
+/// exception does not block past that. [load] is not cancelled, so faces
+/// that finish later still apply.
+Future<void> loadAlbumFontsBeforeFirstFrame({
+  Future<void> Function()? load,
+  Duration bound = albumFontStartupBound,
+}) async {
+  try {
+    await (load ?? loadAlbumFonts)().timeout(
+      bound,
+      onTimeout: () => _logAlbumFontStartup(
+        TimeoutException('bundled album fonts', bound),
+        StackTrace.current,
+      ),
+    );
+  } on Exception catch (error, stackTrace) {
+    // A failed fetch must not keep the first frame from running.
+    _logAlbumFontStartup(error, stackTrace);
+  }
+}
+
+void _logAlbumFontStartup(Exception error, StackTrace stackTrace) {
+  if (!kDebugMode) return;
+  debugPrint('Album fonts did not finish before startup: $error\n$stackTrace');
 }
 
 void _loadAlbumFace(AlbumFace face) {
