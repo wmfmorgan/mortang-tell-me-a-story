@@ -78,11 +78,11 @@ void main() {
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Kept');
 
-    await _dragOntoSkipped(tester, const Offset(0, -72));
+    final nearer = await _dragOntoSkipped(tester, const Offset(0, -72));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);
-    expectOnFocusLine(tester, 'Newest');
+    expectOnFocusLine(tester, nearer);
   });
 
   testWidgets(
@@ -268,14 +268,29 @@ Story _story(String id, int year, String title, {String? person}) {
 
 Finder _threadScroll() => find.byType(Scrollable);
 
-Future<void> _dragOntoSkipped(WidgetTester tester, Offset delta) async {
+Future<String> _dragOntoSkipped(WidgetTester tester, Offset delta) async {
   final gesture = await tester.startGesture(tester.getCenter(_threadScroll()));
   await gesture.moveBy(delta);
   await tester.pump(const Duration(milliseconds: 70));
   await gesture.moveBy(Offset(0, delta.dy.sign));
   await tester.pump(const Duration(milliseconds: 70));
   _expectSkippedNearest(tester);
+  // UX §4.1 rule 3: the matching beat nearest the focus line at release.
+  final nearer = _nearerMatching(tester);
   await gesture.up();
+  return nearer;
+}
+
+String _nearerMatching(WidgetTester tester) {
+  final line = tester.getCenter(find.byType(ThreadView)).dy;
+  double gap(String title) {
+    final centre = tester.getCenter(find.widgetWithText(ThreadBeatTile, title));
+    return (centre.dy - line).abs();
+  }
+
+  final kept = gap('Kept');
+  final newest = gap('Newest');
+  return kept <= newest ? 'Kept' : 'Newest';
 }
 
 void _expectSkippedNearest(WidgetTester tester) {
