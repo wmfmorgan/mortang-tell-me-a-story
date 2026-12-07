@@ -78,7 +78,14 @@ void main() {
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Kept');
 
+    // UX §4.1 rule 3: at release Kept is 73px off and Newest is 103px off.
     await _dragOntoSkipped(tester, const Offset(0, -72));
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);
+    expectOnFocusLine(tester, 'Kept');
+
+    await _dragOntoSkipped(tester, const Offset(0, -100));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);

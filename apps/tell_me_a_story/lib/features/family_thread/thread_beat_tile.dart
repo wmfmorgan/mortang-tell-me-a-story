@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/album_theme.dart';
 import '../../data/photos_api.dart';
@@ -13,6 +14,7 @@ import 'thread_beat.dart';
 import 'thread_filter.dart';
 import 'thread_focus.dart';
 import 'thread_photo_cache.dart';
+import 'thread_row_metrics.dart';
 import 'year_medallion.dart';
 
 class ThreadBeatTile extends StatelessWidget {
@@ -22,6 +24,7 @@ class ThreadBeatTile extends StatelessWidget {
     required this.focusStoryId,
     required this.columnWidth,
     this.phone = false,
+    this.bandOnLeft = true,
     this.distance = 0,
     this.ringToken = 0,
     this.onBeat,
@@ -41,6 +44,9 @@ class ThreadBeatTile extends StatelessWidget {
 
   /// Phone column: the card fills from 72 to 16 short of the right edge.
   final bool phone;
+
+  /// Medallion sits on the band side of an unfocused Browse row.
+  final bool bandOnLeft;
   final int distance;
   final int ringToken;
   final void Function({required bool focused})? onBeat;
@@ -58,6 +64,7 @@ class ThreadBeatTile extends StatelessWidget {
         beat: beat,
         focusStoryId: focusStoryId,
         filter: filter,
+        bandOnLeft: bandOnLeft,
       );
     }
     final ink = distance >= 2 ? albumInkDim : albumInk;
@@ -114,6 +121,8 @@ class ThreadBeatTile extends StatelessWidget {
         focusStoryId: focusStoryId,
         ink: ink,
         leading: _medallion(year),
+        bandOnLeft: bandOnLeft,
+        columnWidth: columnWidth,
       ),
       final StoryBeat story => _ReadContents(beat: story, ink: ink),
     };
@@ -197,11 +206,13 @@ class _HollowBeat extends StatelessWidget {
     required this.beat,
     required this.focusStoryId,
     required this.filter,
+    required this.bandOnLeft,
   });
 
   final ThreadBeat beat;
   final String? focusStoryId;
   final ThreadFilter filter;
+  final bool bandOnLeft;
 
   @override
   Widget build(BuildContext context) {
@@ -210,13 +221,46 @@ class _HollowBeat extends StatelessWidget {
       previousFocusId: focusStoryId,
       filter: filter,
     );
+    final title = story.title?.trim() ?? '';
+    final child = switch (beat) {
+      YearBeat() => _NonMatchYear(title: title, bandOnLeft: bandOnLeft),
+      DecadeBeat() || StoryBeat() => const Center(child: HollowDot()),
+    };
     return Semantics(
       label: FamilyThreadCopy.nonMatch(
         story.title ?? '',
         story.publishedStart.year,
       ),
       excludeSemantics: true,
-      child: const Center(child: HollowDot()),
+      child: child,
+    );
+  }
+}
+
+class _NonMatchYear extends StatelessWidget {
+  const _NonMatchYear({required this.title, required this.bandOnLeft});
+
+  final String title;
+  final bool bandOnLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Expanded(child: _label());
+    const gap = SizedBox(width: threadMedallionGap);
+    const dot = HollowDot();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: threadNonMatchingExtent),
+      child: Row(children: bandOnLeft ? [dot, gap, text] : [text, gap, dot]),
+    );
+  }
+
+  Widget _label() {
+    return Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: bandOnLeft ? TextAlign.start : TextAlign.end,
+      style: _browseMetaStyle(),
     );
   }
 }
@@ -270,48 +314,130 @@ class _YearContents extends StatelessWidget {
     required this.focusStoryId,
     required this.ink,
     required this.leading,
+    required this.bandOnLeft,
+    required this.columnWidth,
   });
 
   final YearBeat beat;
   final String? focusStoryId;
   final Color ink;
   final Widget leading;
+  final bool bandOnLeft;
+  final double columnWidth;
 
   @override
   Widget build(BuildContext context) {
     final story = ThreadFocus.browseCardStory(beat, focusId: focusStoryId);
     final title = story.title?.trim() ?? '';
-    final theme = Theme.of(context).textTheme;
     return Semantics(
       label: _beatLabel(beat.year, title, story),
       excludeSemantics: true,
+      child: _row(context, story, title),
+    );
+  }
+
+  Widget _row(BuildContext context, Story story, String title) {
+    final copy = Expanded(child: _copy(context, story, title));
+    const gap = SizedBox(width: threadMedallionGap);
+    final minHeight = _browseMinHeight(
+      title,
+      columnWidth,
+      _browseTitleStyle(ink),
+      MediaQuery.textScalerOf(context),
+      direction: Directionality.of(context),
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
       child: Row(
-        children: [
-          leading,
-          const SizedBox(width: 8),
-          Expanded(child: _copy(theme, title)),
-        ],
+        children: bandOnLeft ? [leading, gap, copy] : [copy, gap, leading],
       ),
     );
   }
 
-  Widget _copy(TextTheme theme, String title) {
+  Widget _copy(BuildContext context, Story story, String title) {
+    final meta = _yearMeta(story);
+    final align = bandOnLeft ? TextAlign.start : TextAlign.end;
     return Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: bandOnLeft
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
       children: [
-        Text('${beat.year}', style: theme.labelLarge?.copyWith(color: ink)),
-        if (title.isNotEmpty)
-          Text(
-            title,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: theme.titleMedium?.copyWith(color: ink),
-          ),
+        Text(
+          '${beat.year}',
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink),
+        ),
+        if (title.isNotEmpty) _title(title, align),
+        if (meta != null) _meta(meta, align),
       ],
     );
   }
+
+  Widget _title(String title, TextAlign align) {
+    return Text(
+      title,
+      maxLines: threadPlainTitleLines,
+      overflow: TextOverflow.ellipsis,
+      textAlign: align,
+      style: _browseTitleStyle(ink),
+    );
+  }
+
+  Widget _meta(String meta, TextAlign align) {
+    return Text(
+      meta,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: align,
+      style: _browseMetaStyle(),
+    );
+  }
+}
+
+TextStyle _browseTitleStyle(Color ink) {
+  return GoogleFonts.newsreader(
+    fontSize: threadPlainTitle,
+    fontWeight: FontWeight.w400,
+    color: ink,
+  );
+}
+
+TextStyle _browseMetaStyle() {
+  return GoogleFonts.sourceSans3(fontSize: threadDateSize, color: albumInkDim);
+}
+
+double _browseMinHeight(
+  String title,
+  double width,
+  TextStyle style,
+  TextScaler scaler, {
+  required TextDirection direction,
+}) {
+  final textWidth = width - threadMedallion - threadMedallionGap;
+  if (title.isEmpty || !textWidth.isFinite || textWidth <= 0) {
+    return threadBrowseOneLineExtent;
+  }
+  final painter = TextPainter(
+    text: TextSpan(text: title, style: style),
+    textDirection: direction,
+    textScaler: scaler,
+    maxLines: threadPlainTitleLines,
+  )..layout(maxWidth: textWidth);
+  final lines = painter.computeLineMetrics().length;
+  painter.dispose();
+  return lines > 1 ? threadBrowseTwoLineExtent : threadBrowseOneLineExtent;
+}
+
+String? _yearMeta(Story story) {
+  final place = story.placeLabel?.trim() ?? '';
+  final names = [
+    for (final person in story.people)
+      if (person.name.trim().isNotEmpty) person.name.trim(),
+  ].join(', ');
+  if (place.isEmpty) return names.isEmpty ? null : names;
+  if (names.isEmpty) return place;
+  return '$place · $names';
 }
 
 class _ReadContents extends StatelessWidget {

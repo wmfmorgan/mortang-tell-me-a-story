@@ -774,29 +774,28 @@ void main() {
     );
   });
 
-  testWidgets(
-    'a browse row that grows by at least 350px during settle ends on the focus line',
-    (tester) async {
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.binding.setSurfaceSize(const Size(599, 900));
-      await tester.pumpWidget(
-        _host([
-          _story('a', 1989, 'Nineteen'),
-          _story('b', 1996, 'Ninety'),
-        ], focusStoryId: 'a'),
-      );
-      await tester.pumpAndSettle();
-      final from = _rowHeight(tester, 'y1996');
+  testWidgets('a browse row that grows during settle ends on the focus line', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(599, 900));
+    await tester.pumpWidget(
+      _host([
+        _story('a', 1989, 'Nineteen'),
+        _story('b', 1996, 'Ninety'),
+      ], focusStoryId: 'a'),
+    );
+    await tester.pumpAndSettle();
+    final from = _rowHeight(tester, 'y1996');
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await _elapse(tester, 200);
-      await tester.pump(const Duration(milliseconds: 32));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await _elapse(tester, 200);
+    await tester.pump(const Duration(milliseconds: 32));
 
-      final full = _rowHeight(tester, 'y1996');
-      expect(full - from, greaterThanOrEqualTo(350));
-      _expectOnLine(tester, 'Ninety');
-    },
-  );
+    final full = _rowHeight(tester, 'y1996');
+    expect(full - from, greaterThanOrEqualTo(320));
+    _expectOnLine(tester, 'Ninety');
+  });
 }
 
 Future<({int frames, int ms, bool centred})> _framesUntilCentred(

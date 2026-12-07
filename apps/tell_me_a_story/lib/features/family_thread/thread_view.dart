@@ -829,10 +829,17 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     required double columnWidth,
     required Widget band,
   }) {
+    final side = _pinnedSideIndex(beat, beatIndex);
     final row = _BeatRow(
       phone: phone,
-      index: _pinnedSideIndex(beat, beatIndex),
-      tile: _tile(beat, beatIndex, columnWidth, phone: phone),
+      index: side,
+      tile: _tile(
+        beat,
+        beatIndex,
+        columnWidth,
+        phone: phone,
+        bandOnLeft: _bandOnLeft(side, phone: phone),
+      ),
       band: band,
     );
     return KeyedSubtree(
@@ -1014,12 +1021,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     int index,
     double columnWidth, {
     required bool phone,
+    required bool bandOnLeft,
   }) {
     final focused = index == _focusIndex;
     final onBeat = widget.onBeat;
     return ThreadBeatTile(
       beat: beat,
       phone: phone,
+      bandOnLeft: bandOnLeft,
       columnWidth: columnWidth,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),
@@ -1082,6 +1091,8 @@ class _FocusAnnouncement extends StatelessWidget {
   }
 }
 
+bool _bandOnLeft(int index, {required bool phone}) => phone || index.isOdd;
+
 class _BeatRow extends StatelessWidget {
   const _BeatRow({
     required this.phone,
@@ -1098,9 +1109,10 @@ class _BeatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox.shrink();
+    final bandOnLeft = _bandOnLeft(index, phone: phone);
     final leading = phone
         ? const SizedBox(width: _phoneLeadWidth)
-        : Expanded(child: index.isEven ? tile : gap);
+        : Expanded(child: bandOnLeft ? gap : tile);
     final trailing = phone
         ? Expanded(
             child: Padding(
@@ -1111,7 +1123,7 @@ class _BeatRow extends StatelessWidget {
               child: tile,
             ),
           )
-        : Expanded(child: index.isEven ? gap : tile);
+        : Expanded(child: bandOnLeft ? tile : gap);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
