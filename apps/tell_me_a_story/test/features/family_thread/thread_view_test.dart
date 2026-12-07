@@ -12,6 +12,7 @@ import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_centre_sliver.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
@@ -247,12 +248,8 @@ void main() {
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
-    await tester.pumpWidget(
-      _host([
-        _story('old', 1980, 'Old'),
-        _story('new', 2004, 'Newest'),
-      ], focusStoryId: 'new'),
-    );
+    final stories = [_story('old', 1980, 'Old'), _story('new', 2004, 'Newest')];
+    await tester.pumpWidget(_host(stories, focusStoryId: 'new'));
     await tester.pumpAndSettle();
     _expectCentred(tester, 'Newest');
 
@@ -268,6 +265,23 @@ void main() {
 
     await gesture.up();
     await tester.pumpAndSettle();
+    _expectCentred(tester, 'Newest');
+
+    final before = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Newest'))
+        .height;
+    await tester.pumpWidget(
+      _host(
+        stories,
+        focusStoryId: 'new',
+        animations: false,
+        textScaler: const TextScaler.linear(2),
+      ),
+    );
+    final after = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Newest'))
+        .height;
+    expect(after, greaterThan(before + 1));
     _expectCentred(tester, 'Newest');
   });
 
@@ -1054,6 +1068,7 @@ Widget _host(
   String? focusStoryId,
   FamilyThreadDensity density = FamilyThreadDensity.browse,
   bool animations = true,
+  TextScaler textScaler = TextScaler.noScaling,
   PhotosGateway Function()? photos,
   ThreadPhotoCache? photoCache,
   VoidCallback? onOpen,
@@ -1061,9 +1076,12 @@ Widget _host(
   return MaterialApp(
     theme: albumTheme(),
     builder: (context, child) {
-      if (animations) return child!;
+      final media = MediaQuery.of(context);
       return MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        data: media.copyWith(
+          disableAnimations: animations ? media.disableAnimations : true,
+          textScaler: textScaler,
+        ),
         child: child!,
       );
     },
@@ -1271,10 +1289,11 @@ void _expectUprightBrowseCard(WidgetTester tester, double width) {
     expect(side.color, albumTerracotta, reason: '$width');
     expect(side.width, 1, reason: '$width');
   }
-  // UX §2.4 and §18: the dashed ring is 6 outside the solid border (§2.5).
+  // UX §2.4 and §18: the dashed ring sits outside the solid border (§2.5).
   final ring = tester.getRect(find.byType(StitchRing));
-  expect(ring.left, closeTo(card.left - 6, 0.5), reason: '$width');
-  expect(ring.top, closeTo(card.top - 6, 0.5), reason: '$width');
-  expect(ring.right, closeTo(card.right + 6, 0.5), reason: '$width');
-  expect(ring.bottom, closeTo(card.bottom + 6, 0.5), reason: '$width');
+  final outset = threadStitchRingOutset;
+  expect(ring.left, closeTo(card.left - outset, 0.5), reason: '$width');
+  expect(ring.top, closeTo(card.top - outset, 0.5), reason: '$width');
+  expect(ring.right, closeTo(card.right + outset, 0.5), reason: '$width');
+  expect(ring.bottom, closeTo(card.bottom + outset, 0.5), reason: '$width');
 }

@@ -29,6 +29,7 @@ const threadExpandedCardMax = 560.0;
 const threadExpandedWidthInset = 48.0;
 const threadAreaCap = 48.0;
 const threadBrowseFocusPad = 32.0;
+const threadStitchRingOutset = 6.0;
 const threadCompactRowPad = 24.0;
 const threadExpandedRowPad = 64.0;
 const threadExpandedLead = 32.0;

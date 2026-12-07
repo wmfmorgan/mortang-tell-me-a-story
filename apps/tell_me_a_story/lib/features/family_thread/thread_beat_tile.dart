@@ -68,7 +68,7 @@ class ThreadBeatTile extends StatelessWidget {
       );
     }
     final ink = distance >= 2 ? albumInkDim : albumInk;
-    final ringOut = _browseFocus ? -6.0 : 0.0;
+    final ringOut = _browseFocus ? -threadStitchRingOutset : 0.0;
     final child = Stack(
       fit: StackFit.loose,
       clipBehavior: Clip.none,

@@ -314,16 +314,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _centreDeltas = false;
   }
 
-  bool get _widthMayCentre {
-    if (!_atRest || _revealing || _settle.isAnimating) return false;
-    return true;
-  }
+  bool get _widthMayCentre => _atRest && !_revealing && !_settle.isAnimating;
 
   void _releaseHeldWidth() {
     if (!_heldWidth || !_widthMayCentre) return;
-    _heldWidth = false;
-    _centreDeltas = true;
-    setState(() {});
+    setState(() {
+      _heldWidth = false;
+      _centreDeltas = true;
+    });
   }
 
   /// New anchor is [target]. Later height changes still correct.
@@ -1041,7 +1039,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       });
     }
     if (!driven && pending) _revealAfterFrame();
-    if (_atRest) _releaseHeldWidth();
+    _releaseHeldWidth();
     _releaseLivePin();
   }
 
