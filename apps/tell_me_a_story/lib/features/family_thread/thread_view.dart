@@ -37,6 +37,9 @@ const _phoneContentInset =
 const _fadeDuration = Duration(milliseconds: 150);
 const _settleDuration = Duration(milliseconds: 200);
 
+/// How close settle.value must be to 0 or 1 to count as that edge.
+const _settleEdgeSlack = 0.001;
+
 class ThreadView extends StatefulWidget {
   const ThreadView({
     super.key,
@@ -89,6 +92,7 @@ class ThreadView extends StatefulWidget {
 class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   final _scroll = ScrollController();
   final _centerKey = GlobalKey();
+  final _rowKeys = <String, GlobalKey>{};
   final _built = <int, BuildContext>{};
   late final AnimationController _fade;
   late final AnimationController _settle;
@@ -100,6 +104,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _anchorIndex = 0;
   var _focusIndex = 0;
   var _centreGeneration = 0;
+  var _centreDeltas = true;
   var _userMoved = false;
   var _revealing = false;
   var _livePin = false;
@@ -112,17 +117,17 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   double? _collapsingFrom;
   double? _focusFrom;
   var _revealSpan = _settleDuration;
+  _SettleDrive? _drive;
 
   @override
   void initState() {
     super.initState();
     _loadBeats(rebuildModel: true, regroup: true);
     _fade = AnimationController(vsync: this, duration: _fadeDuration, value: 1);
-    _settle = AnimationController(
-      vsync: this,
-      duration: _settleDuration,
-      value: 1,
-    )..addStatusListener(_onSettleDone);
+    _settle =
+        AnimationController(vsync: this, duration: _settleDuration, value: 1)
+          ..addListener(_onSettleTick)
+          ..addStatusListener(_onSettleDone);
     if (_beats.isEmpty) return;
     _reanchor(target: _beats[_indexOfFocus()]);
   }
@@ -175,6 +180,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _focusId = widget.focusStoryId ?? _newestId(widget.stories);
     _noneMatch = _noStoriesMatch();
     _retargetFocus();
+    final live = {for (final row in _rows.rows) _rowId(row)};
+    _rowKeys.removeWhere((id, _) => !live.contains(id));
   }
 
   void _anchorAfterUpdate({
@@ -281,8 +288,19 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return story != null && !widget.filter.matches(story);
   }
 
-  /// New anchor is [target]. The centre sliver corrects on the next layout.
+  /// New anchor is [target]. Later height changes still correct.
   void _reanchor({required ThreadBeat target}) {
+    _centreDeltas = true;
+    _placeAnchor(target);
+  }
+
+  /// New anchor is [target]. The one-shot centre lands, then deltas stay off.
+  void _reanchorAtRest({required ThreadBeat target}) {
+    _centreDeltas = false;
+    _placeAnchor(target);
+  }
+
+  void _placeAnchor(ThreadBeat target) {
     final index = _beats.indexOf(target);
     final landed = index < 0 ? _indexOfFocus() : index;
     _anchorIndex = landed;
@@ -438,6 +456,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         key: _centerKey,
         generation: _centreGeneration,
         focused: _anchorIndex == _focusIndex,
+        deltas: _centreDeltas,
         child: _rowAt(anchor, phone: phone, columnWidth: columnWidth),
       ),
       if (anchor < last)
@@ -478,8 +497,11 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         _focusIndex = landed;
         if (changed) _announcement = _settledLabel();
       });
-      if (changed) _runSettle();
-      _revealAfterFrame();
+      if (changed) {
+        _runSettle();
+      } else {
+        _revealAfterFrame();
+      }
       if (changed) widget.onFocusChanged?.call(id);
     } else {
       _focusBeat(landed, reanchor: true, storyChangeOnly: true);
@@ -487,43 +509,46 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _revealAfterFrame() {
+    final token = ++_revealToken;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _beats.isEmpty) return;
+      if (!mounted || token != _revealToken || _beats.isEmpty) return;
       final current = _built[_rows.rowOfBeat(_focusIndex)];
       if (current == null || !current.mounted) return;
-      _reveal(current);
+      _revealOnce(current);
     });
   }
 
-  void _reveal(BuildContext rowContext) {
-    _driveReveal(rowContext, ++_revealToken, null);
-  }
-
-  void _driveReveal(BuildContext rowContext, int token, double? seen) {
-    if (!mounted || token != _revealToken || !rowContext.mounted) return;
+  void _revealOnce(BuildContext rowContext) {
+    if (_drive != null || _settle.value < 1) return;
     final move = _revealMove(rowContext);
-    if (move == null) {
-      _revealing = false;
-      return;
-    }
-    final first = seen == null;
-    final grew = !first && (move.height - seen).abs() >= threadPixelEpsilon;
-    final off = move.dy.abs() >= threadPixelEpsilon;
-    final scrolling = _scroll.position.isScrollingNotifier.value;
-    if (off && (first || grew || !scrolling)) {
-      final started = _animateReveal(move.dy);
-      if (!started) return _endReveal();
-    } else if (!scrolling) {
-      return _endReveal();
-    }
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _driveReveal(rowContext, token, move.height),
-    );
+    if (move == null) return;
+    if (!_animateReveal(move.dy)) _reanchorIfOnLine();
   }
 
   void _endReveal() {
     _revealing = false;
-    if (mounted) _releaseLivePin();
+    if (!mounted) return;
+    // ScrollEnd runs before isScrollingNotifier goes idle.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reanchorIfOnLine();
+    });
+    _releaseLivePin();
+  }
+
+  bool get _atRest {
+    if (_pointers.isNotEmpty) return false;
+    return !_scroll.hasClients || !_scroll.position.isScrollingNotifier.value;
+  }
+
+  void _reanchorIfOnLine() {
+    if (!_atRest || _beats.isEmpty) return;
+    if (_focusIndex == _anchorIndex) return;
+    final row = _rowContext(_focusIndex);
+    if (row == null) return;
+    final move = _revealMove(row);
+    if (move == null || move.dy.abs() >= threadPixelEpsilon) return;
+    setState(() => _reanchorAtRest(target: _beats[_focusIndex]));
   }
 
   bool _animateReveal(double dy) {
@@ -570,7 +595,10 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (drag && notification is ScrollStartNotification) {
       _stopSettleForDrag();
     }
-    if (_revealing) return false;
+    if (_revealing) {
+      if (notification is ScrollEndNotification) _endReveal();
+      return false;
+    }
     final scrolling =
         notification is ScrollStartNotification ||
         notification is ScrollUpdateNotification;
@@ -623,12 +651,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     final moved = _onSettled(rowIndex);
-    if (moved) {
-      _revealAfterFrame();
-    } else {
-      _resumeSettle();
-      _reveal(rowContext);
-    }
+    if (moved) return;
+    _resumeSettle();
+    _revealOnce(rowContext);
   }
 
   ({int index, double top, double bottom})? _heldFocus(RenderBox view) {
@@ -760,12 +785,24 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         band: band,
       ),
     };
-    return Builder(
-      builder: (context) {
-        _built[rowIndex] = context;
-        return child;
-      },
+    return KeyedSubtree(
+      key: _rowKey(_rowId(row)),
+      child: Builder(
+        builder: (context) {
+          _built[rowIndex] = context;
+          return child;
+        },
+      ),
     );
+  }
+
+  GlobalKey _rowKey(String id) => _rowKeys.putIfAbsent(id, GlobalKey.new);
+
+  String _rowId(ThreadRow row) {
+    return switch (row) {
+      ThreadLandmarkRow(:final decadeStart) => 'landmark-$decadeStart',
+      ThreadBeatRow(:final beat) => _beatId(beat),
+    };
   }
 
   bool _contentOnLeft(int landmarkIndex) {
@@ -840,9 +877,82 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       _clearSettle();
       return;
     }
+    _drive = null;
     _revealSpan = _settleDuration;
     _settle.value = 0;
     _settle.animateTo(1, duration: _revealSpan, curve: Curves.easeOut);
+    final token = ++_revealToken;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _captureDrive(token));
+  }
+
+  void _captureDrive(int token) {
+    if (!mounted || token != _revealToken || _drive != null) return;
+    if (_settle.value > _settleEdgeSlack) return;
+    _drive = _measureDrive();
+  }
+
+  void _onSettleTick() {
+    final drive = _drive;
+    if (drive == null || !_scroll.hasClients) return;
+    drive.retarget(
+      _fullHeight(_focusIndex),
+      _fullHeight(_collapsing),
+      _settle.value,
+    );
+    final next = drive.p0 + drive.d * _settle.value;
+    final position = _scroll.position;
+    if ((position.pixels - next).abs() < threadPixelEpsilon) return;
+    position.correctPixels(next);
+  }
+
+  _SettleDrive? _measureDrive() {
+    if (!_scroll.hasClients) return null;
+    final row = _rowContext(_focusIndex);
+    if (row == null) return null;
+    final move = _revealMove(row);
+    final target = ThreadSettleSize.measurementOf(row);
+    if (move == null || target == null) return null;
+    final sign = _focusIndex >= _anchorIndex ? 1.0 : -1.0;
+    final collapse = _collapseSize(sign);
+    final position = _scroll.position;
+    if (position is ScrollPositionWithSingleContext) position.goIdle();
+    return _SettleDrive(
+      p0: position.pixels,
+      dy0: move.dy,
+      sign: sign,
+      fromT: target.from ?? target.full,
+      fromC: collapse?.from,
+      cBetween: collapse?.between ?? false,
+      fullT: target.full,
+      fullC: collapse?.full,
+    );
+  }
+
+  ({double from, double full, bool between})? _collapseSize(double sign) {
+    final beat = _collapsing;
+    if (beat == null || beat == _focusIndex) return null;
+    final row = _rowContext(beat);
+    if (row == null) return null;
+    final size = ThreadSettleSize.measurementOf(row);
+    if (size == null) return null;
+    final between = sign > 0
+        ? _anchorIndex <= beat && beat < _focusIndex
+        : _focusIndex < beat && beat < _anchorIndex;
+    return (from: size.from ?? size.full, full: size.full, between: between);
+  }
+
+  double? _fullHeight(int? beat) {
+    if (beat == null) return null;
+    final row = _rowContext(beat);
+    if (row == null) return null;
+    return ThreadSettleSize.measurementOf(row)?.full;
+  }
+
+  BuildContext? _rowContext(int beat) {
+    if (beat < 0 || beat >= _beats.length) return null;
+    final row = _built[_rows.rowOfBeat(beat)];
+    if (row == null || !row.mounted) return null;
+    return row;
   }
 
   void _resumeSettle() {
@@ -862,23 +972,36 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   void _onSettleDone(AnimationStatus status) {
     if (status != AnimationStatus.completed || !mounted) return;
-    if (_collapsing != null || _collapsingFrom != null || _focusFrom != null) {
+    final driven = _drive != null;
+    final pending =
+        _focusFrom != null || _collapsing != null || _collapsingFrom != null;
+    _drive = null;
+    final idle = driven && _atRest;
+    final held =
+        _collapsing != null || _collapsingFrom != null || _focusFrom != null;
+    if (held || idle) {
       setState(() {
         _collapsing = null;
         _collapsingFrom = null;
         _focusFrom = null;
+        if (idle && _beats.isNotEmpty) {
+          _reanchorAtRest(target: _beats[_indexOfFocus()]);
+        }
       });
     }
+    if (!driven && pending) _revealAfterFrame();
     _releaseLivePin();
   }
 
   void _stopSettleForDrag() {
+    _drive = null;
     if (_settle.isAnimating) _settle.stop();
-    _revealToken += 1;
     _revealing = false;
   }
 
   void _clearSettle() {
+    _drive = null;
+    _revealToken += 1;
     _collapsing = null;
     _collapsingFrom = null;
     _focusFrom = null;
@@ -1055,6 +1178,60 @@ class _LandmarkLabel extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _SettleDrive {
+  _SettleDrive({
+    required this.p0,
+    required this.dy0,
+    required this.sign,
+    required this.fromT,
+    required this.fromC,
+    required this.cBetween,
+    required this.fullT,
+    required this.fullC,
+  });
+
+  double p0;
+  late double d = _deltaFor(fullT, fullC);
+  final double dy0;
+  final double sign;
+  final double fromT;
+  final double? fromC;
+  final bool cBetween;
+  double fullT;
+  double? fullC;
+
+  double _deltaFor(double fullT, double? fullC) {
+    var delta = dy0 + sign * (fullT - fromT) / 2;
+    final from = fromC;
+    if (cBetween && fullC != null && from != null) {
+      delta += sign * (fullC - from);
+    }
+    return delta;
+  }
+
+  void retarget(double? nextT, double? nextC, double u) {
+    if (nextT == null) return;
+    final fullC = nextC ?? this.fullC;
+    final previous = this.fullC;
+    final sameC = fullC == null
+        ? previous == null
+        : previous != null && (fullC - previous).abs() < threadPixelEpsilon;
+    if ((nextT - fullT).abs() < threadPixelEpsilon && sameC) return;
+    final nextD = _deltaFor(nextT, fullC);
+    final current = p0 + d * u;
+    final end = p0 + nextD;
+    fullT = nextT;
+    this.fullC = fullC;
+    if ((1 - u).abs() < _settleEdgeSlack) {
+      d = nextD;
+      return;
+    }
+    final slope = (end - current) / (1 - u);
+    p0 = end - slope;
+    d = slope;
   }
 }
 

@@ -10,6 +10,7 @@ import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_centre_sliver.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
@@ -478,6 +479,92 @@ void main() {
     await gesture.up();
   });
 
+  testWidgets('releasing a drag on the same row does not jump in one frame', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        _readPair(),
+        focusStoryId: 'old',
+        density: FamilyThreadDensity.read,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    final gesture = await tester.startGesture(_scrollCenter(tester));
+    var onBeat = _lineInside(tester, 'new');
+    for (var step = 0; step < 40 && !onBeat; step++) {
+      await gesture.moveBy(const Offset(0, -12));
+      await tester.pump();
+      onBeat = _lineInside(tester, 'new');
+    }
+    expect(onBeat, isTrue);
+    final held = _pixels(tester);
+
+    await gesture.up();
+    var previous = held;
+    var previousOff =
+        _tileCenter(tester, 'Ninety') -
+        tester.getRect(find.byType(ThreadView)).center.dy;
+    for (var frame = 0; frame < 50; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = _pixels(tester);
+      final line = tester.getRect(find.byType(ThreadView)).center.dy;
+      final off = _tileCenter(tester, 'Ninety') - line;
+      // 24px allows one frame of motion. The bug snapped 60px back to the pre-drag distance.
+      // A re-anchor resets the scroll origin while the row stays on the line,
+      // so a pixel step counts only when the row itself moved.
+      if ((off - previousOff).abs() >= 0.5) {
+        expect(now, closeTo(previous, 24), reason: 'frame $frame');
+      }
+      expect(off, closeTo(previousOff, 24), reason: 'frame $frame row');
+      previous = now;
+      previousOff = off;
+      if (!tester.binding.hasScheduledFrame) break;
+    }
+    expect(_lineInside(tester, 'new'), isTrue);
+  });
+
+  testWidgets('a drag that ends on the same row re-anchors that row at rest', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        _readPair(),
+        focusStoryId: 'old',
+        density: FamilyThreadDensity.read,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_centreHolds(tester, 'old'), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    final gesture = await tester.startGesture(_scrollCenter(tester));
+    var onBeat = _lineInside(tester, 'new');
+    for (var step = 0; step < 40 && !onBeat; step++) {
+      await gesture.moveBy(const Offset(0, -12));
+      await tester.pump();
+      onBeat = _lineInside(tester, 'new');
+    }
+    expect(onBeat, isTrue);
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(_centreHolds(tester, 'new'), isTrue);
+    _expectOnLine(tester, 'Ninety');
+  });
+
   testWidgets('grabbing during a settle freezes row heights', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
@@ -518,9 +605,7 @@ void main() {
     expect(_rowHeight(tester, 'old'), closeTo(frozenOld, 0.5));
     expect(_rowHeight(tester, 'new'), closeTo(frozenNew, 0.5));
     await gesture.up();
-    await tester.pump();
-    await _elapse(tester, 200);
-    await tester.pump(const Duration(milliseconds: 32));
+    await tester.pumpAndSettle();
 
     expect(_rowHeight(tester, 'old'), closeTo(to, 0.5));
     expect(_rowHeight(tester, 'new'), closeTo(from, 0.5));
@@ -688,6 +773,30 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+    'a browse row that grows by at least 350px during settle ends on the focus line',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(599, 900));
+      await tester.pumpWidget(
+        _host([
+          _story('a', 1989, 'Nineteen'),
+          _story('b', 1996, 'Ninety'),
+        ], focusStoryId: 'a'),
+      );
+      await tester.pumpAndSettle();
+      final from = _rowHeight(tester, 'y1996');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await _elapse(tester, 200);
+      await tester.pump(const Duration(milliseconds: 32));
+
+      final full = _rowHeight(tester, 'y1996');
+      expect(full - from, greaterThanOrEqualTo(350));
+      _expectOnLine(tester, 'Ninety');
+    },
+  );
 }
 
 Future<({int frames, int ms, bool centred})> _framesUntilCentred(
@@ -819,6 +928,16 @@ Offset _scrollCenter(WidgetTester tester) {
 
 double _pixels(WidgetTester tester) {
   return tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+}
+
+bool _centreHolds(WidgetTester tester, String key) {
+  return find
+      .descendant(
+        of: find.byType(ThreadCentreSliver),
+        matching: find.byKey(ValueKey(key)),
+      )
+      .evaluate()
+      .isNotEmpty;
 }
 
 bool _lineInside(WidgetTester tester, String key) {

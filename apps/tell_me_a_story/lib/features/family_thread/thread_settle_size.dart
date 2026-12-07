@@ -18,6 +18,12 @@ class ThreadSettleSize extends SingleChildRenderObjectWidget {
   /// Height the row had when this settle started. Null passes the child through.
   final double? from;
 
+  static ({double? from, double full})? measurementOf(BuildContext context) {
+    final box = context.findRenderObject();
+    if (box is! _RenderThreadSettleSize || !box.hasSize) return null;
+    return (from: box.from, full: box.fullHeight);
+  }
+
   @override
   RenderObject createRenderObject(BuildContext context) {
     return _RenderThreadSettleSize(animation, from);
@@ -39,6 +45,11 @@ class _RenderThreadSettleSize extends RenderProxyBox {
 
   Animation<double> _animation;
   double? _from;
+  double _fullHeight = 0;
+
+  double? get from => _from;
+
+  double get fullHeight => _fullHeight;
 
   set animation(Animation<double> value) {
     if (identical(_animation, value)) return;
@@ -77,7 +88,8 @@ class _RenderThreadSettleSize extends RenderProxyBox {
       return;
     }
     box.layout(constraints, parentUsesSize: true);
-    size = Size(box.size.width, _height(box.size.height));
+    _fullHeight = box.size.height;
+    size = Size(box.size.width, _height(_fullHeight));
   }
 
   double _height(double natural) {
