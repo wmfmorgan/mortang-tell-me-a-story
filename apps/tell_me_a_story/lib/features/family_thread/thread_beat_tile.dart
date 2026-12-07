@@ -260,10 +260,7 @@ class _NonMatchYear extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textAlign: bandOnLeft ? TextAlign.start : TextAlign.end,
-      style: GoogleFonts.sourceSans3(
-        fontSize: threadDateSize,
-        color: albumInkDim,
-      ),
+      style: _browseMetaStyle(),
     );
   }
 }
@@ -335,18 +332,19 @@ class _YearContents extends StatelessWidget {
     return Semantics(
       label: _beatLabel(beat.year, title, story),
       excludeSemantics: true,
-      child: _row(context, story, title, columnWidth),
+      child: _row(context, story, title),
     );
   }
 
-  Widget _row(BuildContext context, Story story, String title, double width) {
+  Widget _row(BuildContext context, Story story, String title) {
     final copy = Expanded(child: _copy(context, story, title));
     const gap = SizedBox(width: threadMedallionGap);
     final minHeight = _browseMinHeight(
       title,
-      width,
+      columnWidth,
       _browseTitleStyle(ink),
       MediaQuery.textScalerOf(context),
+      direction: Directionality.of(context),
     );
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: minHeight),
@@ -392,10 +390,7 @@ class _YearContents extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textAlign: align,
-      style: GoogleFonts.sourceSans3(
-        fontSize: threadDateSize,
-        color: albumInkDim,
-      ),
+      style: _browseMetaStyle(),
     );
   }
 }
@@ -408,19 +403,24 @@ TextStyle _browseTitleStyle(Color ink) {
   );
 }
 
+TextStyle _browseMetaStyle() {
+  return GoogleFonts.sourceSans3(fontSize: threadDateSize, color: albumInkDim);
+}
+
 double _browseMinHeight(
   String title,
   double width,
   TextStyle style,
-  TextScaler scaler,
-) {
+  TextScaler scaler, {
+  required TextDirection direction,
+}) {
   final textWidth = width - threadMedallion - threadMedallionGap;
   if (title.isEmpty || !textWidth.isFinite || textWidth <= 0) {
     return threadBrowseOneLineExtent;
   }
   final painter = TextPainter(
     text: TextSpan(text: title, style: style),
-    textDirection: TextDirection.ltr,
+    textDirection: direction,
     textScaler: scaler,
     maxLines: threadPlainTitleLines,
   )..layout(maxWidth: textWidth);

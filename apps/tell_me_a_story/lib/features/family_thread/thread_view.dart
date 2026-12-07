@@ -838,7 +838,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         beatIndex,
         columnWidth,
         phone: phone,
-        bandOnLeft: phone || side.isOdd,
+        bandOnLeft: _bandOnLeft(side, phone: phone),
       ),
       band: band,
     );
@@ -1091,6 +1091,8 @@ class _FocusAnnouncement extends StatelessWidget {
   }
 }
 
+bool _bandOnLeft(int index, {required bool phone}) => phone || index.isOdd;
+
 class _BeatRow extends StatelessWidget {
   const _BeatRow({
     required this.phone,
@@ -1107,9 +1109,10 @@ class _BeatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox.shrink();
+    final bandOnLeft = _bandOnLeft(index, phone: phone);
     final leading = phone
         ? const SizedBox(width: _phoneLeadWidth)
-        : Expanded(child: index.isEven ? tile : gap);
+        : Expanded(child: bandOnLeft ? gap : tile);
     final trailing = phone
         ? Expanded(
             child: Padding(
@@ -1120,7 +1123,7 @@ class _BeatRow extends StatelessWidget {
               child: tile,
             ),
           )
-        : Expanded(child: index.isEven ? gap : tile);
+        : Expanded(child: bandOnLeft ? tile : gap);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
