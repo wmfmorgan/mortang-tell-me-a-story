@@ -528,15 +528,21 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   void _endReveal() {
     _revealing = false;
     if (!mounted) return;
-    _reanchorIfOnLine();
+    // ScrollEnd runs before isScrollingNotifier goes idle.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reanchorIfOnLine();
+    });
     _releaseLivePin();
   }
 
+  bool get _atRest {
+    if (_pointers.isNotEmpty) return false;
+    return !_scroll.hasClients || !_scroll.position.isScrollingNotifier.value;
+  }
+
   void _reanchorIfOnLine() {
-    if (_pointers.isNotEmpty || _beats.isEmpty) return;
-    if (_scroll.hasClients && _scroll.position.isScrollingNotifier.value) {
-      return;
-    }
+    if (!_atRest || _beats.isEmpty) return;
     if (_focusIndex == _anchorIndex) return;
     final row = _rowContext(_focusIndex);
     if (row == null) return;
@@ -970,9 +976,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     final pending =
         _focusFrom != null || _collapsing != null || _collapsingFrom != null;
     _drive = null;
-    final scrolling =
-        _scroll.hasClients && _scroll.position.isScrollingNotifier.value;
-    final idle = driven && _pointers.isEmpty && !scrolling;
+    final idle = driven && _atRest;
     final held =
         _collapsing != null || _collapsingFrom != null || _focusFrom != null;
     if (held || idle) {
