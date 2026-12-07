@@ -288,13 +288,23 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return story != null && !widget.filter.matches(story);
   }
 
-  /// New anchor is [target]. The centre sliver corrects on the next layout.
-  void _reanchor({required ThreadBeat target, bool armDeltas = true}) {
+  /// New anchor is [target]. Later height changes still correct.
+  void _reanchor({required ThreadBeat target}) {
+    _centreDeltas = true;
+    _placeAnchor(target);
+  }
+
+  /// New anchor is [target]. The one-shot centre lands, then deltas stay off.
+  void _reanchorAtRest({required ThreadBeat target}) {
+    _centreDeltas = false;
+    _placeAnchor(target);
+  }
+
+  void _placeAnchor(ThreadBeat target) {
     final index = _beats.indexOf(target);
     final landed = index < 0 ? _indexOfFocus() : index;
     _anchorIndex = landed;
     _focusIndex = landed;
-    _centreDeltas = armDeltas;
     _centreGeneration += 1;
     _revealToken += 1;
     _userMoved = false;
@@ -973,7 +983,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         _collapsingFrom = null;
         _focusFrom = null;
         if (idle && _beats.isNotEmpty) {
-          _reanchor(target: _beats[_indexOfFocus()], armDeltas: false);
+          _reanchorAtRest(target: _beats[_indexOfFocus()]);
         }
       });
     }
