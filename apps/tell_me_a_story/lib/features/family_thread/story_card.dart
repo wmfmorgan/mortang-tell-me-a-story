@@ -113,11 +113,6 @@ class _StoryCardState extends State<StoryCard> {
     );
   }
 
-  String get _cardLabel {
-    if (onOpen == null) return semanticsLabel;
-    return '$semanticsLabel, ${FamilyThreadCopy.openStory}';
-  }
-
   Widget _browse(BuildContext context) {
     final width = _browseCardWidth(columnWidth, singleSide: phone);
     return _CardSlot(
@@ -161,10 +156,7 @@ class _StoryCardState extends State<StoryCard> {
       aspectRatio: 4 / 3,
       child: ColoredBox(
         color: albumParchment,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: QuoteCard(line: line),
-        ),
+        child: QuoteCard(line: line),
       ),
     );
   }
@@ -190,7 +182,7 @@ class _StoryCardState extends State<StoryCard> {
 
   Widget _browseFacts(BuildContext context, double width) {
     return Semantics(
-      label: _cardLabel,
+      label: semanticsLabel,
       excludeSemantics: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,

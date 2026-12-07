@@ -114,6 +114,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _centreGeneration = 0;
   var _centreDeltas = true;
   double? _laidWidth;
+  var _heldWidth = false;
   var _userMoved = false;
   var _revealing = false;
   var _livePin = false;
@@ -299,11 +300,30 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return story != null && !widget.filter.matches(story);
   }
 
-  // A width change resizes the focused card, so centring has to correct. This build reads the field, so no setState.
+  // Re-arm centring only at rest. Mid-drag or mid-settle waits. This build reads the field, so no setState.
   void _noteWidth(double width) {
     if (_laidWidth == width) return;
-    if (_laidWidth != null) _centreDeltas = true;
+    final known = _laidWidth != null;
     _laidWidth = width;
+    if (!known) return;
+    if (_widthMayCentre) {
+      _centreDeltas = true;
+      return;
+    }
+    _heldWidth = true;
+    _centreDeltas = false;
+  }
+
+  bool get _widthMayCentre {
+    if (!_atRest || _revealing || _settle.isAnimating) return false;
+    return true;
+  }
+
+  void _releaseHeldWidth() {
+    if (!_heldWidth || !_widthMayCentre) return;
+    _heldWidth = false;
+    _centreDeltas = true;
+    setState(() {});
   }
 
   /// New anchor is [target]. Later height changes still correct.
@@ -541,7 +561,10 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (_drive != null || _settle.value < 1) return;
     final move = _revealMove(rowContext);
     if (move == null) return;
-    if (!_animateReveal(move.dy)) _reanchorIfOnLine();
+    if (!_animateReveal(move.dy)) {
+      _releaseHeldWidth();
+      _reanchorIfOnLine();
+    }
   }
 
   void _endReveal() {
@@ -550,6 +573,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     // ScrollEnd runs before isScrollingNotifier goes idle.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _releaseHeldWidth();
       _reanchorIfOnLine();
     });
     _releaseLivePin();
@@ -1017,6 +1041,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       });
     }
     if (!driven && pending) _revealAfterFrame();
+    if (_atRest) _releaseHeldWidth();
     _releaseLivePin();
   }
 

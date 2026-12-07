@@ -71,6 +71,18 @@ void main() {
     expect(find.byKey(const Key('quote-card')), findsOneWidget);
     expect(find.text('Rain on the roof'), findsOneWidget);
     expect(find.text('“'), findsOneWidget);
+    final art = tester.getSize(find.byType(AspectRatio));
+    final quote = tester.getSize(find.byKey(const Key('quote-card')));
+    expect(quote.width, closeTo(art.width, 1));
+    expect(quote.height, closeTo(art.height, 1));
+    final mark = tester.widget<Text>(find.text('“'));
+    expect(mark.style?.fontSize, 48);
+    expect(mark.style?.color, albumTerracotta);
+    final line = find.text('Rain on the roof');
+    expect(
+      tester.widget<Text>(line).style,
+      Theme.of(tester.element(line)).textTheme.bodyMedium,
+    );
   });
 
   testWidgets('single-line body not repeated under quote', (tester) async {

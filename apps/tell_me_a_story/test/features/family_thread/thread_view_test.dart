@@ -242,6 +242,35 @@ void main() {
     _expectCentred(tester, 'Old');
   });
 
+  testWidgets('a width change under a finger does not jump, then centres', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host([
+        _story('old', 1980, 'Old'),
+        _story('new', 2004, 'Newest'),
+      ], focusStoryId: 'new'),
+    );
+    await tester.pumpAndSettle();
+    _expectCentred(tester, 'Newest');
+
+    final gesture = await tester.startGesture(_scrollCenter(tester));
+    await gesture.moveBy(const Offset(0, -40));
+    await tester.pump();
+    final held = _pixels(tester);
+
+    await tester.binding.setSurfaceSize(const Size(800, 800));
+    await tester.pump();
+
+    expect(_pixels(tester), closeTo(held, 0.5));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    _expectCentred(tester, 'Newest');
+  });
+
   testWidgets('disarms when focus leaves its row', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
@@ -877,7 +906,7 @@ void main() {
   });
 
   testWidgets(
-    'focused card label names the year, title, place, people, and Open story',
+    'focused card facts label omits Open story, which stays its own button',
     (tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.binding.setSurfaceSize(const Size(1280, 900));
@@ -896,8 +925,12 @@ void main() {
       expect(find.text('Ames'), findsOneWidget);
       expect(find.text('Open story'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('1996, The new tractor, Ames, Ada, Open story'),
+        find.bySemanticsLabel('1996, The new tractor, Ames, Ada'),
         findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('1996, The new tractor, Ames, Ada, Open story'),
+        findsNothing,
       );
       expect(find.bySemanticsLabel('Ada'), findsNothing);
       expect(find.bySemanticsLabel('Ames'), findsNothing);
@@ -1234,6 +1267,14 @@ void _expectUprightBrowseCard(WidgetTester tester, double width) {
     ),
   );
   final border = (fill.decoration as BoxDecoration).border! as Border;
-  expect(border.top.color, albumTerracotta);
-  expect(border.top.width, 1);
+  for (final side in [border.top, border.right, border.bottom, border.left]) {
+    expect(side.color, albumTerracotta, reason: '$width');
+    expect(side.width, 1, reason: '$width');
+  }
+  // UX §2.4 and §18: the dashed ring is 6 outside the solid border (§2.5).
+  final ring = tester.getRect(find.byType(StitchRing));
+  expect(ring.left, closeTo(card.left - 6, 0.5), reason: '$width');
+  expect(ring.top, closeTo(card.top - 6, 0.5), reason: '$width');
+  expect(ring.right, closeTo(card.right + 6, 0.5), reason: '$width');
+  expect(ring.bottom, closeTo(card.bottom + 6, 0.5), reason: '$width');
 }
