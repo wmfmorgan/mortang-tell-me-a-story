@@ -829,6 +829,86 @@ void main() {
     expect(full - from, greaterThanOrEqualTo(320));
     _expectOnLine(tester, 'Ninety');
   });
+
+  testWidgets('focused browse card is upright and 280 to 360 wide', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [1280.0, 390.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      await tester.pumpWidget(_host([_focusedStory()], focusStoryId: 'tractor'));
+      await tester.pumpAndSettle();
+      _expectUprightBrowseCard(tester, width);
+    }
+  });
+
+  testWidgets('focused browse row height equals the card at 800 and 1280', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [800.0, 1280.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      await tester.pumpWidget(
+        _host([
+          _story('a', 1989, 'Nineteen'),
+          _story('b', 1996, 'Ninety'),
+        ], focusStoryId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      final row = tester.getSize(find.byKey(const ValueKey('y1996')));
+      final card = tester.getSize(_card('y1996'));
+      expect(row.height, closeTo(card.height, 0.5), reason: '$width');
+    }
+  });
+
+  testWidgets(
+    'focused card label names the year, title, place, people, and Open story',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      await tester.pumpWidget(_host([_focusedStory()], focusStoryId: 'tractor'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('June 1, 1996'), findsOneWidget);
+      expect(find.text('Ada'), findsOneWidget);
+      expect(find.text('Ames'), findsOneWidget);
+      expect(find.text('Open story'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          '1996, The new tractor, Ames, Ada, Open story',
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Ada'), findsNothing);
+      expect(find.bySemanticsLabel('Ames'), findsNothing);
+    },
+  );
+
+  testWidgets('side ranks hold for empty, one beat, and an inserted beat', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(944, 800));
+    await tester.pumpWidget(_host(const []));
+    await tester.pumpAndSettle();
+    expect(find.byType(StoryCard), findsNothing);
+
+    await tester.pumpWidget(
+      _host([_story('only', 1972, 'Only')], focusStoryId: 'only'),
+    );
+    await tester.pumpAndSettle();
+    _expectBeatSide(tester, 1972, onLeft: true);
+
+    await tester.pumpWidget(
+      _host([
+        _story('only', 1972, 'Only'),
+        _story('older', 1968, 'Older'),
+      ], focusStoryId: 'only'),
+    );
+    await tester.pumpAndSettle();
+    _expectBeatSide(tester, 1968, onLeft: true);
+    _expectBeatSide(tester, 1972, onLeft: false);
+  });
 }
 
 Future<({int frames, int ms, bool centred})> _framesUntilCentred(
@@ -1067,7 +1147,15 @@ Widget _readHost(List<Story> stories, {required TextScaler textScaler}) {
   );
 }
 
-Story _story(String id, int year, String title, {String? body, String? photo}) {
+Story _story(
+  String id,
+  int year,
+  String title, {
+  String? body,
+  String? photo,
+  String? place,
+  List<({String id, String name})> people = const [],
+}) {
   return Story(
     id: id,
     familyId: 'family',
@@ -1076,7 +1164,50 @@ Story _story(String id, int year, String title, {String? body, String? photo}) {
     timeframeStart: DateTime.utc(year, 6, 1),
     title: title,
     body: body,
+    placeLabel: place,
+    people: people,
     photoPaths: photo == null ? const [] : [photo],
     photoEditVersions: photo == null ? const [] : const [0],
   );
+}
+
+Story _focusedStory() {
+  return _story(
+    'tractor',
+    1996,
+    'The new tractor',
+    body: 'Kept the letter',
+    place: 'Ames',
+    people: const [(id: 'ada', name: 'Ada')],
+  );
+}
+
+void _expectUprightBrowseCard(WidgetTester tester, double width) {
+  final card = tester.getRect(find.byType(StoryCard));
+  expect(card.width, inInclusiveRange(280, 360), reason: '$width');
+  if (width >= 720) expect(card.width, closeTo(360, 1));
+  if (width == 390) expect(card.width, closeTo(302, 1));
+  final art = tester.getRect(
+    find.descendant(
+      of: find.byType(StoryCard),
+      matching: find.byType(AspectRatio),
+    ),
+  );
+  final title = tester.getRect(find.text('The new tractor'));
+  expect(art.bottom, lessThanOrEqualTo(title.top + 1), reason: '$width');
+  expect(title.left, lessThan(art.right), reason: '$width');
+  expect(art.width, closeTo(card.width, 1), reason: '$width');
+  expect(art.height, closeTo(art.width * 3 / 4, 1), reason: '$width');
+  final fill = tester.widget<DecoratedBox>(
+    find.descendant(
+      of: find.byType(StoryCard),
+      matching: find.byWidgetPredicate((widget) {
+        final decoration = widget is DecoratedBox ? widget.decoration : null;
+        return decoration is BoxDecoration && decoration.color == albumPaleRose;
+      }),
+    ),
+  );
+  final border = (fill.decoration as BoxDecoration).border! as Border;
+  expect(border.top.color, albumTerracotta);
+  expect(border.top.width, 1);
 }
