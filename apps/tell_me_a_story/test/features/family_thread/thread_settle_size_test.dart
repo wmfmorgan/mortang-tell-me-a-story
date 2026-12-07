@@ -12,6 +12,11 @@ void main() {
     await _pump(tester, animation: animation, from: null, height: 80);
 
     expect(_height(tester), 80);
+    final measured = ThreadSettleSize.measurementOf(
+      tester.element(find.byType(ThreadSettleSize)),
+    );
+    expect(measured?.from, isNull);
+    expect(measured?.full, 80);
     animation.value = 0.4;
     await tester.pump();
     expect(_height(tester), 80);

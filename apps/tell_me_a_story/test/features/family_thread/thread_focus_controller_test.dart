@@ -112,11 +112,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Newest');
+    final newest = tester.getCenter(
+      find.widgetWithText(ThreadBeatTile, 'Newest'),
+    );
+    final mid = tester.getCenter(find.widgetWithText(ThreadBeatTile, 'Mid'));
+    final towardMid = newest.dy - mid.dy;
 
     final gesture = await tester.startGesture(_listCenter(tester));
-    await gesture.moveBy(const Offset(0, 80));
+    await gesture.moveBy(Offset(0, towardMid));
     await tester.pump();
-    await gesture.moveBy(const Offset(0, 1));
+    await gesture.moveBy(Offset(0, towardMid.sign));
     await tester.pump();
     await gesture.up();
     await tester.pump();
