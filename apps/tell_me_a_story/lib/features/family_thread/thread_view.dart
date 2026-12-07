@@ -37,6 +37,9 @@ const _phoneContentInset =
 const _fadeDuration = Duration(milliseconds: 150);
 const _settleDuration = Duration(milliseconds: 200);
 
+/// Settle value still counts as the start. Capture and retarget use it.
+const _settleStartSlack = 0.001;
+
 class ThreadView extends StatefulWidget {
   const ThreadView({
     super.key,
@@ -177,6 +180,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _focusId = widget.focusStoryId ?? _newestId(widget.stories);
     _noneMatch = _noStoriesMatch();
     _retargetFocus();
+    final live = {for (final row in _rows.rows) _rowId(row)};
+    _rowKeys.removeWhere((id, _) => !live.contains(id));
   }
 
   void _anchorAfterUpdate({
@@ -504,10 +509,27 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _revealOnce(BuildContext rowContext) {
-    if (_drive != null || _settle.value < 1) return;
+    if (_drive != null) return;
     final move = _revealMove(rowContext);
     if (move == null) return;
-    _animateReveal(move.dy);
+    _animateReveal(move.dy + _remainingShift());
+  }
+
+  double _remainingShift() {
+    final u = _settle.value;
+    if (u >= 1) return 0;
+    final row = _rowContext(_focusIndex);
+    if (row == null) return 0;
+    final size = ThreadSettleSize.measurementOf(row);
+    if (size == null) return 0;
+    final sign = _focusIndex >= _anchorIndex ? 1.0 : -1.0;
+    final fromT = size.from ?? size.full;
+    var shift = sign * (size.full - fromT) * (1 - u) / 2;
+    final collapse = _collapseSize(sign);
+    if (collapse != null && collapse.between) {
+      shift += sign * (collapse.full - collapse.from) * (1 - u);
+    }
+    return shift;
   }
 
   void _endReveal() {
@@ -851,7 +873,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   void _captureDrive(int token) {
     if (!mounted || token != _revealToken || _drive != null) return;
-    if (_settle.value > 0.001) return;
+    if (_settle.value > _settleStartSlack) return;
     _drive = _measureDrive();
   }
 
@@ -865,7 +887,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     );
     final next = drive.p0 + drive.d * _settle.value;
     final position = _scroll.position;
-    if ((position.pixels - next).abs() < 0.01) return;
+    if ((position.pixels - next).abs() < threadPixelEpsilon) return;
     position.correctPixels(next);
   }
 
@@ -937,6 +959,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   void _onSettleDone(AnimationStatus status) {
     if (status != AnimationStatus.completed || !mounted) return;
     final driven = _drive != null;
+    final pending =
+        _focusFrom != null || _collapsing != null || _collapsingFrom != null;
     _drive = null;
     final scrolling =
         _scroll.hasClients && _scroll.position.isScrollingNotifier.value;
@@ -953,10 +977,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         }
       });
     }
+    if (!driven && pending) _revealAfterFrame();
     _releaseLivePin();
   }
 
   void _stopSettleForDrag() {
+    _drive = null;
     if (_settle.isAnimating) _settle.stop();
     _revealing = false;
   }
@@ -1153,15 +1179,9 @@ class _SettleDrive {
     required this.cBetween,
     required this.fullT,
     required this.fullC,
-  }) : d = _settleDelta(
-         dy0: dy0,
-         sign: sign,
-         fromT: fromT,
-         fromC: fromC,
-         cBetween: cBetween,
-         fullT: fullT,
-         fullC: fullC,
-       );
+  }) : d = 0 {
+    d = _deltaFor(fullT, fullC);
+  }
 
   double p0;
   double d;
@@ -1173,27 +1193,29 @@ class _SettleDrive {
   double fullT;
   double? fullC;
 
+  double _deltaFor(double fullT, double? fullC) {
+    var delta = dy0 + sign * (fullT - fromT) / 2;
+    final from = fromC;
+    if (cBetween && fullC != null && from != null) {
+      delta += sign * (fullC - from);
+    }
+    return delta;
+  }
+
   void retarget(double? nextT, double? nextC, double u) {
     if (nextT == null) return;
     final fullC = nextC ?? this.fullC;
-    if ((nextT - fullT).abs() < threadPixelEpsilon &&
-        _close(fullC, this.fullC)) {
-      return;
-    }
-    final nextD = _settleDelta(
-      dy0: dy0,
-      sign: sign,
-      fromT: fromT,
-      fromC: fromC,
-      cBetween: cBetween,
-      fullT: nextT,
-      fullC: fullC,
-    );
+    final previous = this.fullC;
+    final sameC = fullC == null
+        ? previous == null
+        : previous != null && (fullC - previous).abs() < threadPixelEpsilon;
+    if ((nextT - fullT).abs() < threadPixelEpsilon && sameC) return;
+    final nextD = _deltaFor(nextT, fullC);
     final current = p0 + d * u;
     final end = p0 + nextD;
     fullT = nextT;
     this.fullC = fullC;
-    if ((1 - u).abs() < 0.001) {
+    if ((1 - u).abs() < _settleStartSlack) {
       d = nextD;
       return;
     }
@@ -1201,27 +1223,6 @@ class _SettleDrive {
     p0 = end - slope;
     d = slope;
   }
-}
-
-bool _close(double? a, double? b) {
-  if (a == null || b == null) return a == null && b == null;
-  return (a - b).abs() < threadPixelEpsilon;
-}
-
-double _settleDelta({
-  required double dy0,
-  required double sign,
-  required double fromT,
-  required double? fromC,
-  required bool cBetween,
-  required double fullT,
-  required double? fullC,
-}) {
-  var delta = dy0 + sign * (fullT - fromT) / 2;
-  if (cBetween && fullC != null && fromC != null) {
-    delta += sign * (fullC - fromC);
-  }
-  return delta;
 }
 
 bool _pointerDrag(ScrollNotification notification) {
