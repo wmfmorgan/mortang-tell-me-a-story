@@ -59,11 +59,7 @@ void main() {
   testWidgets('chips keep a single row when maxRows is 1', (tester) async {
     const people = ['Ada', 'Bea', 'Cam', 'Dee', 'Eli'];
     final width = await _widthForTwoChips(tester);
-    await _pump(
-      tester,
-      CardChips(people: people, maxWidth: width),
-      width,
-    );
+    await _pump(tester, CardChips(people: people, maxWidth: width), width);
     final twoRows = _span(tester);
     expect(twoRows, greaterThan(28.5));
     expect(find.textContaining(RegExp(r'^\+\d+$')), findsOneWidget);
@@ -83,6 +79,16 @@ void main() {
       tester.getTopLeft(find.text('Ada')).dx,
       lessThan(tester.getTopLeft(plus).dx),
     );
+  });
+
+  testWidgets('a chip wider than the row stays inside it', (tester) async {
+    const name = 'Annabelle-with-a-very-long-family-name';
+    await _pump(tester, const CardChips(people: [name], maxWidth: 80), 80);
+    expect(find.text(name), findsOneWidget);
+    final box = tester.getSize(_inside(find.byType(DecoratedBox)).first);
+    expect(box.width, lessThanOrEqualTo(80));
+    expect(box.height, 28);
+    expect(tester.takeException(), isNull);
   });
 }
 
@@ -120,11 +126,7 @@ void _expectChipFace(WidgetTester tester) {
 }
 
 Future<double> _widthForTwoChips(WidgetTester tester) async {
-  await _pump(
-    tester,
-    const CardChips(people: ['Ada'], maxWidth: 800),
-    800,
-  );
+  await _pump(tester, const CardChips(people: ['Ada'], maxWidth: 800), 800);
   final chip = tester.getSize(_inside(find.byType(DecoratedBox)).first).width;
   return chip * 2 + 8 + 4;
 }
