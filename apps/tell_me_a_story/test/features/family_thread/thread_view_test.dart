@@ -510,6 +510,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
+    // 24px allows one frame of motion. The bug snapped 60px back to the pre-drag distance.
     expect(_pixels(tester), closeTo(held, 24));
     expect(_lineInside(tester, 'new'), isTrue);
   });

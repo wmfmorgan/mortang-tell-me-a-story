@@ -37,8 +37,8 @@ const _phoneContentInset =
 const _fadeDuration = Duration(milliseconds: 150);
 const _settleDuration = Duration(milliseconds: 200);
 
-/// Settle value still counts as the start. Capture and retarget use it.
-const _settleStartSlack = 0.001;
+/// How close settle.value must be to 0 or 1 to count as that edge.
+const _settleEdgeSlack = 0.001;
 
 class ThreadView extends StatefulWidget {
   const ThreadView({
@@ -117,6 +117,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   double? _collapsingFrom;
   double? _focusFrom;
   var _revealSpan = _settleDuration;
+  var _closingSettle = false;
   _SettleDrive? _drive;
 
   @override
@@ -519,27 +520,10 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _revealOnce(BuildContext rowContext) {
-    if (_drive != null) return;
+    if (_drive != null || _settle.value < 1) return;
     final move = _revealMove(rowContext);
     if (move == null) return;
-    _animateReveal(move.dy + _remainingShift());
-  }
-
-  double _remainingShift() {
-    final u = _settle.value;
-    if (u >= 1) return 0;
-    final row = _rowContext(_focusIndex);
-    if (row == null) return 0;
-    final size = ThreadSettleSize.measurementOf(row);
-    if (size == null) return 0;
-    final sign = _focusIndex >= _anchorIndex ? 1.0 : -1.0;
-    final fromT = size.from ?? size.full;
-    var shift = sign * (size.full - fromT) * (1 - u) / 2;
-    final collapse = _collapseSize(sign);
-    if (collapse != null && collapse.between) {
-      shift += sign * (collapse.full - collapse.from) * (1 - u);
-    }
-    return shift;
+    _animateReveal(move.dy);
   }
 
   void _endReveal() {
@@ -883,7 +867,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   void _captureDrive(int token) {
     if (!mounted || token != _revealToken || _drive != null) return;
-    if (_settle.value > _settleStartSlack) return;
+    if (_settle.value > _settleEdgeSlack) return;
     _drive = _measureDrive();
   }
 
@@ -967,14 +951,16 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _onSettleDone(AnimationStatus status) {
-    if (status != AnimationStatus.completed || !mounted) return;
+    if (_closingSettle || status != AnimationStatus.completed || !mounted) {
+      return;
+    }
     final driven = _drive != null;
     final pending =
         _focusFrom != null || _collapsing != null || _collapsingFrom != null;
     _drive = null;
     final scrolling =
         _scroll.hasClients && _scroll.position.isScrollingNotifier.value;
-    final idle = driven && _pointers.isEmpty && !scrolling;
+    final idle = _pointers.isEmpty && !scrolling;
     final held =
         _collapsing != null || _collapsingFrom != null || _focusFrom != null;
     if (held || idle) {
@@ -998,6 +984,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _clearSettle() {
+    _closingSettle = true;
     _drive = null;
     _revealToken += 1;
     _collapsing = null;
@@ -1005,6 +992,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _focusFrom = null;
     if (_settle.isAnimating) _settle.stop();
     if (_settle.value != 1) _settle.value = 1;
+    _closingSettle = false;
   }
 
   Widget _tile(
@@ -1189,12 +1177,10 @@ class _SettleDrive {
     required this.cBetween,
     required this.fullT,
     required this.fullC,
-  }) : d = 0 {
-    d = _deltaFor(fullT, fullC);
-  }
+  });
 
   double p0;
-  double d;
+  late double d = _deltaFor(fullT, fullC);
   final double dy0;
   final double sign;
   final double fromT;
@@ -1225,7 +1211,7 @@ class _SettleDrive {
     final end = p0 + nextD;
     fullT = nextT;
     this.fullC = fullC;
-    if ((1 - u).abs() < _settleStartSlack) {
+    if ((1 - u).abs() < _settleEdgeSlack) {
       d = nextD;
       return;
     }
