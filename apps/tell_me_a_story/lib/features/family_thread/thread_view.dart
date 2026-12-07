@@ -113,13 +113,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _focusIndex = 0;
   var _centreGeneration = 0;
   var _centreDeltas = true;
+  double? _laidWidth;
   var _userMoved = false;
   var _revealing = false;
   var _livePin = false;
   var _snapWhenPinReleases = false;
   final _pointers = <int>{};
   Map<String, int>? _pinnedSide;
-  List<int> _sideRanks = const [];
+  late List<int> _sideRanks;
   var _revealToken = 0;
   var _noneMatch = false;
   int? _collapsing;
@@ -298,6 +299,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return story != null && !widget.filter.matches(story);
   }
 
+  void _noteWidth(double width) {
+    if (_laidWidth == width) return;
+    if (_laidWidth != null) _centreDeltas = true;
+    _laidWidth = width;
+  }
+
   /// New anchor is [target]. Later height changes still correct.
   void _reanchor({required ThreadBeat target}) {
     _centreDeltas = true;
@@ -392,6 +399,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   Widget _scene() {
     return LayoutBuilder(
       builder: (context, constraints) {
+        _noteWidth(constraints.maxWidth);
         return Stack(
           children: [
             FadeTransition(
@@ -848,7 +856,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         beatIndex,
         columnWidth,
         phone: phone,
-        bandOnLeft: _bandOnLeft(side, phone: phone),
+        bandOnLeft: !_tileOnLeft(side, phone: phone),
       ),
       band: band,
     );
@@ -1102,12 +1110,12 @@ class _FocusAnnouncement extends StatelessWidget {
   }
 }
 
-bool _bandOnLeft(int index, {required bool phone}) => phone || index.isOdd;
+bool _tileOnLeft(int index, {required bool phone}) => !phone && index.isEven;
 
 List<int> _sideRanksOf(List<ThreadBeat> beats) {
   final order = List<int>.generate(beats.length, (index) => index)
     ..sort((a, b) {
-      final byAge = _beatAge(beats[a]).compareTo(_beatAge(beats[b]));
+      final byAge = _beatSortKey(beats[a]).compareTo(_beatSortKey(beats[b]));
       return byAge != 0 ? byAge : a.compareTo(b);
     });
   final ranks = List<int>.filled(beats.length, 0);
@@ -1117,7 +1125,7 @@ List<int> _sideRanksOf(List<ThreadBeat> beats) {
   return ranks;
 }
 
-int _beatAge(ThreadBeat beat) {
+int _beatSortKey(ThreadBeat beat) {
   return switch (beat) {
     DecadeBeat(:final decadeStart) => decadeStart,
     YearBeat(:final year) => year,
@@ -1165,7 +1173,7 @@ class _BeatRow extends StatelessWidget {
   }
 
   Widget _wideRow() {
-    final onLeft = !_bandOnLeft(index, phone: false);
+    final onLeft = _tileOnLeft(index, phone: false);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,

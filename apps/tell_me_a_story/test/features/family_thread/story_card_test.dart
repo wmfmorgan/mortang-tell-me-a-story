@@ -36,6 +36,8 @@ void main() {
   });
 
   testWidgets('unfocused year snaps and opens its card', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
     await tester.pumpWidget(_plain(_pair(barnBody: 'Barn letter')));
     await tester.pumpAndSettle();
 
@@ -63,6 +65,8 @@ void main() {
   testWidgets('{k} more in {year} opens Read on the next story', (
     tester,
   ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
     await tester.pumpWidget(_plain(_year()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1996'));
