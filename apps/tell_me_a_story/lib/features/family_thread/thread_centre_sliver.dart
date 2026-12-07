@@ -12,7 +12,6 @@ class ThreadCentreSliver extends SingleChildRenderObjectWidget {
     super.key,
     required this.generation,
     required this.focused,
-    required this.deltas,
     required Widget super.child,
   });
 
@@ -22,11 +21,9 @@ class ThreadCentreSliver extends SingleChildRenderObjectWidget {
   /// Corrections run only while this row holds focus.
   final bool focused;
 
-  final bool deltas;
-
   @override
   RenderObject createRenderObject(BuildContext context) {
-    return _RenderThreadCentreSliver(generation, focused, deltas);
+    return _RenderThreadCentreSliver(generation, focused);
   }
 
   @override
@@ -36,26 +33,18 @@ class ThreadCentreSliver extends SingleChildRenderObjectWidget {
   ) {
     renderObject
       ..generation = generation
-      ..focused = focused
-      ..deltas = deltas;
+      ..focused = focused;
   }
 }
 
 class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
-  _RenderThreadCentreSliver(this._generation, this._focused, this._deltas);
+  _RenderThreadCentreSliver(this._generation, this._focused);
 
   int _generation;
   int _appliedGeneration = -1;
   double _appliedHalf = 0;
   bool _focused;
-  bool _deltas;
   var _suppress = false;
-
-  set deltas(bool value) {
-    if (_deltas == value) return;
-    _deltas = value;
-    markNeedsLayout();
-  }
 
   set focused(bool value) {
     if (_focused == value) return;
@@ -111,7 +100,7 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
       if (half == 0) return null;
       return half;
     }
-    if (_suppress || !_deltas) {
+    if (_suppress) {
       _appliedHalf = half;
       return null;
     }

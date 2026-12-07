@@ -104,7 +104,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _anchorIndex = 0;
   var _focusIndex = 0;
   var _centreGeneration = 0;
-  var _centreDeltas = true;
   var _userMoved = false;
   var _revealing = false;
   var _livePin = false;
@@ -289,12 +288,11 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   /// New anchor is [target]. The centre sliver corrects on the next layout.
-  void _reanchor({required ThreadBeat target, bool armDeltas = true}) {
+  void _reanchor({required ThreadBeat target}) {
     final index = _beats.indexOf(target);
     final landed = index < 0 ? _indexOfFocus() : index;
     _anchorIndex = landed;
     _focusIndex = landed;
-    _centreDeltas = armDeltas;
     _centreGeneration += 1;
     _revealToken += 1;
     _userMoved = false;
@@ -446,7 +444,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         key: _centerKey,
         generation: _centreGeneration,
         focused: _anchorIndex == _focusIndex,
-        deltas: _centreDeltas,
         child: _rowAt(anchor, phone: phone, columnWidth: columnWidth),
       ),
       if (anchor < last)
@@ -973,7 +970,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         _collapsingFrom = null;
         _focusFrom = null;
         if (idle && _beats.isNotEmpty) {
-          _reanchor(target: _beats[_indexOfFocus()], armDeltas: false);
+          _reanchor(target: _beats[_indexOfFocus()]);
         }
       });
     }
