@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 
@@ -42,4 +43,15 @@ void main() {
       throwsStateError,
     );
   });
+
+  test('a missing font file does not hold startup', () async {
+    await loadAlbumFontsBeforeFirstFrame(
+      load: () async {
+        throw FlutterError(
+          'Unable to load asset: "assets/google_fonts/Literata-Regular.ttf".',
+        );
+      },
+      bound: const Duration(seconds: 3),
+    );
+  }, timeout: const Timeout(Duration(seconds: 2)));
 }
