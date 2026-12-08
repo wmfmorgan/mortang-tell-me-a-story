@@ -115,21 +115,21 @@ class _StoryCardState extends State<StoryCard> {
 
   Widget _browse(BuildContext context) {
     final width = _browseCardWidth(columnWidth, singleSide: phone);
+    final radius = BorderRadius.circular(albumCardRadius);
+    final art = ExcludeSemantics(child: _browseArt());
     return _CardSlot(
       width: width,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: albumPaleRose,
-          borderRadius: BorderRadius.circular(albumCardRadius),
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: albumPaleRose, borderRadius: radius),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: radius,
           border: Border.all(color: albumTerracotta),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(albumCardRadius),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_browseArt(), _browseCopy(context, width)],
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [art, _browseCopy(context, width)],
         ),
       ),
     );
@@ -270,7 +270,7 @@ class _StoryCardState extends State<StoryCard> {
       child: Row(
         children: [
           if (count > 0)
-            Expanded(child: _photoCount(count))
+            Expanded(child: ExcludeSemantics(child: _photoCount(count)))
           else
             const Spacer(),
           if (onOpen != null) _OpenStoryButton(onPressed: onOpen!, arrow: true),

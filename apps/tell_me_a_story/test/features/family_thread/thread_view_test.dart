@@ -1275,7 +1275,7 @@ void _expectUprightBrowseCard(WidgetTester tester, double width) {
   expect(title.left, lessThan(art.right), reason: '$width');
   expect(art.width, closeTo(card.width, 1), reason: '$width');
   expect(art.height, closeTo(art.width * 3 / 4, 1), reason: '$width');
-  final fill = tester.widget<DecoratedBox>(
+  expect(
     find.descendant(
       of: find.byType(StoryCard),
       matching: find.byWidgetPredicate((widget) {
@@ -1283,8 +1283,19 @@ void _expectUprightBrowseCard(WidgetTester tester, double width) {
         return decoration is BoxDecoration && decoration.color == albumPaleRose;
       }),
     ),
+    findsOneWidget,
+    reason: '$width',
   );
-  final border = (fill.decoration as BoxDecoration).border! as Border;
+  final edge = tester.widget<DecoratedBox>(
+    find.descendant(
+      of: find.byType(StoryCard),
+      matching: find.byWidgetPredicate((widget) {
+        return widget is DecoratedBox &&
+            widget.position == DecorationPosition.foreground;
+      }),
+    ),
+  );
+  final border = (edge.decoration as BoxDecoration).border! as Border;
   for (final side in [border.top, border.right, border.bottom, border.left]) {
     expect(side.color, albumTerracotta, reason: '$width');
     expect(side.width, 1, reason: '$width');
