@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/album_theme.dart';
@@ -9,6 +8,7 @@ import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
 import '../stories/story_date.dart';
 import 'card_chips.dart';
+import 'card_slot.dart';
 import 'compact_quote.dart';
 import 'family_thread_copy.dart';
 import 'quote_card.dart';
@@ -42,9 +42,13 @@ class CompactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = _cardWidth(columnWidth, singleSide: singleSide);
+    final width = cardWidth(
+      columnWidth,
+      max: threadCompactCardMax,
+      singleSide: singleSide,
+    );
     final radius = BorderRadius.circular(albumCardRadius);
-    return _CompactSlot(
+    return CardSlot(
       width: width,
       child: Container(
         clipBehavior: Clip.antiAlias,
@@ -58,7 +62,7 @@ class CompactCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ?_lead(),
-            _CompactBody(story: story, ink: ink, innerWidth: width),
+            _CompactBody(story: story, ink: ink, width: width),
           ],
         ),
       ),
@@ -81,12 +85,6 @@ class CompactCard extends StatelessWidget {
       line: line,
     );
   }
-}
-
-double _cardWidth(double column, {required bool singleSide}) {
-  final width = math.max(0.0, column);
-  if (singleSide || width <= threadCompactCardMax) return width;
-  return threadCompactCardMax;
 }
 
 class _CompactStrip extends StatelessWidget {
@@ -119,7 +117,10 @@ class _CompactStrip extends StatelessWidget {
             path: story.photoPaths.first,
             editVersion: threadPhotoVersion(story, 0),
             displayPx: _stripDecodePx,
-            fallback: (_) => _StripFallback(line: line),
+            fallback: (_) => ColoredBox(
+              color: albumParchment,
+              child: line.isEmpty ? null : CompactQuote(line: line),
+            ),
           ),
         ),
       ),
@@ -130,36 +131,21 @@ class _CompactStrip extends StatelessWidget {
 double _photoOpacity(int distance) {
   return switch (distance) {
     0 => 1,
-    1 => 0.6,
-    _ => 0.3,
+    1 => threadImageOpacityNear,
+    _ => threadImageOpacityFar,
   };
-}
-
-class _StripFallback extends StatelessWidget {
-  const _StripFallback({required this.line});
-
-  final String line;
-
-  @override
-  Widget build(BuildContext context) {
-    if (line.isEmpty) return const ColoredBox(color: albumParchment);
-    return ColoredBox(
-      color: albumParchment,
-      child: CompactQuote(line: line),
-    );
-  }
 }
 
 class _CompactBody extends StatelessWidget {
   const _CompactBody({
     required this.story,
     required this.ink,
-    required this.innerWidth,
+    required this.width,
   });
 
   final Story story;
   final Color ink;
-  final double innerWidth;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -176,14 +162,11 @@ class _CompactBody extends StatelessWidget {
           CardChips(
             people: [for (final person in story.people) person.name],
             place: story.placeLabel,
-            maxWidth: math.max(0, innerWidth - threadBodyPad * 2),
+            maxWidth: math.max(0, width - threadBodyPad * 2),
             maxRows: 1,
           ),
           const SizedBox(height: threadBeforeDivider),
-          const ColoredBox(
-            color: albumPillBorder,
-            child: SizedBox(height: threadDivider),
-          ),
+          cardDivider,
           _CompactCount(count: story.photoPaths.length),
         ],
       ),
@@ -245,65 +228,8 @@ class _CompactCount extends StatelessWidget {
         FamilyThreadCopy.photoCount(count),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.sourceSans3(
-          fontSize: threadChipLabel,
-          color: albumInkDim,
-        ),
+        style: cardPhotoCountStyle(),
       ),
     );
-  }
-}
-
-/// Reports height at the card width. A plain [SizedBox] measures the text at
-/// the row width, then wraps it narrower and overflows the row.
-class _CompactSlot extends SingleChildRenderObjectWidget {
-  const _CompactSlot({required this.width, required super.child});
-
-  final double width;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) {
-    return _RenderCompactSlot(width);
-  }
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderCompactSlot render) {
-    render.width = width;
-  }
-}
-
-class _RenderCompactSlot extends RenderProxyBox {
-  _RenderCompactSlot(this._width);
-
-  double _width;
-
-  set width(double value) {
-    if (_width == value) return;
-    _width = value;
-    markNeedsLayout();
-  }
-
-  @override
-  double computeMinIntrinsicHeight(double width) => _heightAt(width);
-
-  @override
-  double computeMaxIntrinsicHeight(double width) => _heightAt(width);
-
-  double _heightAt(double width) {
-    final box = child;
-    if (box == null) return 0;
-    return box.getMaxIntrinsicHeight(math.min(width, _width));
-  }
-
-  @override
-  void performLayout() {
-    final box = child;
-    final laid = math.min(_width, constraints.maxWidth);
-    if (box == null) {
-      size = constraints.constrain(Size(laid, 0));
-      return;
-    }
-    box.layout(BoxConstraints.tightFor(width: laid), parentUsesSize: true);
-    size = constraints.constrain(Size(box.size.width, box.size.height));
   }
 }

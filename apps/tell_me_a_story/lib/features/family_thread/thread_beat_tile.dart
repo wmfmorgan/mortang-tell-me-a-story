@@ -548,7 +548,7 @@ class _ImageFade extends StatelessWidget {
 double _imageOpacity(int distance) {
   return switch (distance) {
     0 => 1,
-    1 => 0.6,
-    _ => 0.3,
+    1 => threadImageOpacityNear,
+    _ => threadImageOpacityFar,
   };
 }

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -10,6 +9,7 @@ import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
 import '../stories/story_date.dart';
 import 'card_chips.dart';
+import 'card_slot.dart';
 import 'compact_quote.dart';
 import 'family_thread_copy.dart';
 import 'photo_cover.dart';
@@ -75,12 +75,6 @@ const _openReserve = 200.0;
 /// Narrowest slot that still keeps a 4:3 cover readable.
 const _minSlotWidth = 48.0;
 
-double _browseCardWidth(double column, {required bool singleSide}) {
-  final width = math.max(0.0, column);
-  if (singleSide || width <= threadBrowseCardMax) return width;
-  return threadBrowseCardMax;
-}
-
 class _StoryCardState extends State<StoryCard> {
   var _coverQuote = false;
 
@@ -115,10 +109,14 @@ class _StoryCardState extends State<StoryCard> {
   }
 
   Widget _browse(BuildContext context) {
-    final width = _browseCardWidth(columnWidth, singleSide: phone);
+    final width = cardWidth(
+      columnWidth,
+      max: threadBrowseCardMax,
+      singleSide: phone,
+    );
     final radius = BorderRadius.circular(albumCardRadius);
     final art = ExcludeSemantics(child: _browseArt());
-    return _CardSlot(
+    return CardSlot(
       width: width,
       child: Container(
         clipBehavior: Clip.antiAlias,
@@ -171,10 +169,7 @@ class _StoryCardState extends State<StoryCard> {
         children: [
           _browseFacts(context, width),
           const SizedBox(height: threadBeforeDivider),
-          const ColoredBox(
-            color: albumPillBorder,
-            child: SizedBox(height: threadDivider),
-          ),
+          cardDivider,
           _browseFooter(context),
         ],
       ),
@@ -285,10 +280,7 @@ class _StoryCardState extends State<StoryCard> {
       FamilyThreadCopy.photoCount(count),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: GoogleFonts.sourceSans3(
-        fontSize: threadChipLabel,
-        color: albumInkDim,
-      ),
+      style: cardPhotoCountStyle(),
     );
   }
 
@@ -577,58 +569,6 @@ class _OpenStoryLabel extends StatelessWidget {
         Icon(Icons.arrow_forward, size: 16),
       ],
     );
-  }
-}
-
-class _CardSlot extends SingleChildRenderObjectWidget {
-  const _CardSlot({required this.width, required super.child});
-
-  final double width;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) {
-    return _RenderCardSlot(width);
-  }
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderCardSlot render) {
-    render.width = width;
-  }
-}
-
-class _RenderCardSlot extends RenderProxyBox {
-  _RenderCardSlot(this._width);
-
-  double _width;
-
-  set width(double value) {
-    if (_width == value) return;
-    _width = value;
-    markNeedsLayout();
-  }
-
-  @override
-  double computeMinIntrinsicHeight(double width) => _heightAt(width);
-
-  @override
-  double computeMaxIntrinsicHeight(double width) => _heightAt(width);
-
-  double _heightAt(double width) {
-    final box = child;
-    if (box == null) return 0;
-    return box.getMaxIntrinsicHeight(math.min(width, _width));
-  }
-
-  @override
-  void performLayout() {
-    final box = child;
-    final laid = math.min(_width, constraints.maxWidth);
-    if (box == null) {
-      size = constraints.constrain(Size(laid, 0));
-      return;
-    }
-    box.layout(BoxConstraints.tightFor(width: laid), parentUsesSize: true);
-    size = constraints.constrain(Size(box.size.width, box.size.height));
   }
 }
 
