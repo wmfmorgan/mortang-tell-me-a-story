@@ -149,6 +149,32 @@ void main() {
     }
   });
 
+  testWidgets('read card with no body shows the date and title and no quote', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_card(_story('s', 1996, 'Picnic'), showBody: true));
+    expect(find.byKey(const Key('compact-quote')), findsNothing);
+    expect(find.text('Picnic'), findsOneWidget);
+    expect(find.text('1996'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: ThreadBeatTile(
+            beat: StoryBeat(story: _story('s', 1984, 'Harvest')),
+            columnWidth: 400,
+            focusStoryId: 'other',
+            distance: 1,
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('compact-quote')), findsNothing);
+    expect(find.text('Harvest'), findsOneWidget);
+    expect(find.text('1984'), findsOneWidget);
+  });
+
   testWidgets('read quote sits above the date on a no-photo card', (
     tester,
   ) async {

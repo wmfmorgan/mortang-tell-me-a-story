@@ -10,10 +10,10 @@ import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
 import '../stories/story_date.dart';
 import 'card_chips.dart';
+import 'compact_quote.dart';
 import 'family_thread_copy.dart';
 import 'photo_cover.dart';
 import 'photo_fan.dart';
-import 'compact_quote.dart';
 import 'quote_card.dart';
 import 'thread_photo_cache.dart';
 import 'thread_row_metrics.dart';
@@ -304,11 +304,7 @@ class _StoryCardState extends State<StoryCard> {
         children: [
           SizedBox(height: width * 3 / 4, child: _art()),
           _copy(context),
-          if (onOpen != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: _OpenStoryButton(onPressed: onOpen!),
-            ),
+          ?_openButton(),
         ],
       ),
     );
@@ -327,18 +323,24 @@ class _StoryCardState extends State<StoryCard> {
   }
 
   Widget _readQuote(BuildContext context) {
+    final quoteLine = QuoteCard.firstLine(story.body);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CompactQuote(line: QuoteCard.firstLine(story.body)),
+        if (quoteLine.isNotEmpty) CompactQuote(line: quoteLine),
         _copy(context),
-        if (onOpen != null)
-          Align(
-            alignment: Alignment.centerRight,
-            child: _OpenStoryButton(onPressed: onOpen!),
-          ),
+        ?_openButton(),
       ],
+    );
+  }
+
+  Widget? _openButton() {
+    final open = onOpen;
+    if (open == null) return null;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: _OpenStoryButton(onPressed: open),
     );
   }
 
@@ -370,19 +372,15 @@ class _StoryCardState extends State<StoryCard> {
     if (gateway == null || store == null) {
       return _fitted(QuoteCard(line: line));
     }
-    return switch (_artKind) {
-      _CardArt.none => _fitted(QuoteCard(line: line)),
-      _CardArt.cover => PhotoCover(
-        story: story,
-        photos: gateway,
-        cache: store,
-        line: line,
-        onQuote: _setCoverQuote,
-      ),
-      _CardArt.fan => _fitted(
-        PhotoFan(story: story, photos: gateway, cache: store),
-      ),
-    };
+    return story.photoPaths.length == 1
+        ? PhotoCover(
+            story: story,
+            photos: gateway,
+            cache: store,
+            line: line,
+            onQuote: _setCoverQuote,
+          )
+        : _fitted(PhotoFan(story: story, photos: gateway, cache: store));
   }
 
   Widget _fitted(Widget child) {

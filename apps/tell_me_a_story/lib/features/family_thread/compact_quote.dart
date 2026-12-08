@@ -20,15 +20,14 @@ class CompactQuote extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('“', style: _compactQuoteMark),
-            if (line.isNotEmpty)
-              Expanded(
-                child: Text(
-                  line,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: _compactQuoteLine,
-                ),
+            Expanded(
+              child: Text(
+                line,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _compactQuoteLine,
               ),
+            ),
           ],
         ),
       ),
