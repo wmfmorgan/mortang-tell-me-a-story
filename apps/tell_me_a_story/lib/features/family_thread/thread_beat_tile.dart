@@ -9,6 +9,8 @@ import 'decade_mosaic.dart';
 import 'family_thread_copy.dart';
 import 'hollow_dot.dart';
 import 'stitch_ring.dart';
+import 'compact_quote.dart';
+import 'quote_card.dart';
 import 'story_card.dart';
 import 'thread_beat.dart';
 import 'thread_filter.dart';
@@ -480,6 +482,8 @@ class _ReadContents extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (story.photoPaths.isEmpty)
+            CompactQuote(line: QuoteCard.firstLine(story.body)),
           if (title.isNotEmpty)
             Text(
               title,

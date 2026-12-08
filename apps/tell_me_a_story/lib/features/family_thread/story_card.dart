@@ -13,6 +13,7 @@ import 'card_chips.dart';
 import 'family_thread_copy.dart';
 import 'photo_cover.dart';
 import 'photo_fan.dart';
+import 'compact_quote.dart';
 import 'quote_card.dart';
 import 'thread_photo_cache.dart';
 import 'thread_row_metrics.dart';
@@ -330,7 +331,7 @@ class _StoryCardState extends State<StoryCard> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _CompactQuote(line: QuoteCard.firstLine(story.body)),
+        CompactQuote(line: QuoteCard.firstLine(story.body)),
         _copy(context),
         if (onOpen != null)
           Align(
@@ -500,50 +501,6 @@ String? _detail(Story story) {
   if (parts.isEmpty) return null;
   return parts.join(' · ');
 }
-
-/// Read compact quote. Decorative, like Browse art: the card label speaks.
-class _CompactQuote extends StatelessWidget {
-  const _CompactQuote({required this.line});
-
-  final String line;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.all(threadBodyPad),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('“', style: _compactQuoteMark),
-            if (line.isNotEmpty)
-              Expanded(
-                child: Text(
-                  line,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: _compactQuoteLine,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-final _compactQuoteMark = GoogleFonts.newsreader(
-  color: albumTerracotta,
-  fontSize: threadQuoteMark,
-  height: 1,
-  fontWeight: FontWeight.w600,
-);
-
-final _compactQuoteLine = GoogleFonts.literata(
-  color: albumInk,
-  fontSize: threadCompactQuote,
-  fontStyle: FontStyle.italic,
-);
 
 class _OpenStoryButton extends StatefulWidget {
   const _OpenStoryButton({required this.onPressed, this.arrow = false});

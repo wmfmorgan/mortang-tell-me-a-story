@@ -149,6 +149,15 @@ void main() {
     }
   });
 
+  testWidgets('read quote sits above the date on a no-photo card', (
+    tester,
+  ) async {
+    await _expectReadQuoteAboveDate(tester, distance: 0, phone: false);
+    await _expectReadQuoteAboveDate(tester, distance: 0, phone: true);
+    await _expectReadQuoteAboveDate(tester, distance: 1, phone: false);
+    await _expectReadQuoteAboveDate(tester, distance: 1, phone: true);
+  });
+
   testWidgets('no photo renders quote card with first line', (tester) async {
     await tester.pumpWidget(
       _card(_story('s', 1996, 'Picnic', body: 'Rain on the roof\nThen quiet')),
@@ -411,6 +420,45 @@ Future<void> _pumpFan(WidgetTester tester, int count) async {
     ),
   );
   await tester.pumpAndSettle();
+}
+
+Future<void> _expectReadQuoteAboveDate(
+  WidgetTester tester, {
+  required int distance,
+  required bool phone,
+}) async {
+  final width = phone ? 302.0 : 400.0;
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: albumTheme(),
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: width,
+            child: ThreadBeatTile(
+              beat: StoryBeat(
+                story: _story(
+                  's',
+                  1984,
+                  'Harvest',
+                  body: 'We saved the loft for the last light',
+                ),
+              ),
+              columnWidth: width,
+              phone: phone,
+              focusStoryId: 's',
+              distance: distance,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  final quote = tester.getRect(find.byKey(const Key('compact-quote')));
+  final date = tester.getRect(find.text('1984'));
+  expect(quote.bottom, lessThanOrEqualTo(date.top));
 }
 
 Widget _browseSemantics(
