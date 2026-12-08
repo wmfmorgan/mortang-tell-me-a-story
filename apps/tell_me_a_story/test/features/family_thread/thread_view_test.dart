@@ -680,7 +680,8 @@ void main() {
               1996,
               'Nineteen',
               body:
-                  'The lane was long and the tractor was older than the gate.',
+                  'The lane was long and the tractor was older than the gate.\n'
+                  'It stayed in the yard.',
             ),
             _story('new', 1998, 'Ninety'),
           ],
@@ -1104,13 +1105,17 @@ List<Story> _readPair() {
       'old',
       1989,
       'Nineteen',
-      body: 'The lane was long and the tractor was older than the gate.',
+      body:
+          'The lane was long and the tractor was older than the gate.\n'
+          'It stayed in the yard.',
     ),
     _story(
       'new',
       1996,
       'Ninety',
-      body: 'Rain on the roof and a new tractor in the yard.',
+      body:
+          'Rain on the roof and a new tractor in the yard.\n'
+          'It stayed in the yard.',
     ),
   ];
 }

@@ -10,6 +10,7 @@ import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
 import '../stories/story_date.dart';
 import 'card_chips.dart';
+import 'compact_quote.dart';
 import 'family_thread_copy.dart';
 import 'photo_cover.dart';
 import 'photo_fan.dart';
@@ -292,6 +293,9 @@ class _StoryCardState extends State<StoryCard> {
   }
 
   Widget _phoneCard(BuildContext context, double width) {
+    if (story.photoPaths.isEmpty) {
+      return SizedBox(width: width, child: _readQuote(context));
+    }
     return SizedBox(
       width: width,
       child: Column(
@@ -300,17 +304,14 @@ class _StoryCardState extends State<StoryCard> {
         children: [
           SizedBox(height: width * 3 / 4, child: _art()),
           _copy(context),
-          if (onOpen != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: _OpenStoryButton(onPressed: onOpen!),
-            ),
+          ?_openButton(),
         ],
       ),
     );
   }
 
   Widget _row(BuildContext context, BoxConstraints constraints) {
+    if (story.photoPaths.isEmpty) return _readQuote(context);
     final slot = _slot(constraints);
     return Row(
       children: [
@@ -318,6 +319,28 @@ class _StoryCardState extends State<StoryCard> {
         Expanded(child: _copy(context)),
         if (onOpen != null) _OpenStoryButton(onPressed: onOpen!),
       ],
+    );
+  }
+
+  Widget _readQuote(BuildContext context) {
+    final quoteLine = QuoteCard.firstLine(story.body);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (quoteLine.isNotEmpty) CompactQuote(line: quoteLine),
+        _copy(context),
+        ?_openButton(),
+      ],
+    );
+  }
+
+  Widget? _openButton() {
+    final open = onOpen;
+    if (open == null) return null;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: _OpenStoryButton(onPressed: open),
     );
   }
 
@@ -349,19 +372,15 @@ class _StoryCardState extends State<StoryCard> {
     if (gateway == null || store == null) {
       return _fitted(QuoteCard(line: line));
     }
-    return switch (_artKind) {
-      _CardArt.none => _fitted(QuoteCard(line: line)),
-      _CardArt.cover => PhotoCover(
-        story: story,
-        photos: gateway,
-        cache: store,
-        line: line,
-        onQuote: _setCoverQuote,
-      ),
-      _CardArt.fan => _fitted(
-        PhotoFan(story: story, photos: gateway, cache: store),
-      ),
-    };
+    return story.photoPaths.length == 1
+        ? PhotoCover(
+            story: story,
+            photos: gateway,
+            cache: store,
+            line: line,
+            onQuote: _setCoverQuote,
+          )
+        : _fitted(PhotoFan(story: story, photos: gateway, cache: store));
   }
 
   Widget _fitted(Widget child) {

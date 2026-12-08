@@ -64,7 +64,20 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Newest letter'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(StoryCard),
+        matching: find.text('Newest letter'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('compact-quote')),
+        matching: find.text('Newest letter'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('nothing saved opens Browse on newest', (tester) async {

@@ -16,6 +16,7 @@ import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 
 import '../../support/quiet_gateways.dart';
 
@@ -106,6 +107,96 @@ void main() {
     }
   });
 
+  testWidgets('read card with no photo shows the compact quote', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        _card(
+          _story(
+            's',
+            1996,
+            'Picnic',
+            body:
+                'Rain on the roof and all along the lane until the light went',
+          ),
+          showBody: true,
+        ),
+      );
+
+      expect(find.byType(FittedBox), findsNothing);
+      expect(find.byKey(const Key('quote-card')), findsNothing);
+      final mark = tester.widget<Text>(find.text('“'));
+      expect(mark.style?.fontSize, 32);
+      expect(mark.style?.color, albumTerracotta);
+      const line =
+          'Rain on the roof and all along the lane until the light went';
+      final text = tester.widget<Text>(find.text(line));
+      expect(text.maxLines, 2);
+      expect(text.overflow, TextOverflow.ellipsis);
+      expect(text.style?.fontSize, 14);
+      expect(text.style?.fontStyle, FontStyle.italic);
+      expect(text.style?.color, albumInk);
+      expect(tester.getSize(find.text(line)).width, greaterThan(100));
+      final card = tester.getRect(find.byType(StoryCard));
+      final markBox = tester.getRect(find.text('“'));
+      expect(markBox.left, closeTo(card.left + 16, 1));
+      expect(markBox.top, closeTo(card.top + 16, 1));
+      expect(find.bySemanticsLabel(RegExp(line)), findsNothing);
+      expect(find.bySemanticsLabel('card'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('read card with no body shows the date and title and no quote', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_card(_story('s', 1996, 'Picnic'), showBody: true));
+    expect(find.byKey(const Key('compact-quote')), findsNothing);
+    expect(find.text('Picnic'), findsOneWidget);
+    expect(find.text('1996'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: ThreadBeatTile(
+            beat: StoryBeat(story: _story('s', 1984, 'Harvest')),
+            columnWidth: 400,
+            focusStoryId: 'other',
+            distance: 1,
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('compact-quote')), findsNothing);
+    expect(find.text('Harvest'), findsOneWidget);
+    expect(find.text('1984'), findsOneWidget);
+  });
+
+  testWidgets('read quote block is only as tall as the sentence plus the pad', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _card(_story('s', 1996, 'Picnic', body: 'Only the roof'), showBody: true),
+    );
+
+    final quote = tester.getSize(find.byKey(const Key('compact-quote')));
+    final sentence = tester.getSize(find.text('Only the roof'));
+    expect(quote.height, closeTo(sentence.height + 2 * threadBodyPad, 1));
+  });
+
+  testWidgets('read quote sits above the date on a no-photo card', (
+    tester,
+  ) async {
+    await _expectReadQuoteAboveDate(tester, distance: 0, phone: false);
+    await _expectReadQuoteAboveDate(tester, distance: 0, phone: true);
+    await _expectReadQuoteAboveDate(tester, distance: 1, phone: false);
+    await _expectReadQuoteAboveDate(tester, distance: 1, phone: true);
+  });
+
   testWidgets('no photo renders quote card with first line', (tester) async {
     await tester.pumpWidget(
       _card(_story('s', 1996, 'Picnic', body: 'Rain on the roof\nThen quiet')),
@@ -146,6 +237,7 @@ void main() {
           body: 'Rain on the roof\nThen quiet\nAnd more',
         ),
         showBody: true,
+        height: 200,
       ),
     );
 
@@ -369,6 +461,45 @@ Future<void> _pumpFan(WidgetTester tester, int count) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _expectReadQuoteAboveDate(
+  WidgetTester tester, {
+  required int distance,
+  required bool phone,
+}) async {
+  final width = phone ? 302.0 : 400.0;
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: albumTheme(),
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: width,
+            child: ThreadBeatTile(
+              beat: StoryBeat(
+                story: _story(
+                  's',
+                  1984,
+                  'Harvest',
+                  body: 'We saved the loft for the last light',
+                ),
+              ),
+              columnWidth: width,
+              phone: phone,
+              focusStoryId: 's',
+              distance: distance,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  final quote = tester.getRect(find.byKey(const Key('compact-quote')));
+  final date = tester.getRect(find.text('1984'));
+  expect(quote.bottom, lessThanOrEqualTo(date.top));
+}
+
 Widget _browseSemantics(
   Story story,
   String label, {
@@ -411,6 +542,7 @@ Widget _card(
   bool showBody = false,
   PhotosGateway Function()? photos,
   ThreadPhotoCache? cache,
+  double height = 124,
 }) {
   return MaterialApp(
     theme: albumTheme(),
@@ -418,7 +550,7 @@ Widget _card(
       body: Align(
         alignment: Alignment.topLeft,
         child: SizedBox(
-          height: 124,
+          height: height,
           width: 480,
           child: StoryCard(
             story: story,

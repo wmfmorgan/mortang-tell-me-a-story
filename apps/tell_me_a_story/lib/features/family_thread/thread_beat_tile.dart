@@ -5,9 +5,11 @@ import '../../core/theme/album_theme.dart';
 import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
 import '../stories/story_date.dart';
+import 'compact_quote.dart';
 import 'decade_mosaic.dart';
 import 'family_thread_copy.dart';
 import 'hollow_dot.dart';
+import 'quote_card.dart';
 import 'stitch_ring.dart';
 import 'story_card.dart';
 import 'thread_beat.dart';
@@ -471,6 +473,7 @@ class _ReadContents extends StatelessWidget {
   Widget build(BuildContext context) {
     final story = beat.story;
     final title = story.title?.trim() ?? '';
+    final quoteLine = QuoteCard.firstLine(story.body);
     final theme = Theme.of(context).textTheme;
     return Semantics(
       label: _beatLabel(story.publishedStart.year, title, story),
@@ -480,6 +483,8 @@ class _ReadContents extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (story.photoPaths.isEmpty && quoteLine.isNotEmpty)
+            CompactQuote(line: quoteLine),
           if (title.isNotEmpty)
             Text(
               title,
