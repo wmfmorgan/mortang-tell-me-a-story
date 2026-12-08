@@ -19,51 +19,23 @@ class CompactQuote extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _mark(context),
-            const SizedBox(width: 4),
-            Expanded(child: _line()),
+            Align(
+              alignment: Alignment.topLeft,
+              // The 32pt mark's empty lower half must not add space under the sentence.
+              heightFactor: threadCompactQuote / threadQuoteMark,
+              child: Text('“', style: _compactQuoteMark),
+            ),
+            Expanded(
+              child: Text(
+                line,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _compactQuoteLine,
+              ),
+            ),
           ],
         ),
       ),
-    );
-  }
-
-  /// The 32pt mark paints in full. Its slot stays one sentence-line tall.
-  Widget _mark(BuildContext context) {
-    final width = _markWidth(context);
-    return SizedBox(
-      width: width,
-      height: threadCompactQuote,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            child: Text('“', style: _compactQuoteMark),
-          ),
-        ],
-      ),
-    );
-  }
-
-  double _markWidth(BuildContext context) {
-    final painter = TextPainter(
-      text: TextSpan(text: '“', style: _compactQuoteMark),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
-
-  Widget _line() {
-    return Text(
-      line,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: _compactQuoteLine,
     );
   }
 }
