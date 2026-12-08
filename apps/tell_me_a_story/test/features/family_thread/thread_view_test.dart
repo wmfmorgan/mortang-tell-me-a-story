@@ -12,6 +12,7 @@ import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_centre_sliver.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
@@ -193,6 +194,8 @@ void main() {
   testWidgets(
     'landmark row is 56 before the first beat of each decade in browse and read and never takes focus',
     (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(800, 2000));
       final stories = [
         _story('old', 1982, 'Old'),
         _story('mid', 1994, 'Mid'),
@@ -240,6 +243,48 @@ void main() {
     _expectCentred(tester, 'Old');
   });
 
+  testWidgets('a width change under a finger does not jump, then centres', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    final stories = [_story('old', 1980, 'Old'), _story('new', 2004, 'Newest')];
+    await tester.pumpWidget(_host(stories, focusStoryId: 'new'));
+    await tester.pumpAndSettle();
+    _expectCentred(tester, 'Newest');
+
+    final gesture = await tester.startGesture(_scrollCenter(tester));
+    await gesture.moveBy(const Offset(0, -40));
+    await tester.pump();
+    final held = _pixels(tester);
+
+    await tester.binding.setSurfaceSize(const Size(800, 800));
+    await tester.pump();
+
+    expect(_pixels(tester), closeTo(held, 0.5));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    _expectCentred(tester, 'Newest');
+
+    final before = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Newest'))
+        .height;
+    await tester.pumpWidget(
+      _host(
+        stories,
+        focusStoryId: 'new',
+        animations: false,
+        textScaler: const TextScaler.linear(2),
+      ),
+    );
+    final after = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Newest'))
+        .height;
+    expect(after, greaterThan(before + 1));
+    _expectCentred(tester, 'Newest');
+  });
+
   testWidgets('disarms when focus leaves its row', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
@@ -256,6 +301,9 @@ void main() {
     final before = tester
         .getSize(find.widgetWithText(ThreadBeatTile, anchorTitle))
         .height;
+    final focusedBefore = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Old'))
+        .height;
     final pixels = tester
         .state<ScrollableState>(find.byType(Scrollable))
         .position
@@ -269,9 +317,12 @@ void main() {
       greaterThan(before + 1),
     );
     _expectCentred(tester, 'Old');
+    final focusedMid = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Old'))
+        .height;
     expect(
       tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
-      closeTo(pixels, 0.5),
+      closeTo(pixels + (focusedMid - focusedBefore) / 2, 0.5),
     );
 
     await tester.binding.setSurfaceSize(const Size(420, 800));
@@ -281,9 +332,13 @@ void main() {
       tester.getSize(find.widgetWithText(ThreadBeatTile, anchorTitle)).height,
       isNot(closeTo(before, 1)),
     );
+    _expectCentred(tester, 'Old');
+    final focusedLast = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Old'))
+        .height;
     expect(
       tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
-      closeTo(pixels, 0.5),
+      closeTo(pixels + (focusedLast - focusedBefore) / 2, 0.5),
     );
   });
 
@@ -429,7 +484,7 @@ void main() {
 
   testWidgets('a photo keeps its state across a settle', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.binding.setSurfaceSize(const Size(1280, 1600));
     await tester.pumpWidget(
       _host(
         [
@@ -829,6 +884,102 @@ void main() {
     expect(full - from, greaterThanOrEqualTo(320));
     _expectOnLine(tester, 'Ninety');
   });
+
+  testWidgets('focused browse card is upright and 280 to 360 wide', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [1280.0, 390.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      await tester.pumpWidget(
+        _host([_focusedStory()], focusStoryId: 'tractor'),
+      );
+      await tester.pumpAndSettle();
+      _expectUprightBrowseCard(tester, width);
+    }
+  });
+
+  testWidgets('focused browse row is the card plus 32 at 800 and 1280', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final width in [800.0, 1280.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 900));
+      await tester.pumpWidget(
+        _host([
+          _story('a', 1989, 'Nineteen'),
+          _story('b', 1996, 'Ninety'),
+        ], focusStoryId: 'b'),
+      );
+      await tester.pumpAndSettle();
+      final row = tester.getSize(find.byKey(const ValueKey('y1996')));
+      final card = tester.getSize(_card('y1996'));
+      // UX §2.4: card height + 16 above and below.
+      expect(row.height, closeTo(card.height + 32, 1), reason: '$width');
+    }
+  });
+
+  testWidgets(
+    'focused card facts label omits Open story, which stays its own button',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      var opened = false;
+      await tester.pumpWidget(
+        _host(
+          [_focusedStory()],
+          focusStoryId: 'tractor',
+          onOpen: () => opened = true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('June 1, 1996'), findsOneWidget);
+      expect(find.text('Ada'), findsOneWidget);
+      expect(find.text('Ames'), findsOneWidget);
+      expect(find.text('Open story'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('1996, The new tractor, Ames, Ada'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('1996, The new tractor, Ames, Ada, Open story'),
+        findsNothing,
+      );
+      expect(find.bySemanticsLabel('Ada'), findsNothing);
+      expect(find.bySemanticsLabel('Ames'), findsNothing);
+      expect(find.bySemanticsLabel('Open story'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Open story'));
+      await tester.pump();
+      expect(opened, isTrue);
+    },
+  );
+
+  testWidgets('side ranks hold for empty, one beat, and an inserted beat', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(944, 800));
+    await tester.pumpWidget(_host(const []));
+    await tester.pumpAndSettle();
+    expect(find.byType(StoryCard), findsNothing);
+
+    await tester.pumpWidget(
+      _host([_story('only', 1972, 'Only')], focusStoryId: 'only'),
+    );
+    await tester.pumpAndSettle();
+    _expectBeatSide(tester, 1972, onLeft: true);
+
+    await tester.pumpWidget(
+      _host([
+        _story('only', 1972, 'Only'),
+        _story('older', 1968, 'Older'),
+      ], focusStoryId: 'only'),
+    );
+    await tester.pumpAndSettle();
+    _expectBeatSide(tester, 1968, onLeft: true);
+    _expectBeatSide(tester, 1972, onLeft: false);
+  });
 }
 
 Future<({int frames, int ms, bool centred})> _framesUntilCentred(
@@ -917,15 +1068,20 @@ Widget _host(
   String? focusStoryId,
   FamilyThreadDensity density = FamilyThreadDensity.browse,
   bool animations = true,
+  TextScaler textScaler = TextScaler.noScaling,
   PhotosGateway Function()? photos,
   ThreadPhotoCache? photoCache,
+  VoidCallback? onOpen,
 }) {
   return MaterialApp(
     theme: albumTheme(),
     builder: (context, child) {
-      if (animations) return child!;
+      final media = MediaQuery.of(context);
       return MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        data: media.copyWith(
+          disableAnimations: animations ? media.disableAnimations : true,
+          textScaler: textScaler,
+        ),
         child: child!,
       );
     },
@@ -936,6 +1092,7 @@ Widget _host(
         density: density,
         photos: photos,
         photoCache: photoCache,
+        onOpen: onOpen,
       ),
     ),
   );
@@ -1067,7 +1224,15 @@ Widget _readHost(List<Story> stories, {required TextScaler textScaler}) {
   );
 }
 
-Story _story(String id, int year, String title, {String? body, String? photo}) {
+Story _story(
+  String id,
+  int year,
+  String title, {
+  String? body,
+  String? photo,
+  String? place,
+  List<({String id, String name})> people = const [],
+}) {
   return Story(
     id: id,
     familyId: 'family',
@@ -1076,7 +1241,70 @@ Story _story(String id, int year, String title, {String? body, String? photo}) {
     timeframeStart: DateTime.utc(year, 6, 1),
     title: title,
     body: body,
+    placeLabel: place,
+    people: people,
     photoPaths: photo == null ? const [] : [photo],
     photoEditVersions: photo == null ? const [] : const [0],
   );
+}
+
+Story _focusedStory() {
+  return _story(
+    'tractor',
+    1996,
+    'The new tractor',
+    body: 'Kept the letter',
+    place: 'Ames',
+    people: const [(id: 'ada', name: 'Ada')],
+  );
+}
+
+void _expectUprightBrowseCard(WidgetTester tester, double width) {
+  final card = tester.getRect(find.byType(StoryCard));
+  expect(card.width, inInclusiveRange(280, 360), reason: '$width');
+  if (width >= 720) expect(card.width, closeTo(360, 1));
+  if (width == 390) expect(card.width, closeTo(302, 1));
+  final art = tester.getRect(
+    find.descendant(
+      of: find.byType(StoryCard),
+      matching: find.byType(AspectRatio),
+    ),
+  );
+  final title = tester.getRect(find.text('The new tractor'));
+  expect(art.bottom, lessThanOrEqualTo(title.top + 1), reason: '$width');
+  expect(title.left, lessThan(art.right), reason: '$width');
+  expect(art.width, closeTo(card.width, 1), reason: '$width');
+  expect(art.height, closeTo(art.width * 3 / 4, 1), reason: '$width');
+  expect(
+    find.descendant(
+      of: find.byType(StoryCard),
+      matching: find.byWidgetPredicate((widget) {
+        final decoration = widget is DecoratedBox ? widget.decoration : null;
+        return decoration is BoxDecoration && decoration.color == albumPaleRose;
+      }),
+    ),
+    findsOneWidget,
+    reason: '$width',
+  );
+  final edge = tester.widget<DecoratedBox>(
+    find.descendant(
+      of: find.byType(StoryCard),
+      matching: find.byWidgetPredicate((widget) {
+        return widget is DecoratedBox &&
+            widget.position == DecorationPosition.foreground;
+      }),
+    ),
+  );
+  final border = (edge.decoration as BoxDecoration).border! as Border;
+  for (final side in [border.top, border.right, border.bottom, border.left]) {
+    expect(side.color, albumTerracotta, reason: '$width');
+    expect(side.width, 1, reason: '$width');
+  }
+  // UX §2.4 and §18: the dashed ring sits outside the solid border (§2.5).
+  final ring = tester.getRect(find.byType(StitchRing));
+  final outset = threadStitchRingOutset;
+  expect(ring.left, closeTo(card.left - outset, 0.5), reason: '$width');
+  expect(ring.top, closeTo(card.top - outset, 0.5), reason: '$width');
+  expect(ring.right, closeTo(card.right + outset, 0.5), reason: '$width');
+  expect(ring.bottom, closeTo(card.bottom + outset, 0.5), reason: '$width');
 }

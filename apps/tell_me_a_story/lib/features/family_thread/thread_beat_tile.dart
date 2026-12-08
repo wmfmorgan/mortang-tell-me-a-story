@@ -68,14 +68,35 @@ class ThreadBeatTile extends StatelessWidget {
       );
     }
     final ink = distance >= 2 ? albumInkDim : albumInk;
-    return Stack(
+    final ringOut = _browseFocus ? -threadStitchRingOutset : 0.0;
+    final child = Stack(
       fit: StackFit.loose,
+      clipBehavior: Clip.none,
       children: [
         _main(ink),
         if (distance == 0)
-          Positioned.fill(child: StitchRing(key: ValueKey<int>(ringToken))),
+          Positioned(
+            left: ringOut,
+            top: ringOut,
+            right: ringOut,
+            bottom: ringOut,
+            child: StitchRing(key: ValueKey<int>(ringToken)),
+          ),
       ],
     );
+    if (!_browseFocus) return child;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: threadBrowseFocusPad / 2),
+      child: child,
+    );
+  }
+
+  bool get _browseFocus {
+    if (distance != 0) return false;
+    return switch (beat) {
+      YearBeat() => true,
+      DecadeBeat() || StoryBeat() => false,
+    };
   }
 
   Widget _main(Color ink) {

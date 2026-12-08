@@ -78,14 +78,15 @@ void main() {
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Kept');
 
-    // UX §4.1 rule 3: at release Kept is 73px off and Newest is 103px off.
-    await _dragOntoSkipped(tester, const Offset(0, -72));
+    // The focused card is about 400 tall, so the line has to travel past
+    // its centre before Skipped is the nearest row.
+    await _dragOntoSkipped(tester, const Offset(0, -130));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);
     expectOnFocusLine(tester, 'Kept');
 
-    await _dragOntoSkipped(tester, const Offset(0, -100));
+    await _dragOntoSkipped(tester, const Offset(0, -250));
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);

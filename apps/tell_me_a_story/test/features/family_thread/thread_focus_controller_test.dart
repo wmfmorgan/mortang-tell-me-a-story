@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Focused 1996, Tractor'), findsNothing);
 
-    await _drag(tester, const Offset(0, 90));
+    await _drag(tester, threadOneRowDrag);
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Focused 1996, Tractor'), findsOneWidget);
@@ -133,6 +133,8 @@ void main() {
   });
 
   testWidgets('beats two away use albumInkDim text', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
     await tester.pumpWidget(
       _host([
         threadStory('far', 2002, 'Far'),
@@ -246,7 +248,7 @@ void main() {
           },
         ),
       );
-      await _drag(tester, const Offset(0, -180));
+      await _drag(tester, -threadOneRowDrag);
       await tester.pumpAndSettle();
       expect(reported, ['later']);
 
@@ -260,7 +262,7 @@ void main() {
           },
         ),
       );
-      await _drag(tester, const Offset(0, 180));
+      await _drag(tester, threadOneRowDrag);
       await tester.pumpAndSettle();
 
       expect(reported.last, 'barn');

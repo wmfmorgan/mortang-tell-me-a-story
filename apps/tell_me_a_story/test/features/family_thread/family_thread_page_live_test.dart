@@ -230,6 +230,8 @@ void main() {
   testWidgets(
     'reload inserting a story above keeps the focused row on the focus line',
     (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
       final stories = ThreadStories([
         threadStory('focus', 2000, 'Focused'),
         threadStory('later', 2010, 'Later'),

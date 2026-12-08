@@ -113,13 +113,15 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _focusIndex = 0;
   var _centreGeneration = 0;
   var _centreDeltas = true;
+  double? _laidWidth;
+  var _heldWidth = false;
   var _userMoved = false;
   var _revealing = false;
   var _livePin = false;
   var _snapWhenPinReleases = false;
   final _pointers = <int>{};
   Map<String, int>? _pinnedSide;
-  List<int> _sideRanks = const [];
+  late List<int> _sideRanks;
   var _revealToken = 0;
   var _noneMatch = false;
   int? _collapsing;
@@ -298,6 +300,30 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return story != null && !widget.filter.matches(story);
   }
 
+  // Re-arm centring only at rest. Mid-drag or mid-settle waits. This build reads the field, so no setState.
+  void _noteWidth(double width) {
+    if (_laidWidth == width) return;
+    final known = _laidWidth != null;
+    _laidWidth = width;
+    if (!known) return;
+    if (_widthMayCentre) {
+      _centreDeltas = true;
+      return;
+    }
+    _heldWidth = true;
+    _centreDeltas = false;
+  }
+
+  bool get _widthMayCentre => _atRest && !_revealing && !_settle.isAnimating;
+
+  void _releaseHeldWidth() {
+    if (!_heldWidth || !_widthMayCentre) return;
+    setState(() {
+      _heldWidth = false;
+      _centreDeltas = true;
+    });
+  }
+
   /// New anchor is [target]. Later height changes still correct.
   void _reanchor({required ThreadBeat target}) {
     _centreDeltas = true;
@@ -392,6 +418,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   Widget _scene() {
     return LayoutBuilder(
       builder: (context, constraints) {
+        _noteWidth(constraints.maxWidth);
         return Stack(
           children: [
             FadeTransition(
@@ -532,7 +559,10 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (_drive != null || _settle.value < 1) return;
     final move = _revealMove(rowContext);
     if (move == null) return;
-    if (!_animateReveal(move.dy)) _reanchorIfOnLine();
+    if (!_animateReveal(move.dy)) {
+      _releaseHeldWidth();
+      _reanchorIfOnLine();
+    }
   }
 
   void _endReveal() {
@@ -541,6 +571,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     // ScrollEnd runs before isScrollingNotifier goes idle.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _releaseHeldWidth();
       _reanchorIfOnLine();
     });
     _releaseLivePin();
@@ -848,7 +879,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         beatIndex,
         columnWidth,
         phone: phone,
-        bandOnLeft: _bandOnLeft(side, phone: phone),
+        bandOnLeft: !_tileOnLeft(side, phone: phone),
       ),
       band: band,
     );
@@ -1008,6 +1039,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       });
     }
     if (!driven && pending) _revealAfterFrame();
+    _releaseHeldWidth();
     _releaseLivePin();
   }
 
@@ -1102,12 +1134,12 @@ class _FocusAnnouncement extends StatelessWidget {
   }
 }
 
-bool _bandOnLeft(int index, {required bool phone}) => phone || index.isOdd;
+bool _tileOnLeft(int index, {required bool phone}) => !phone && index.isEven;
 
 List<int> _sideRanksOf(List<ThreadBeat> beats) {
   final order = List<int>.generate(beats.length, (index) => index)
     ..sort((a, b) {
-      final byAge = _beatAge(beats[a]).compareTo(_beatAge(beats[b]));
+      final byAge = _beatSortKey(beats[a]).compareTo(_beatSortKey(beats[b]));
       return byAge != 0 ? byAge : a.compareTo(b);
     });
   final ranks = List<int>.filled(beats.length, 0);
@@ -1117,7 +1149,7 @@ List<int> _sideRanksOf(List<ThreadBeat> beats) {
   return ranks;
 }
 
-int _beatAge(ThreadBeat beat) {
+int _beatSortKey(ThreadBeat beat) {
   return switch (beat) {
     DecadeBeat(:final decadeStart) => decadeStart,
     YearBeat(:final year) => year,
@@ -1165,7 +1197,7 @@ class _BeatRow extends StatelessWidget {
   }
 
   Widget _wideRow() {
-    final onLeft = !_bandOnLeft(index, phone: false);
+    final onLeft = _tileOnLeft(index, phone: false);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,

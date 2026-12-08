@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -63,6 +64,48 @@ void main() {
     expect(find.bySemanticsLabel('Picnic, 5 photos'), findsOneWidget);
   });
 
+  testWidgets('browse quote and photo beats read one label and Open story', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        _browseSemantics(
+          _story(
+            'h',
+            1984,
+            'Harvest',
+            body: 'We saved the loft for the last light',
+          ),
+          '1984, Harvest',
+        ),
+      );
+      _expectOneBeatLabel(tester, '1984, Harvest');
+      expect(find.text('We saved the loft for the last light'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('We saved the loft for the last light'),
+        findsNothing,
+      );
+      final card = tester.getRect(find.byType(StoryCard));
+      final mark = tester.getRect(find.text('“'));
+      expect(mark.left, closeTo(card.left + 16, 1));
+
+      await tester.pumpWidget(
+        _browseSemantics(
+          _story('p', 1972, 'Picnic', paths: const ['picnic.jpg']),
+          '1972, Picnic, 1 photo',
+          photos: _Photos.new,
+        ),
+      );
+      await tester.pump();
+      _expectOneBeatLabel(tester, '1972, Picnic, 1 photo');
+      expect(find.bySemanticsLabel(RegExp(r'^Picnic$')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp(r'^1 photo$')), findsNothing);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   testWidgets('no photo renders quote card with first line', (tester) async {
     await tester.pumpWidget(
       _card(_story('s', 1996, 'Picnic', body: 'Rain on the roof\nThen quiet')),
@@ -71,6 +114,18 @@ void main() {
     expect(find.byKey(const Key('quote-card')), findsOneWidget);
     expect(find.text('Rain on the roof'), findsOneWidget);
     expect(find.text('“'), findsOneWidget);
+    final art = tester.getSize(find.byType(AspectRatio));
+    final quote = tester.getSize(find.byKey(const Key('quote-card')));
+    expect(quote.width, closeTo(art.width, 1));
+    expect(quote.height, closeTo(art.height, 1));
+    final mark = tester.widget<Text>(find.text('“'));
+    expect(mark.style?.fontSize, 48);
+    expect(mark.style?.color, albumTerracotta);
+    final line = find.text('Rain on the roof');
+    expect(
+      tester.widget<Text>(line).style,
+      Theme.of(tester.element(line)).textTheme.bodyMedium,
+    );
   });
 
   testWidgets('single-line body not repeated under quote', (tester) async {
@@ -187,7 +242,9 @@ void main() {
     expect(find.text('The first line'), findsOneWidget);
   });
 
-  testWidgets('two photos with a gateway render a fan', (tester) async {
+  testWidgets('browse shows the lead photo only when there are two', (
+    tester,
+  ) async {
     final photos = _Photos();
     await tester.pumpWidget(
       _card(
@@ -198,9 +255,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(PhotoFan), findsOneWidget);
+    expect(find.byType(PhotoFan), findsNothing);
+    expect(find.byType(PhotoCover), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
     expect(find.byKey(const Key('quote-card')), findsNothing);
-    expect(find.byType(Image), findsNWidgets(2));
   });
 
   testWidgets('photos with a null gateway or cache render the quote card', (
@@ -309,6 +367,43 @@ Future<void> _pumpFan(WidgetTester tester, int count) async {
     ),
   );
   await tester.pumpAndSettle();
+}
+
+Widget _browseSemantics(
+  Story story,
+  String label, {
+  PhotosGateway Function()? photos,
+}) {
+  return MaterialApp(
+    theme: albumTheme(),
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: StoryCard(
+          story: story,
+          columnWidth: 360,
+          ink: albumInk,
+          semanticsLabel: label,
+          onOpen: () {},
+          photos: photos,
+          cache: photos == null ? null : ThreadPhotoCache(),
+        ),
+      ),
+    ),
+  );
+}
+
+void _expectOneBeatLabel(WidgetTester tester, String label) {
+  final root = tester.getSemantics(find.byType(StoryCard));
+  final labels = <String>[];
+  bool walk(SemanticsNode node) {
+    if (node.label.isNotEmpty) labels.add(node.label);
+    node.visitChildren(walk);
+    return true;
+  }
+
+  walk(root);
+  expect(labels, [label, 'Open story']);
 }
 
 Widget _card(

@@ -40,11 +40,11 @@ class QuoteCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const SizedBox(width: 4),
+            const SizedBox(width: 16),
             Text('“', style: _mark),
             const SizedBox(width: 4),
             Expanded(child: _line(context)),
-            const SizedBox(width: 6),
+            const SizedBox(width: 16),
           ],
         ),
       ),
