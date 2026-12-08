@@ -19,7 +19,12 @@ class CompactQuote extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('“', style: _compactQuoteMark),
+            Align(
+              alignment: Alignment.topLeft,
+              // The 32pt mark's empty lower half must not add space under the sentence.
+              heightFactor: threadCompactQuote / threadQuoteMark,
+              child: Text('“', style: _compactQuoteMark),
+            ),
             Expanded(
               child: Text(
                 line,

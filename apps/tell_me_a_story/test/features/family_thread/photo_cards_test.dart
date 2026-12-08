@@ -175,6 +175,18 @@ void main() {
     expect(find.text('1984'), findsOneWidget);
   });
 
+  testWidgets('read quote block is only as tall as the sentence plus the pad', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _card(_story('s', 1996, 'Picnic', body: 'Only the roof'), showBody: true),
+    );
+
+    final quote = tester.getSize(find.byKey(const Key('compact-quote')));
+    final sentence = tester.getSize(find.text('Only the roof'));
+    expect(quote.height, closeTo(sentence.height + 32, 1));
+  });
+
   testWidgets('read quote sits above the date on a no-photo card', (
     tester,
   ) async {
