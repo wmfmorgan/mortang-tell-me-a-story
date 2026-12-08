@@ -464,22 +464,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     final from = _rowHeight(tester, 'old');
-    final to = _rowHeight(tester, 'new');
-    expect(from, greaterThan(to + 8));
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final mid = _rowHeight(tester, 'old');
-    expect(mid, lessThan(from - 0.5));
-    expect(mid, greaterThan(to + 0.5));
-    expect((from - mid) / (from - to), greaterThan(0.6));
 
     await _elapse(tester, 100);
     await tester.pump(const Duration(milliseconds: 32));
+    final settled = _rowHeight(tester, 'old');
+    expect((settled - from).abs(), greaterThan(8));
+    _expectBetween(mid, from, settled);
+    expect((from - mid) / (from - settled), greaterThan(0.6));
     _expectOnLine(tester, 'Ninety');
-    expect(_rowHeight(tester, 'old'), closeTo(to, 0.5));
-    expect(_rowHeight(tester, 'new'), closeTo(from, 0.5));
+    expect(_card('new'), findsOneWidget);
+    expect(_card('old'), findsNothing);
   });
 
   testWidgets('a photo keeps its state across a settle', (tester) async {
@@ -575,7 +574,9 @@ void main() {
       // 24px allows one frame of motion. The bug snapped 60px back to the pre-drag distance.
       // A re-anchor resets the scroll origin while the row stays on the line,
       // so a pixel step counts only when the row itself moved.
-      if ((off - previousOff).abs() >= 0.5) {
+      // Re-anchor zeros the scroll offset and can close the last pixel.
+      // A real snap moves the row by tens of pixels in that same frame.
+      if ((off - previousOff).abs() >= 2) {
         expect(now, closeTo(previous, 24), reason: 'frame $frame');
       }
       expect(off, closeTo(previousOff, 24), reason: 'frame $frame row');
@@ -638,8 +639,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
     final mid = _rowHeight(tester, 'old');
-    expect(mid, lessThan(from - 0.5));
-    expect(mid, greaterThan(to + 0.5));
+    _expectBetween(mid, from, to);
 
     final gesture = await tester.startGesture(_scrollCenter(tester));
     await gesture.moveBy(const Offset(0, -24));
@@ -662,8 +662,8 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(_rowHeight(tester, 'old'), closeTo(to, 0.5));
-    expect(_rowHeight(tester, 'new'), closeTo(from, 0.5));
+    expect(_card('new'), findsOneWidget);
+    expect(_card('old'), findsNothing);
     _expectOnLine(tester, 'Ninety');
   });
 
@@ -693,12 +693,12 @@ void main() {
       final focused = _rowHeight(tester, 'old');
       final other = _rowHeight(tester, 'new');
 
-      await _dragUntil(tester, () {
-        return !_lineOutsideRow(tester, 'old') &&
-            _closerToLine(tester, 'Ninety', 'Nineteen');
-      });
-      await _elapse(tester, 200);
-      await tester.pump(const Duration(milliseconds: 16));
+      final gesture = await tester.startGesture(_scrollCenter(tester));
+      await gesture.moveBy(const Offset(0, -24));
+      await tester.pump();
+      expect(_lineInside(tester, 'old'), isTrue);
+      await gesture.up();
+      await tester.pumpAndSettle();
 
       _expectOnLine(tester, 'Nineteen');
       expect(_rowHeight(tester, 'old'), closeTo(focused, 0.5));
@@ -1122,6 +1122,13 @@ List<Story> _readPair() {
 
 double _rowHeight(WidgetTester tester, String key) {
   return tester.getSize(find.byKey(ValueKey(key))).height;
+}
+
+void _expectBetween(double mid, double from, double to) {
+  final low = from < to ? from : to;
+  final high = from < to ? to : from;
+  expect(mid, greaterThan(low + 0.5));
+  expect(mid, lessThan(high - 0.5));
 }
 
 double _tileCenter(WidgetTester tester, String text) {

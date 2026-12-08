@@ -4,12 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/album_theme.dart';
 import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
-import '../stories/story_date.dart';
-import 'compact_quote.dart';
+import 'compact_card.dart';
 import 'decade_mosaic.dart';
 import 'family_thread_copy.dart';
 import 'hollow_dot.dart';
-import 'quote_card.dart';
 import 'stitch_ring.dart';
 import 'story_card.dart';
 import 'thread_beat.dart';
@@ -147,7 +145,15 @@ class ThreadBeatTile extends StatelessWidget {
         bandOnLeft: bandOnLeft,
         columnWidth: columnWidth,
       ),
-      final StoryBeat story => _ReadContents(beat: story, ink: ink),
+      final StoryBeat story => _ReadContents(
+        beat: story,
+        ink: ink,
+        columnWidth: columnWidth,
+        singleSide: phone,
+        distance: distance,
+        photos: photos,
+        cache: cache,
+      ),
     };
   }
 
@@ -464,39 +470,42 @@ String? _yearMeta(Story story) {
 }
 
 class _ReadContents extends StatelessWidget {
-  const _ReadContents({required this.beat, required this.ink});
+  const _ReadContents({
+    required this.beat,
+    required this.ink,
+    required this.columnWidth,
+    required this.singleSide,
+    required this.distance,
+    this.photos,
+    this.cache,
+  });
 
   final StoryBeat beat;
   final Color ink;
+  final double columnWidth;
+  final bool singleSide;
+  final int distance;
+  final PhotosGateway Function()? photos;
+  final ThreadPhotoCache? cache;
 
   @override
   Widget build(BuildContext context) {
     final story = beat.story;
     final title = story.title?.trim() ?? '';
-    final quoteLine = QuoteCard.firstLine(story.body);
-    final theme = Theme.of(context).textTheme;
     return Semantics(
       label: _beatLabel(story.publishedStart.year, title, story),
       excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (story.photoPaths.isEmpty && quoteLine.isNotEmpty)
-            CompactQuote(line: quoteLine),
-          if (title.isNotEmpty)
-            Text(
-              title,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.titleMedium?.copyWith(color: ink),
-            ),
-          Text(
-            storyDateLabelFor(story),
-            style: theme.labelLarge?.copyWith(color: ink),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: threadCompactRowPad / 2),
+        child: CompactCard(
+          story: story,
+          ink: ink,
+          columnWidth: columnWidth,
+          singleSide: singleSide,
+          distance: distance,
+          photos: photos,
+          cache: cache,
+        ),
       ),
     );
   }

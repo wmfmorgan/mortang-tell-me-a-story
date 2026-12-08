@@ -50,7 +50,10 @@ void main() {
 
       final card = tester.getRect(_parchment);
       final strip = tester.getRect(find.byType(AspectRatio));
-      expect(tester.widget<AspectRatio>(find.byType(AspectRatio)).aspectRatio, 2);
+      expect(
+        tester.widget<AspectRatio>(find.byType(AspectRatio)).aspectRatio,
+        2,
+      );
       expect(strip.width, closeTo(card.width, 1));
       expect(strip.height, closeTo(strip.width / 2, 1));
       expect(strip.top, closeTo(card.top, 1));
@@ -61,7 +64,10 @@ void main() {
       final date = tester.widget<Text>(find.text('1996'));
       expect(date.style?.fontSize, 12);
       expect(date.style?.color, albumInkDim);
-      expect(strip.bottom, lessThanOrEqualTo(tester.getRect(find.text('1996')).top));
+      expect(
+        strip.bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('1996')).top),
+      );
 
       final title = tester.widget<Text>(find.text('Picnic on the hill'));
       expect(title.maxLines, 2);
@@ -122,7 +128,9 @@ void main() {
     expect(date.top, closeTo(card.top + 16, 1));
   });
 
-  testWidgets('tapping an unfocused read card asks to focus it', (tester) async {
+  testWidgets('tapping an unfocused read card asks to focus it', (
+    tester,
+  ) async {
     bool? tookFocus;
     await tester.pumpWidget(
       _tile(
@@ -179,20 +187,21 @@ void main() {
     expect(_opacity(tester, find.byType(Image)), 1);
   });
 
-  testWidgets('compact cards are about 400 wide at 1280 and fill the phone column', (
-    tester,
-  ) async {
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.binding.setSurfaceSize(const Size(1280, 900));
-    await tester.pumpWidget(_thread(width: 1280));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(_parchmentOf('older')).width, closeTo(400, 1));
+  testWidgets(
+    'compact cards are about 400 wide at 1280 and fill the phone column',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      await tester.pumpWidget(_thread(width: 1280));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(_parchmentOf('older')).width, closeTo(400, 1));
 
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    await tester.pumpWidget(_thread(width: 390));
-    await tester.pumpAndSettle();
-    expect(tester.getSize(_parchmentOf('older')).width, closeTo(302, 1));
-  });
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      await tester.pumpWidget(_thread(width: 390));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(_parchmentOf('older')).width, closeTo(302, 1));
+    },
+  );
 }
 
 double _opacity(WidgetTester tester, Finder target) {

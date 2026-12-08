@@ -87,12 +87,20 @@ void main() {
     await tester.pump();
 
     expectOnFocusLine(tester, 'Newest');
-    expect(find.byType(StoryCard), findsOneWidget);
-    final focused = tester.getSize(
-      find.widgetWithText(ThreadBeatTile, 'Newest'),
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ThreadBeatTile, 'Newest'),
+        matching: find.byType(StoryCard),
+      ),
+      findsOneWidget,
     );
-    final other = tester.getSize(find.widgetWithText(ThreadBeatTile, 'Old'));
-    expect(focused.height, greaterThan(other.height + 8));
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ThreadBeatTile, 'Old'),
+        matching: find.byType(StoryCard),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('read to browse to overview and back returns the same story', (
