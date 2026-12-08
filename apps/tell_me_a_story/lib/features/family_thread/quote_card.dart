@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/album_theme.dart';
+import 'thread_row_metrics.dart';
 
 class QuoteCard extends StatelessWidget {
   const QuoteCard({super.key, required this.line});
@@ -40,11 +41,11 @@ class QuoteCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const SizedBox(width: 16),
+            const SizedBox(width: threadBodyPad),
             Text('“', style: _mark),
             const SizedBox(width: 4),
             Expanded(child: _line(context)),
-            const SizedBox(width: 16),
+            const SizedBox(width: threadBodyPad),
           ],
         ),
       ),

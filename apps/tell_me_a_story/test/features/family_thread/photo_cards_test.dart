@@ -106,6 +106,49 @@ void main() {
     }
   });
 
+  testWidgets('read card with no photo shows the compact quote', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        _card(
+          _story(
+            's',
+            1996,
+            'Picnic',
+            body:
+                'Rain on the roof and all along the lane until the light went',
+          ),
+          showBody: true,
+        ),
+      );
+
+      expect(find.byType(FittedBox), findsNothing);
+      expect(find.byKey(const Key('quote-card')), findsNothing);
+      final mark = tester.widget<Text>(find.text('“'));
+      expect(mark.style?.fontSize, 32);
+      expect(mark.style?.color, albumTerracotta);
+      const line =
+          'Rain on the roof and all along the lane until the light went';
+      final text = tester.widget<Text>(find.text(line));
+      expect(text.maxLines, 2);
+      expect(text.overflow, TextOverflow.ellipsis);
+      expect(text.style?.fontSize, 14);
+      expect(text.style?.fontStyle, FontStyle.italic);
+      expect(text.style?.color, albumInk);
+      expect(tester.getSize(find.text(line)).width, greaterThan(100));
+      final card = tester.getRect(find.byType(StoryCard));
+      final markBox = tester.getRect(find.text('“'));
+      expect(markBox.left, closeTo(card.left + 16, 1));
+      expect(markBox.top, closeTo(card.top + 16, 1));
+      expect(find.bySemanticsLabel(RegExp(line)), findsNothing);
+      expect(find.bySemanticsLabel('card'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   testWidgets('no photo renders quote card with first line', (tester) async {
     await tester.pumpWidget(
       _card(_story('s', 1996, 'Picnic', body: 'Rain on the roof\nThen quiet')),
@@ -146,6 +189,7 @@ void main() {
           body: 'Rain on the roof\nThen quiet\nAnd more',
         ),
         showBody: true,
+        height: 200,
       ),
     );
 
@@ -411,6 +455,7 @@ Widget _card(
   bool showBody = false,
   PhotosGateway Function()? photos,
   ThreadPhotoCache? cache,
+  double height = 124,
 }) {
   return MaterialApp(
     theme: albumTheme(),
@@ -418,7 +463,7 @@ Widget _card(
       body: Align(
         alignment: Alignment.topLeft,
         child: SizedBox(
-          height: 124,
+          height: height,
           width: 480,
           child: StoryCard(
             story: story,

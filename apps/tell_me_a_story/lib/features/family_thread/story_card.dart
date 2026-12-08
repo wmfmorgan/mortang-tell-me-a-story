@@ -292,6 +292,9 @@ class _StoryCardState extends State<StoryCard> {
   }
 
   Widget _phoneCard(BuildContext context, double width) {
+    if (story.photoPaths.isEmpty) {
+      return SizedBox(width: width, child: _readQuote(context));
+    }
     return SizedBox(
       width: width,
       child: Column(
@@ -311,12 +314,29 @@ class _StoryCardState extends State<StoryCard> {
   }
 
   Widget _row(BuildContext context, BoxConstraints constraints) {
+    if (story.photoPaths.isEmpty) return _readQuote(context);
     final slot = _slot(constraints);
     return Row(
       children: [
         SizedBox(width: slot.width, height: slot.height, child: _art()),
         Expanded(child: _copy(context)),
         if (onOpen != null) _OpenStoryButton(onPressed: onOpen!),
+      ],
+    );
+  }
+
+  Widget _readQuote(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CompactQuote(line: QuoteCard.firstLine(story.body)),
+        _copy(context),
+        if (onOpen != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: _OpenStoryButton(onPressed: onOpen!),
+          ),
       ],
     );
   }
@@ -480,6 +500,50 @@ String? _detail(Story story) {
   if (parts.isEmpty) return null;
   return parts.join(' · ');
 }
+
+/// Read compact quote. Decorative, like Browse art: the card label speaks.
+class _CompactQuote extends StatelessWidget {
+  const _CompactQuote({required this.line});
+
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.all(threadBodyPad),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('“', style: _compactQuoteMark),
+            if (line.isNotEmpty)
+              Expanded(
+                child: Text(
+                  line,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _compactQuoteLine,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+final _compactQuoteMark = GoogleFonts.newsreader(
+  color: albumTerracotta,
+  fontSize: threadQuoteMark,
+  height: 1,
+  fontWeight: FontWeight.w600,
+);
+
+final _compactQuoteLine = GoogleFonts.literata(
+  color: albumInk,
+  fontSize: threadCompactQuote,
+  fontStyle: FontStyle.italic,
+);
 
 class _OpenStoryButton extends StatefulWidget {
   const _OpenStoryButton({required this.onPressed, this.arrow = false});
