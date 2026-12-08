@@ -21,8 +21,8 @@ class CardSlot extends SingleChildRenderObjectWidget {
   }
 
   @override
-  void updateRenderObject(BuildContext context, _RenderCardSlot render) {
-    render.width = width;
+  void updateRenderObject(BuildContext context, _RenderCardSlot renderObject) {
+    renderObject.width = width;
   }
 }
 
