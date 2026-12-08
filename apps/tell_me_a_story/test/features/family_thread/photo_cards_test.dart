@@ -188,6 +188,18 @@ void main() {
     expect(quote.height, closeTo(sentence.height + 2 * threadBodyPad, 1));
   });
 
+  testWidgets('read quote mark is laid out at 32pt', (tester) async {
+    await tester.pumpWidget(
+      _card(_story('s', 1996, 'Picnic', body: 'Only the roof'), showBody: true),
+    );
+
+    final mark = tester.getSize(find.text('“'));
+    expect(mark.height, closeTo(threadQuoteMark, 1));
+    expect(mark.height, greaterThan(threadCompactQuote));
+    final sentence = tester.getRect(find.text('Only the roof'));
+    expect(sentence.left, closeTo(tester.getRect(find.text('“')).right + 4, 1));
+  });
+
   testWidgets('read quote sits above the date on a no-photo card', (
     tester,
   ) async {
