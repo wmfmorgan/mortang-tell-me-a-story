@@ -16,6 +16,7 @@ import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 
 import '../../support/quiet_gateways.dart';
 
@@ -184,7 +185,7 @@ void main() {
 
     final quote = tester.getSize(find.byKey(const Key('compact-quote')));
     final sentence = tester.getSize(find.text('Only the roof'));
-    expect(quote.height, closeTo(sentence.height + 32, 1));
+    expect(quote.height, closeTo(sentence.height + 2 * threadBodyPad, 1));
   });
 
   testWidgets('read quote sits above the date on a no-photo card', (
