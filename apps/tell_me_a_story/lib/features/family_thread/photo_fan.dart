@@ -27,17 +27,22 @@ class PhotoFan extends StatelessWidget {
     required this.story,
     required this.photos,
     required this.cache,
+    this.frontWidth,
   });
 
   final Story story;
   final PhotosGateway Function() photos;
   final ThreadPhotoCache cache;
 
+  /// Null keeps the unfocused 96-wide fan. A value is the §7.1 front print.
+  final double? frontWidth;
+
   static const designWidth = _bleed + _shiftX + _frontW + _shiftX + _bleed;
   static const designHeight = _bleed + _shiftY + _frontH + _bleed;
 
   @override
   Widget build(BuildContext context) {
+    final geom = _geom(frontWidth);
     final count = story.photoPaths.length;
     final shown = count < 3 ? count : 3;
     final alt = FamilyThreadCopy.fanAlt(story.title ?? '', count);
@@ -45,27 +50,27 @@ class PhotoFan extends StatelessWidget {
       label: alt.isEmpty ? null : alt,
       excludeSemantics: true,
       child: SizedBox(
-        width: designWidth,
-        height: designHeight,
+        width: geom.boxWidth,
+        height: geom.boxHeight,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            for (var i = shown - 1; i >= 1; i--) _at(i),
-            _at(0),
-            if (count > 3) _chip(count - 3),
+            for (var i = shown - 1; i >= 1; i--) _at(geom, i),
+            _at(geom, 0),
+            if (count > 3) _chip(geom, count - 3),
           ],
         ),
       ),
     );
   }
 
-  Widget _at(int index) {
-    final place = _place(index);
+  Widget _at(_FanGeom geom, int index) {
+    final place = _place(geom, index);
     return Positioned(
       left: place.dx,
       top: place.dy,
-      width: _frontW,
-      height: _frontH,
+      width: geom.frontW,
+      height: geom.frontH,
       child: Transform.rotate(
         angle: place.turns,
         child: _FanPrint(
@@ -73,28 +78,113 @@ class PhotoFan extends StatelessWidget {
           index: index,
           photos: photos,
           cache: cache,
+          mat: geom.mat,
+          displayPx: geom.frontW.round(),
         ),
       ),
     );
   }
 
-  Widget _chip(int extra) {
+  Widget _chip(_FanGeom geom, int extra) {
+    if (geom.mat == 4) {
+      return Positioned(
+        left: _bleed + _shiftX + _frontW - _chipFromRight,
+        top: _bleed + _shiftY + _frontH - _chipFromBottom,
+        child: _FanChip(extra: extra),
+      );
+    }
     return Positioned(
-      left: _bleed + _shiftX + _frontW - _chipFromRight,
-      top: _bleed + _shiftY + _frontH - _chipFromBottom,
+      right: threadFanBoxExtra / 2 + 8,
+      bottom: threadFanBoxExtra / 2 + 8,
       child: _FanChip(extra: extra),
     );
   }
 }
 
-({double dx, double dy, double turns}) _place(int index) {
+class _FanGeom {
+  const _FanGeom({
+    required this.frontW,
+    required this.frontH,
+    required this.shiftX,
+    required this.shiftY,
+    required this.bleed,
+    required this.mat,
+  });
+
+  final double frontW;
+  final double frontH;
+  final double shiftX;
+  final double shiftY;
+  final double bleed;
+  final double mat;
+
+  double get boxWidth {
+    if (mat == 6) return frontW + threadFanBoxExtra;
+    return bleed + shiftX + frontW + shiftX + bleed;
+  }
+
+  double get boxHeight {
+    if (mat == 6) return frontH + threadFanBoxExtra;
+    return bleed + shiftY + frontH + bleed;
+  }
+}
+
+_FanGeom _geom(double? frontWidth) {
+  final front = frontWidth;
+  if (front == null) {
+    return const _FanGeom(
+      frontW: _frontW,
+      frontH: _frontH,
+      shiftX: _shiftX,
+      shiftY: _shiftY,
+      bleed: _bleed,
+      mat: 4,
+    );
+  }
+  return _FanGeom(
+    frontW: front,
+    frontH: front * 3 / 4,
+    shiftX: math.max(12.0, front * 0.04),
+    shiftY: math.max(6.0, front * 0.02),
+    bleed: threadFanBoxExtra / 2,
+    mat: 6,
+  );
+}
+
+({double dx, double dy, double turns}) _place(_FanGeom geom, int index) {
+  if (geom.mat == 6) return _fullPlace(geom, index);
   if (index == 0) {
-    return (dx: _bleed + _shiftX, dy: _bleed + _shiftY, turns: 0);
+    return (
+      dx: geom.bleed + geom.shiftX,
+      dy: geom.bleed + geom.shiftY,
+      turns: 0,
+    );
   }
   if (index == 1) {
-    return (dx: _bleed, dy: _bleed, turns: -6 * math.pi / 180);
+    return (dx: geom.bleed, dy: geom.bleed, turns: -6 * math.pi / 180);
   }
-  return (dx: _bleed + _shiftX * 2, dy: _bleed, turns: 5 * math.pi / 180);
+  return (
+    dx: geom.bleed + geom.shiftX * 2,
+    dy: geom.bleed,
+    turns: 5 * math.pi / 180,
+  );
+}
+
+({double dx, double dy, double turns}) _fullPlace(_FanGeom geom, int index) {
+  const edge = threadFanBoxExtra / 2;
+  if (index == 0) return (dx: edge, dy: edge, turns: 0);
+  if (index == 1) {
+    return (
+      dx: edge - geom.shiftX,
+      dy: edge - geom.shiftY,
+      turns: -6 * math.pi / 180,
+    );
+  }
+  return (
+    dx: edge + geom.shiftX,
+    dy: edge - geom.shiftY,
+    turns: 5 * math.pi / 180,
+  );
 }
 
 class _FanPrint extends StatelessWidget {
@@ -103,12 +193,16 @@ class _FanPrint extends StatelessWidget {
     required this.index,
     required this.photos,
     required this.cache,
+    required this.mat,
+    required this.displayPx,
   });
 
   final Story story;
   final int index;
   final PhotosGateway Function() photos;
   final ThreadPhotoCache cache;
+  final double mat;
+  final int displayPx;
 
   @override
   Widget build(BuildContext context) {
@@ -118,13 +212,13 @@ class _FanPrint extends StatelessWidget {
         border: Border.all(color: albumPillBorder),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(4),
+        padding: EdgeInsets.all(mat),
         child: ThreadPhoto(
           photos: photos(),
           cache: cache,
           path: story.photoPaths[index],
           editVersion: threadPhotoVersion(story, index),
-          displayPx: _frontW.round(),
+          displayPx: displayPx,
           fallback: (_) => const ColoredBox(color: albumParchment),
         ),
       ),

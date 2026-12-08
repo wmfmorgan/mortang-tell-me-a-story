@@ -24,6 +24,8 @@ class ThreadBeatTile extends StatelessWidget {
     required this.focusStoryId,
     required this.columnWidth,
     this.phone = false,
+    this.areaWidth = 0,
+    this.areaHeight = 0,
     this.bandOnLeft = true,
     this.distance = 0,
     this.ringToken = 0,
@@ -44,6 +46,10 @@ class ThreadBeatTile extends StatelessWidget {
 
   /// Phone column: the card fills from 72 to 16 short of the right edge.
   final bool phone;
+
+  /// Thread area. Zero skips centring and the height cap.
+  final double areaWidth;
+  final double areaHeight;
 
   /// Medallion sits on the band side of an unfocused Browse row.
   final bool bandOnLeft;
@@ -68,7 +74,7 @@ class ThreadBeatTile extends StatelessWidget {
       );
     }
     final ink = distance >= 2 ? albumInkDim : albumInk;
-    final ringOut = _browseFocus ? -threadStitchRingOutset : 0.0;
+    final ringOut = _browseFocus || _readFocus ? -threadStitchRingOutset : 0.0;
     final child = Stack(
       fit: StackFit.loose,
       clipBehavior: Clip.none,
@@ -84,11 +90,47 @@ class ThreadBeatTile extends StatelessWidget {
           ),
       ],
     );
-    if (!_browseFocus) return child;
+    if (_browseFocus) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: threadBrowseFocusPad / 2),
+        child: child,
+      );
+    }
+    if (!_readFocus) return child;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: threadBrowseFocusPad / 2),
+      padding: EdgeInsets.only(
+        top: _expandedTop(context),
+        bottom: threadExpandedLead,
+      ),
       child: child,
     );
+  }
+
+  bool get _readFocus => distance == 0 && beat is StoryBeat;
+
+  bool get _singleSide {
+    return phone || (areaWidth > 0 && areaWidth < threadAlternatingMin);
+  }
+
+  double _expandedTop(BuildContext context) {
+    final beat = this.beat;
+    if (beat is! StoryBeat) return threadExpandedLead;
+    final width = ExpandedCard.widthFor(
+      column: columnWidth,
+      areaWidth: areaWidth,
+      singleSide: _singleSide,
+    );
+    final height = ExpandedCard.measure(
+      story: beat.story,
+      width: width,
+      singleSide: _singleSide,
+      areaHeight: areaHeight,
+      scaler: MediaQuery.textScalerOf(context),
+      direction: Directionality.of(context),
+      hasGateway: photos != null && cache != null,
+      hasOpen: onOpen != null,
+    ).cardHeight;
+    return ExpandedCard.topPad(height, areaHeight);
   }
 
   bool get _browseFocus {
@@ -116,6 +158,8 @@ class ThreadBeatTile extends StatelessWidget {
         story: story,
         columnWidth: columnWidth,
         phone: phone,
+        areaWidth: areaWidth,
+        areaHeight: areaHeight,
         ink: ink,
         semanticsLabel: _label(),
         showBody: true,

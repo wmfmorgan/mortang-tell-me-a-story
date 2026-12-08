@@ -125,24 +125,17 @@ void main() {
         ),
       );
 
-      expect(find.byType(FittedBox), findsNothing);
-      expect(find.byKey(const Key('quote-card')), findsNothing);
+      expect(find.byKey(const Key('quote-card')), findsOneWidget);
       final mark = tester.widget<Text>(find.text('“'));
-      expect(mark.style?.fontSize, 32);
+      expect(mark.style?.fontSize, 48);
       expect(mark.style?.color, albumTerracotta);
       const line =
           'Rain on the roof and all along the lane until the light went';
-      final text = tester.widget<Text>(find.text(line));
-      expect(text.maxLines, 2);
-      expect(text.overflow, TextOverflow.ellipsis);
-      expect(text.style?.fontSize, 14);
-      expect(text.style?.fontStyle, FontStyle.italic);
-      expect(text.style?.color, albumInk);
-      expect(tester.getSize(find.text(line)).width, greaterThan(100));
+      expect(find.text(line), findsOneWidget);
       final card = tester.getRect(find.byType(StoryCard));
-      final markBox = tester.getRect(find.text('“'));
-      expect(markBox.left, closeTo(card.left + 16, 1));
-      expect(markBox.top, closeTo(card.top + 16, 1));
+      final quote = tester.getRect(find.byKey(const Key('quote-card')));
+      expect(quote.top, greaterThanOrEqualTo(card.top));
+      expect(quote.width / quote.height, closeTo(4 / 3, 0.05));
       expect(find.bySemanticsLabel(RegExp(line)), findsNothing);
       expect(find.bySemanticsLabel('card'), findsOneWidget);
     } finally {
@@ -176,16 +169,15 @@ void main() {
     expect(find.text('1984'), findsOneWidget);
   });
 
-  testWidgets('read quote block is only as tall as the sentence plus the pad', (
-    tester,
-  ) async {
+  testWidgets('read quote fills the photo area above the date', (tester) async {
     await tester.pumpWidget(
       _card(_story('s', 1996, 'Picnic', body: 'Only the roof'), showBody: true),
     );
 
-    final quote = tester.getSize(find.byKey(const Key('compact-quote')));
-    final sentence = tester.getSize(find.text('Only the roof'));
-    expect(quote.height, closeTo(sentence.height + 2 * threadBodyPad, 1));
+    final quote = tester.getRect(find.byKey(const Key('quote-card')));
+    final date = tester.getRect(find.text('1996'));
+    expect(quote.bottom, lessThanOrEqualTo(date.top));
+    expect(quote.width / quote.height, closeTo(4 / 3, 0.05));
   });
 
   testWidgets('read quote sits above the date on a no-photo card', (
@@ -237,12 +229,16 @@ void main() {
           body: 'Rain on the roof\nThen quiet\nAnd more',
         ),
         showBody: true,
-        height: 200,
+        height: 900,
       ),
     );
 
     expect(find.text('Rain on the roof'), findsOneWidget);
-    expect(find.text('Then quiet\nAnd more'), findsOneWidget);
+    final excerpt = tester.widget<Text>(
+      find.text('Rain on the roof\nThen quiet\nAnd more'),
+    );
+    expect(excerpt.maxLines, 3);
+    expect(excerpt.overflow, TextOverflow.ellipsis);
   });
 
   testWidgets('loaded cover keeps the full body', (tester) async {
@@ -495,7 +491,9 @@ Future<void> _expectReadQuoteAboveDate(
     ),
   );
 
-  final quote = tester.getRect(find.byKey(const Key('compact-quote')));
+  final quote = tester.getRect(
+    find.byKey(Key(distance == 0 ? 'quote-card' : 'compact-quote')),
+  );
   final date = tester.getRect(find.text('1984'));
   expect(quote.bottom, lessThanOrEqualTo(date.top));
 }

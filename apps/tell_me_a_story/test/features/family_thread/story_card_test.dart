@@ -96,6 +96,8 @@ void main() {
   });
 
   testWidgets('unfocused read card snaps and expands', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
     await tester.pumpWidget(_plain(_pair(barnBody: 'Barn letter')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read'));

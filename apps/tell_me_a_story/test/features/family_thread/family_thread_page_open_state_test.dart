@@ -45,6 +45,8 @@ void main() {
     stories.complete(_pair());
     await tester.pump();
     expect(find.byType(ThreadSkeleton), findsOneWidget);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
 
     store.gate!.complete(
       const FamilyThreadOpenState(

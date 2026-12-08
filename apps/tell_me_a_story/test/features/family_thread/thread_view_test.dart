@@ -580,7 +580,8 @@ void main() {
       if ((off - previousOff).abs() >= 2) {
         expect(now, closeTo(previous, 24), reason: 'frame $frame');
       }
-      expect(off, closeTo(previousOff, 24), reason: 'frame $frame row');
+      // A 400px expand eases the tile centre by about half a frame of that change.
+      expect(off, closeTo(previousOff, 96), reason: 'frame $frame row');
       previous = now;
       previousOff = off;
       if (!tester.binding.hasScheduledFrame) break;

@@ -22,6 +22,7 @@ import 'thread_filter.dart';
 import 'thread_pointer_handler.dart';
 import 'thread_row_metrics.dart'
     show
+        threadAlternatingMin,
         threadBandLane,
         threadContentLead,
         threadLandmarkFont,
@@ -432,8 +433,13 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     );
   }
 
+  double _threadWidth = 0;
+  double _threadHeight = 0;
+
   Widget _list(double height, double width) {
     if (_rows.rows.isEmpty) return const SizedBox.shrink();
+    _threadWidth = width;
+    _threadHeight = height;
     final phone = width < threadPhoneBreakpoint;
     final anchor = _rows.rowOfBeat(_anchorIndex);
     return Semantics(
@@ -871,18 +877,16 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     required Widget band,
   }) {
     final side = _pinnedSideIndex(beat, beatIndex);
-    final row = _BeatRow(
+    final tile = _tile(
+      beat,
+      beatIndex,
+      columnWidth,
       phone: phone,
-      index: side,
-      tile: _tile(
-        beat,
-        beatIndex,
-        columnWidth,
-        phone: phone,
-        bandOnLeft: !_tileOnLeft(side, phone: phone),
-      ),
-      band: band,
+      bandOnLeft: !_tileOnLeft(side, phone: phone),
     );
+    final row = _centreRead(beat, beatIndex)
+        ? _CentredReadRow(tile: tile, band: band)
+        : _BeatRow(phone: phone, index: side, tile: tile, band: band);
     return KeyedSubtree(
       key: ValueKey(_beatId(beat)),
       child: ThreadSettleSize(
@@ -891,6 +895,13 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         child: row,
       ),
     );
+  }
+
+  bool _centreRead(ThreadBeat beat, int beatIndex) {
+    return widget.density == FamilyThreadDensity.read &&
+        _threadWidth >= threadAlternatingMin &&
+        beatIndex == _focusIndex &&
+        beat is StoryBeat;
   }
 
   int _pinnedSideIndex(ThreadBeat beat, int beatIndex) {
@@ -1073,6 +1084,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       phone: phone,
       bandOnLeft: bandOnLeft,
       columnWidth: columnWidth,
+      areaWidth: _threadWidth,
+      areaHeight: _threadHeight,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),
       ringToken: widget.ringToken,
@@ -1155,6 +1168,30 @@ int _beatSortKey(ThreadBeat beat) {
     YearBeat(:final year) => year,
     StoryBeat(:final story) => story.publishedStart.millisecondsSinceEpoch,
   };
+}
+
+class _CentredReadRow extends StatelessWidget {
+  const _CentredReadRow({required this.tile, required this.band});
+
+  final Widget tile;
+  final Widget band;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(top: 0, bottom: 0, child: band),
+              tile,
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _BeatRow extends StatelessWidget {
@@ -1242,7 +1279,9 @@ class _LandmarkRow extends StatelessWidget {
     final label = _LandmarkLabel(decade);
     final leading = phone
         ? const SizedBox(width: _phoneLeadWidth)
-        : Expanded(child: contentOnLeft ? const SizedBox.shrink() : label);
+        : Expanded(
+            child: _landmarkSide(label, show: !contentOnLeft, atEnd: false),
+          );
     final trailing = phone
         ? Expanded(
             child: Padding(
@@ -1250,7 +1289,9 @@ class _LandmarkRow extends StatelessWidget {
               child: Align(alignment: Alignment.centerLeft, child: label),
             ),
           )
-        : Expanded(child: contentOnLeft ? label : const SizedBox.shrink());
+        : Expanded(
+            child: _landmarkSide(label, show: contentOnLeft, atEnd: true),
+          );
     return SizedBox(
       height: threadLandmarkRowExtent,
       child: Row(
@@ -1259,6 +1300,17 @@ class _LandmarkRow extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _landmarkSide(Widget label, {required bool show, required bool atEnd}) {
+  if (!show) return const SizedBox.shrink();
+  return Padding(
+    padding: EdgeInsets.only(
+      left: atEnd ? 0 : threadOuterMargin,
+      right: atEnd ? threadOuterMargin : 0,
+    ),
+    child: label,
+  );
 }
 
 class _LandmarkLabel extends StatelessWidget {
