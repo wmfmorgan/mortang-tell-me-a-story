@@ -568,14 +568,11 @@ Widget _card(
 }
 
 Widget _tile(Story story) {
-  return SizedBox(
-    height: 80,
-    child: ThreadBeatTile(
-      beat: StoryBeat(story: story),
-      columnWidth: 200,
-      focusStoryId: 'other',
-      distance: 1,
-    ),
+  return ThreadBeatTile(
+    beat: StoryBeat(story: story),
+    columnWidth: 200,
+    focusStoryId: 'other',
+    distance: 1,
   );
 }
 

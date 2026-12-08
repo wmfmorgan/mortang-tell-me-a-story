@@ -66,6 +66,8 @@ const threadCompactQuote = 14.0;
 const threadLandmarkFont = 28.0;
 const threadDateSize = 12.0;
 const threadChipLabel = 13.0;
+const threadImageOpacityNear = 0.6;
+const threadImageOpacityFar = 0.3;
 
 enum ThreadLayoutMode { alternating, singleSide }
 

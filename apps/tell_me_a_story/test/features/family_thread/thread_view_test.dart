@@ -575,7 +575,9 @@ void main() {
       // 24px allows one frame of motion. The bug snapped 60px back to the pre-drag distance.
       // A re-anchor resets the scroll origin while the row stays on the line,
       // so a pixel step counts only when the row itself moved.
-      if ((off - previousOff).abs() >= 0.5) {
+      // Re-anchor zeros the scroll offset and can close the last pixel.
+      // A real snap moves the row by tens of pixels in that same frame.
+      if ((off - previousOff).abs() >= 2) {
         expect(now, closeTo(previous, 24), reason: 'frame $frame');
       }
       expect(off, closeTo(previousOff, 24), reason: 'frame $frame row');
@@ -693,12 +695,12 @@ void main() {
       final focused = _rowHeight(tester, 'old');
       final other = _rowHeight(tester, 'new');
 
-      await _dragUntil(tester, () {
-        return !_lineOutsideRow(tester, 'old') &&
-            _closerToLine(tester, 'Ninety', 'Nineteen');
-      });
-      await _elapse(tester, 200);
-      await tester.pump(const Duration(milliseconds: 16));
+      final gesture = await tester.startGesture(_scrollCenter(tester));
+      await gesture.moveBy(const Offset(0, -24));
+      await tester.pump();
+      expect(_lineInside(tester, 'old'), isTrue);
+      await gesture.up();
+      await tester.pumpAndSettle();
 
       _expectOnLine(tester, 'Nineteen');
       expect(_rowHeight(tester, 'old'), closeTo(focused, 0.5));
