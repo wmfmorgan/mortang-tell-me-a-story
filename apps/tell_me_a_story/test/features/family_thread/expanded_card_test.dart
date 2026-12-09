@@ -66,6 +66,10 @@ void main() {
       ).join(' '),
       photo: 'a.jpg',
     );
+    await _pumpCard(tester, story, areaHeight: 2000);
+    final uncapped = tester.getSize(find.byType(StoryCard)).height;
+    expect(uncapped, greaterThan(252));
+
     await _pumpCard(tester, story, areaHeight: 300);
     expect(_excerpt(tester).maxLines, 3);
     expect(
@@ -73,6 +77,10 @@ void main() {
       lessThanOrEqualTo(252),
     );
     expect(tester.takeException(), isNull);
+    expect(
+      uncapped,
+      greaterThan(tester.getSize(find.byType(StoryCard)).height),
+    );
   });
 
   testWidgets('landmark row clears the focused ring by at least 8', (

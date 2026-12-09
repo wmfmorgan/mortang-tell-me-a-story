@@ -202,13 +202,16 @@ void main() {
   testWidgets('one-line read quote is as tall as a two-line quote', (
     tester,
   ) async {
+    const shortLine = 'Only the roof';
+    const wrapLine =
+        'Rain on the roof and all along the lane until the light went';
     Story picnic(String body) => _story('s', 1996, 'Picnic', body: body);
     await tester.pumpWidget(
       MaterialApp(
         theme: albumTheme(),
         home: Scaffold(
           body: CompactCard(
-            story: picnic('Only the roof'),
+            story: picnic(shortLine),
             ink: albumInk,
             columnWidth: 480,
           ),
@@ -223,13 +226,15 @@ void main() {
         theme: albumTheme(),
         home: Scaffold(
           body: CompactCard(
-            story: picnic('Only the roof\nThen quiet'),
+            story: picnic(wrapLine),
             ink: albumInk,
             columnWidth: 480,
           ),
         ),
       ),
     );
+    final wrapped = tester.widget<Text>(find.text(wrapLine));
+    expect(wrapped.maxLines, 2);
     final twoLine = tester
         .getSize(find.byKey(const Key('compact-quote')))
         .height;
