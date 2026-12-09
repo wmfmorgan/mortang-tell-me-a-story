@@ -5,6 +5,9 @@
 # :(top) pathspecs are repo-root relative, so this stays correct from any working directory.
 
 [build]
+  base = "apps/tell_me_a_story"
+  publish = "build/web"
+  command = "flutter pub get --enforce-lockfile && flutter build web --release --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=INVITE_APP_ORIGIN=$INVITE_APP_ORIGIN --dart-define=MAPBOX_ACCESS_TOKEN=$MAPBOX_ACCESS_TOKEN --no-web-resources-cdn"
   ignore = """
 if [ -z "$CACHED_COMMIT_REF" ]; then
   exit 1

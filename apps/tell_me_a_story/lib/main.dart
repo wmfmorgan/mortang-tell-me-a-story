@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/navigation/before_unload.dart';
+import 'core/theme/bundled_font_licenses.dart';
+import 'core/theme/album_theme.dart';
 import 'core/router/app_router.dart';
 import 'core/router/auth_refresh.dart';
 import 'core/router/url_strategy_stub.dart'
@@ -16,6 +19,9 @@ import 'data/profile_session.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerBundledFontLicenses();
+  GoogleFonts.config.allowRuntimeFetching = false;
+  await loadAlbumFonts();
   configureUrlStrategy();
   installBeforeUnloadGuard();
   await initSupabase();
