@@ -68,7 +68,7 @@ enum _CardArt { none, cover, fan }
 /// Browse row height when the card is not given a finite height.
 const _fallbackRowHeight = 64.0;
 
-/// Gap between the card and the side of its column.
+// ignore: unused_element // Sideways layout deletion follow-up PR.
 const _cardEdgePad = 4.0;
 
 /// Width kept for the date and title when Open story is absent.
@@ -106,7 +106,6 @@ class _StoryCardState extends State<StoryCard> {
   @override
   Widget build(BuildContext context) {
     if (!showBody) return _browse(context);
-    _keepSideways(columnWidth);
     return ExpandedCard(
       story: story,
       ink: ink,
@@ -119,12 +118,6 @@ class _StoryCardState extends State<StoryCard> {
       photos: photos,
       cache: cache,
     );
-  }
-
-  void _keepSideways(double width) {
-    if (width.isFinite) return;
-    _phoneCard(context, width);
-    _row(context, BoxConstraints(maxWidth: width));
   }
 
   Widget _browse(BuildContext context) {
@@ -303,6 +296,7 @@ class _StoryCardState extends State<StoryCard> {
     );
   }
 
+  // ignore: unused_element // Sideways layout deletion follow-up PR.
   Widget _phoneCard(BuildContext context, double width) {
     if (story.photoPaths.isEmpty) {
       return SizedBox(width: width, child: _readQuote(context));
@@ -321,6 +315,7 @@ class _StoryCardState extends State<StoryCard> {
     );
   }
 
+  // ignore: unused_element // Sideways layout deletion follow-up PR.
   Widget _row(BuildContext context, BoxConstraints constraints) {
     if (story.photoPaths.isEmpty) return _readQuote(context);
     final slot = _slot(constraints);

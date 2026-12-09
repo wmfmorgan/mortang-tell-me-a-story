@@ -66,12 +66,13 @@ void main() {
       ).join(' '),
       photo: 'a.jpg',
     );
-    await _pumpCard(tester, story, areaHeight: 420);
+    await _pumpCard(tester, story, areaHeight: 300);
     expect(_excerpt(tester).maxLines, 3);
     expect(
       tester.getSize(find.byType(StoryCard)).height,
-      lessThanOrEqualTo(420 - 48),
+      lessThanOrEqualTo(252),
     );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('landmark row clears the focused ring by at least 8', (
