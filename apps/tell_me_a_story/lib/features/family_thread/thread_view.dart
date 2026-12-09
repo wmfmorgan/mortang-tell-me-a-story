@@ -884,7 +884,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       phone: phone,
       bandOnLeft: !_tileOnLeft(side, phone: phone),
     );
-    final row = _centreRead(beat, beatIndex)
+    final row = _centreRead(beat, beatIndex, phone: phone)
         ? _CentredReadRow(tile: tile, band: band)
         : _BeatRow(phone: phone, index: side, tile: tile, band: band);
     return KeyedSubtree(
@@ -897,8 +897,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     );
   }
 
-  bool _centreRead(ThreadBeat beat, int beatIndex) {
+  bool _centreRead(ThreadBeat beat, int beatIndex, {required bool phone}) {
     return widget.density == FamilyThreadDensity.read &&
+        !phone &&
         _threadWidth >= threadAlternatingMin &&
         beatIndex == _focusIndex &&
         beat is StoryBeat;

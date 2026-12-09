@@ -26,8 +26,20 @@ class ExpandedCard extends StatelessWidget {
   final PhotosGateway Function()? photos;
   final ThreadPhotoCache? cache;
 
-  static double widthFor({required double column, required bool singleSide}) =>
-      cardWidth(column, max: threadExpandedCardMax, singleSide: singleSide);
+  static double widthFor({
+    required double column,
+    required bool singleSide,
+    required double viewportWidth,
+  }) {
+    if (singleSide) {
+      return cardWidth(column, max: threadExpandedCardMax, singleSide: true);
+    }
+    final centred = threadExpandedCardWidth(viewportWidth);
+    if (centred >= threadExpandedCardMax - 1) {
+      return threadExpandedCardMax;
+    }
+    return cardWidth(column, max: threadExpandedCardMax, singleSide: false);
+  }
 
   @override
   Widget build(BuildContext context) {

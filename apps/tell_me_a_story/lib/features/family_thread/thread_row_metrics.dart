@@ -91,3 +91,16 @@ double threadContentColumn(double width) {
       ? threadSingleSideColumn(width)
       : threadSideColumn(width);
 }
+
+/// Read expanded card width on wide layouts (UX §2.4 Q7): centred over the band.
+double threadExpandedCardWidth(double viewportWidth) {
+  if (threadLayoutMode(viewportWidth) == ThreadLayoutMode.singleSide) {
+    return threadSingleSideColumn(viewportWidth);
+  }
+  final span =
+      threadSideColumn(viewportWidth) +
+      threadBandLane +
+      threadSideGap -
+      threadExpandedWidthInset;
+  return span.clamp(threadExpandedCardMin, threadExpandedCardMax);
+}

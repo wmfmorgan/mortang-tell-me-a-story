@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -375,6 +376,105 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
     },
   );
+
+  testWidgets('focused expanded read card is about 560 wide at 1280', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    await tester.pumpWidget(
+      _host(
+        [
+          _story('older', 1984, 'Older'),
+          _story('mid', 1996, 'Picnic', body: 'Rain', photo: 'a.jpg'),
+        ],
+        focusStoryId: 'mid',
+        density: FamilyThreadDensity.read,
+        photos: _Photos.new,
+        photoCache: ThreadPhotoCache(),
+        viewport: const Size(1280, 900),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final width = tester.getSize(_expandedCardOf('Picnic')).width;
+    expect(width, closeTo(560, 2));
+  });
+
+  testWidgets('200% text at 390 read clears landmarks and neighbors', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(390, 1200));
+    final stories = [
+      _story('s1985', 1985, 'Before'),
+      _story(
+        'photo',
+        1996,
+        'With photo',
+        body: 'The lane was long.',
+        photo: 'a.jpg',
+      ),
+      _story(
+        'quote',
+        1994,
+        'With quote',
+        body: 'Rain on the roof and all along the lane until the light went',
+      ),
+    ];
+    await tester.pumpWidget(
+      _host(
+        stories,
+        focusStoryId: 'photo',
+        density: FamilyThreadDensity.read,
+        textScaler: const TextScaler.linear(2),
+        photos: _Photos.new,
+        photoCache: ThreadPhotoCache(),
+        viewport: const Size(390, 1200),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    _expectRingWrapsCard(tester, 'With photo');
+    _expectCardClearOfLandmark(tester, 'With photo', decade: 1990);
+    _expectCardAboveNeighbor(tester, 'With photo', 'With quote');
+
+    await tester.pumpWidget(
+      _host(
+        stories,
+        focusStoryId: 'photo',
+        density: FamilyThreadDensity.read,
+        textScaler: const TextScaler.linear(2),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _expectRingWrapsCard(tester, 'With photo');
+    _expectCardAboveNeighbor(tester, 'With photo', 'With quote');
+
+    await tester.pumpWidget(
+      _host(
+        stories,
+        focusStoryId: 'quote',
+        density: FamilyThreadDensity.read,
+        textScaler: const TextScaler.linear(2),
+        viewport: const Size(390, 1200),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _expectRingWrapsCard(tester, 'With quote');
+    expect(_compactCardOf('With photo'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _host(
+        stories,
+        focusStoryId: 'photo',
+        density: FamilyThreadDensity.read,
+        textScaler: const TextScaler.linear(2),
+        viewport: const Size(390, 1200),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_compactCardOf('With quote'), findsOneWidget);
+  });
 
   testWidgets('1000 story jump from newest to oldest', (tester) async {
     final stories = [
@@ -1009,6 +1109,78 @@ bool _isCentred(WidgetTester tester, String text) {
   return (tile.center.dy - view.center.dy).abs() <= 1;
 }
 
+Finder _expandedCardOf(String title) {
+  return find.descendant(
+    of: find.widgetWithText(ThreadBeatTile, title),
+    matching: find.byWidgetPredicate((widget) {
+      if (widget is! Container) return false;
+      final decoration = widget.decoration;
+      return decoration is BoxDecoration && decoration.color == albumPaleRose;
+    }),
+  );
+}
+
+Finder _compactCardOf(String title) {
+  return find.descendant(
+    of: find.widgetWithText(ThreadBeatTile, title),
+    matching: find.byWidgetPredicate((widget) {
+      if (widget is! Container) return false;
+      final decoration = widget.decoration;
+      return decoration is BoxDecoration && decoration.color == albumParchment;
+    }),
+  );
+}
+
+Rect _cardRect(WidgetTester tester, String title, Finder card) {
+  return tester.getRect(
+    find.descendant(
+      of: find.widgetWithText(ThreadBeatTile, title),
+      matching: card,
+    ),
+  );
+}
+
+void _expectRingWrapsCard(WidgetTester tester, String title) {
+  final card = _cardRect(tester, title, _expandedCardOf(title));
+  final ring = tester.getRect(
+    find.descendant(
+      of: find.widgetWithText(ThreadBeatTile, title),
+      matching: find.byType(StitchRing),
+    ),
+  );
+  const outset = threadStitchRingOutset;
+  expect(ring.left, closeTo(card.left - outset, 1));
+  expect(ring.top, closeTo(card.top - outset, 1));
+  expect(ring.right, closeTo(card.right + outset, 1));
+  expect(ring.bottom, closeTo(card.bottom + outset, 1));
+}
+
+void _expectCardClearOfLandmark(
+  WidgetTester tester,
+  String title, {
+  required int decade,
+}) {
+  final card = _cardRect(tester, title, _expandedCardOf(title));
+  final mark = tester.getRect(find.byKey(ValueKey('landmark-$decade')));
+  expect(mark.bottom, lessThanOrEqualTo(card.top + 1));
+}
+
+void _expectCardAboveNeighbor(WidgetTester tester, String above, String below) {
+  final top = tester.getRect(find.widgetWithText(ThreadBeatTile, above));
+  final bottom = tester.getRect(find.widgetWithText(ThreadBeatTile, below));
+  expect(top.bottom, lessThanOrEqualTo(bottom.top + 1));
+}
+
+class _Photos extends QuietPhotos {
+  @override
+  Future<Uint8List> downloadBytes(String storagePath) async => _png;
+}
+
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AA'
+  'AAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+);
+
 void _expectCentred(WidgetTester tester, String text) {
   final tile = tester.getRect(find.widgetWithText(ThreadBeatTile, text));
   final view = tester.getRect(find.byType(ThreadView));
@@ -1076,6 +1248,7 @@ Widget _host(
   PhotosGateway Function()? photos,
   ThreadPhotoCache? photoCache,
   VoidCallback? onOpen,
+  Size? viewport,
 }) {
   return MaterialApp(
     theme: albumTheme(),
@@ -1085,6 +1258,7 @@ Widget _host(
         data: media.copyWith(
           disableAnimations: animations ? media.disableAnimations : true,
           textScaler: textScaler,
+          size: viewport ?? media.size,
         ),
         child: child!,
       );

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 
 void main() {
@@ -18,4 +19,20 @@ void main() {
     expect(threadLayoutMode(720), ThreadLayoutMode.alternating);
     expect(threadLayoutMode(719), ThreadLayoutMode.singleSide);
   });
+
+  test(
+    'expanded read card is 560 wide at 1280 and fills phone column at 390',
+    () {
+      expect(threadExpandedCardWidth(1280), closeTo(560, 1));
+      expect(
+        ExpandedCard.widthFor(
+          column: threadSideColumn(1280),
+          singleSide: false,
+          viewportWidth: 1280,
+        ),
+        closeTo(560, 1),
+      );
+      expect(threadExpandedCardWidth(390), closeTo(302, 1));
+    },
+  );
 }

@@ -106,10 +106,15 @@ class _StoryCardState extends State<StoryCard> {
   @override
   Widget build(BuildContext context) {
     if (!showBody) return _browse(context);
+    final viewport = MediaQuery.sizeOf(context).width;
     return ExpandedCard(
       story: story,
       ink: ink,
-      width: ExpandedCard.widthFor(column: columnWidth, singleSide: phone),
+      width: ExpandedCard.widthFor(
+        column: columnWidth,
+        singleSide: phone,
+        viewportWidth: viewport,
+      ),
       singleSide: phone,
       areaHeight: areaHeight,
       semanticsLabel: semanticsLabel,
@@ -565,7 +570,9 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
             backgroundColor: filled ? albumTerracotta : null,
             foregroundColor: filled ? albumParchment : albumTerracotta,
             minimumSize: const Size(44, 44),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            tapTargetSize: filled
+                ? MaterialTapTargetSize.padded
+                : MaterialTapTargetSize.shrinkWrap,
             padding: EdgeInsets.symmetric(horizontal: filled ? 20 : 8),
             shape: filled ? const StadiumBorder() : null,
             textStyle: filled
