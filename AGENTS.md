@@ -84,6 +84,15 @@ Review follows one order. A later gate starts only after the earlier gate passes
 - `lib/` layer rules are only in § Architecture and layers item 1. Follow that item.
 - Only `lib/core/config/env.dart` calls `String.fromEnvironment`. Defines are compiled in. They are never secrets in git.
 
+## Anti-overbuild
+
+Bill approved these rules on Dec 8, 2026.
+
+- Plan before code. The first push, within 15 minutes, is a draft PR. The body holds a short plan: the files to touch, the approach, and a production-line estimate. Count added and deleted lines of hand-written code under `lib/`, tests excluded, in `git diff --stat origin/<base>...HEAD`. When that estimate is over 300 lines, or the plan adds new machinery, stop after the push and report. New machinery is hand text measurement such as `TextPainter`, a custom `RenderObject` or `RenderBox`, a new state machine, or a parallel copy of an existing widget. Do not write that code until the coordinator relays a ruling. § Build contract item 2.6 still caps a built diff at 380 lines of hand-written production code.
+- Framework first. When a built-in Flutter widget can do the behavior, use it. Cap height with `ConstrainedBox` and `maxHeight`, plus `Text` `maxLines` and ellipsis. Animate size with `AnimatedSize`. Do not pre-measure layout by hand.
+- Put the deletion or retirement of an old layout or code path in its own PR.
+- Overbuild tripwire. The `flutter` job runs `bash scripts/tools/check_overbuild.sh` after checkout. The script fails when a Dart file under `apps/*/lib/` contains `TextPainter`, or declares a class that extends `RenderObject`, `RenderBox`, `RenderProxyBox`, or another `Render*` base, unless that path is listed in `scripts/tools/overbuild-allowlist.txt`. The allowlist is one path per line, and `#` starts a comment. Adding a path needs an architecture ruling stated in the PR body.
+
 ## Architecture and layers
 
 Extends Layout, Work rules, and Gates. Item 1 is the only statement of the `lib/` layer rules. `.cursor/rules/architecture.mdc` points here and adds no rules.
@@ -115,7 +124,7 @@ Client payload failures, any malformed success payload (a missing id or expires_
 A parity test (test/architecture/edge_error_codes_parity_test.dart) reads ../../supabase/functions/_shared/error_codes.ts and requires its ERROR_CODES list to equal the EdgeErrorCode wire strings, in order.
 8. The Flutter app does not open Postgres on its own. It uses the Supabase client. The service role key, `RESEND_API_KEY`, and `RESEND_FROM` stay out of the client and out of git.
 9. CI (`.github/workflows/ci.yml`) runs `flutter`, `deno`, `pgtap`, and `e2e` on pull requests to, and pushes to, `main` and the active feature branch listed in `.github/workflows/ci.yml`. There is no path filter.
-   - `flutter` runs in `apps/tell_me_a_story`: `flutter pub get --enforce-lockfile`, `dart format --output=none --set-exit-if-changed .`, the analyze ceiling, and `flutter test`.
+   - `flutter` runs `bash scripts/tools/check_overbuild.sh` from the repo root after checkout (§ Anti-overbuild), then in `apps/tell_me_a_story`: `flutter pub get --enforce-lockfile`, `dart format --output=none --set-exit-if-changed .`, the analyze ceiling, and `flutter test`.
    - `deno` runs `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts` and `deno test --allow-env --allow-read=supabase/functions supabase/functions`.
    - `pgtap` runs `supabase db start`, `supabase test db`, and the splinter advisors check against `supabase/advisors-baseline.json`.
    - `e2e` runs `bash e2e/check_flows.sh`, then `flutter drive` against local Supabase. The drive target is `apps/tell_me_a_story/integration_test/e2e_test.dart`.
