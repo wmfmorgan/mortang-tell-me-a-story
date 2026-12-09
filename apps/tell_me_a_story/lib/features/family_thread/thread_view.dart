@@ -22,12 +22,12 @@ import 'thread_filter.dart';
 import 'thread_pointer_handler.dart';
 import 'thread_row_metrics.dart'
     show
-        threadAlternatingMin,
         threadBandLane,
         threadContentLead,
         threadLandmarkFont,
         threadOuterMargin,
         threadPhoneTail,
+        threadExpandedSpansMax,
         threadSideColumn,
         threadSideGap;
 import 'thread_rows.dart';
@@ -900,7 +900,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   bool _centreRead(ThreadBeat beat, int beatIndex, {required bool phone}) {
     return widget.density == FamilyThreadDensity.read &&
         !phone &&
-        _threadWidth >= threadAlternatingMin &&
+        threadExpandedSpansMax(_threadWidth) &&
         beatIndex == _focusIndex &&
         beat is StoryBeat;
   }
@@ -1085,6 +1085,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       phone: phone,
       bandOnLeft: bandOnLeft,
       columnWidth: columnWidth,
+      threadWidth: _threadWidth,
       areaHeight: _threadHeight,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),

@@ -29,15 +29,12 @@ class ExpandedCard extends StatelessWidget {
   static double widthFor({
     required double column,
     required bool singleSide,
-    required double viewportWidth,
+    required bool spansMax,
   }) {
     if (singleSide) {
       return cardWidth(column, max: threadExpandedCardMax, singleSide: true);
     }
-    final centred = threadExpandedCardWidth(viewportWidth);
-    if (centred >= threadExpandedCardMax - 1) {
-      return threadExpandedCardMax;
-    }
+    if (spansMax) return threadExpandedCardMax;
     return cardWidth(column, max: threadExpandedCardMax, singleSide: false);
   }
 
@@ -48,6 +45,7 @@ class ExpandedCard extends StatelessWidget {
     final card = CardSlot(
       width: width,
       child: Container(
+        key: const Key('thread-expanded-card'),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: albumPaleRose, borderRadius: radius),
         foregroundDecoration: BoxDecoration(
@@ -149,9 +147,18 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _date(story),
-          if (title.isNotEmpty) ...[_gap(threadDateGap), _title(title)],
-          if (excerpt.isNotEmpty) ...[_gap(threadDateGap), _excerpt(excerpt)],
-          if (_hasChips(story)) ...[_gap(threadBeforeDivider), _chips(story)],
+          if (title.isNotEmpty) ...[
+            const SizedBox(height: threadDateGap),
+            _title(title),
+          ],
+          if (excerpt.isNotEmpty) ...[
+            const SizedBox(height: threadDateGap),
+            _excerpt(excerpt),
+          ],
+          if (_hasChips(story)) ...[
+            const SizedBox(height: threadBeforeDivider),
+            _chips(story),
+          ],
         ],
       ),
     );
@@ -234,8 +241,6 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
     );
   }
 }
-
-Widget _gap(double height) => SizedBox(height: height);
 
 bool _hasChips(Story story) {
   final place = story.placeLabel?.trim() ?? '';

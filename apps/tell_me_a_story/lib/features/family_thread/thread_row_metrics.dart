@@ -24,7 +24,6 @@ const threadBrowseCardMin = 280.0;
 const threadBrowseCardMax = 360.0;
 const threadCompactCardMin = 280.0;
 const threadCompactCardMax = 400.0;
-const threadExpandedCardMin = 320.0;
 const threadExpandedCardMax = 560.0;
 const threadExpandedWidthInset = 48.0;
 const threadAreaCap = 48.0;
@@ -92,15 +91,14 @@ double threadContentColumn(double width) {
       : threadSideColumn(width);
 }
 
-/// Read expanded card width on wide layouts (UX §2.4 Q7): centred over the band.
-double threadExpandedCardWidth(double viewportWidth) {
-  if (threadLayoutMode(viewportWidth) == ThreadLayoutMode.singleSide) {
-    return threadSingleSideColumn(viewportWidth);
+/// True when the alternating layout can centre a max-width expanded card (UX §2.4 Q7).
+bool threadExpandedSpansMax(double threadWidth) {
+  if (threadLayoutMode(threadWidth) == ThreadLayoutMode.singleSide) {
+    return false;
   }
-  final span =
-      threadSideColumn(viewportWidth) +
-      threadBandLane +
-      threadSideGap -
-      threadExpandedWidthInset;
-  return span.clamp(threadExpandedCardMin, threadExpandedCardMax);
+  return threadSideColumn(threadWidth) +
+          threadBandLane +
+          threadSideGap -
+          threadExpandedWidthInset >=
+      threadExpandedCardMax;
 }

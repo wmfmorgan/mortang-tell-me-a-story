@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1112,22 +1113,14 @@ bool _isCentred(WidgetTester tester, String text) {
 Finder _expandedCardOf(String title) {
   return find.descendant(
     of: find.widgetWithText(ThreadBeatTile, title),
-    matching: find.byWidgetPredicate((widget) {
-      if (widget is! Container) return false;
-      final decoration = widget.decoration;
-      return decoration is BoxDecoration && decoration.color == albumPaleRose;
-    }),
+    matching: find.byKey(const Key('thread-expanded-card')),
   );
 }
 
 Finder _compactCardOf(String title) {
   return find.descendant(
     of: find.widgetWithText(ThreadBeatTile, title),
-    matching: find.byWidgetPredicate((widget) {
-      if (widget is! Container) return false;
-      final decoration = widget.decoration;
-      return decoration is BoxDecoration && decoration.color == albumParchment;
-    }),
+    matching: find.byKey(const Key('thread-compact-card')),
   );
 }
 

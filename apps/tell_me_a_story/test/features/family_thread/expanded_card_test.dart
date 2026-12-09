@@ -18,36 +18,6 @@ import '../../support/quiet_gateways.dart';
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('expanded card is 560 wide on a 1280 viewport', (tester) async {
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.binding.setSurfaceSize(const Size(1280, 900));
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: albumTheme(),
-        home: MediaQuery(
-          data: const MediaQueryData(size: Size(1280, 900)),
-          child: Scaffold(
-            body: Center(
-              child: StoryCard(
-                story: _story('s', 1996, 'Picnic', photo: 'a.jpg'),
-                ink: albumInk,
-                columnWidth: 562,
-                areaHeight: 900,
-                semanticsLabel: 'card',
-                showBody: true,
-                onOpen: () {},
-                photos: _Photos.new,
-                cache: ThreadPhotoCache(),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(StoryCard)).width, closeTo(560, 1));
-  });
-
   testWidgets('focused card shows the photo, excerpt, and opens the story', (
     tester,
   ) async {
@@ -115,6 +85,9 @@ void main() {
     final open = tester.getSize(find.byKey(const Key('open-story')));
     expect(open.height, greaterThanOrEqualTo(44));
     expect(open.width, greaterThanOrEqualTo(44));
+    final target = tester.getSize(find.byKey(const Key('open-story-ring')));
+    expect(target.height, greaterThanOrEqualTo(48));
+    expect(target.width, greaterThanOrEqualTo(48));
   });
 
   testWidgets('landmark row clears the focused ring by at least 8', (

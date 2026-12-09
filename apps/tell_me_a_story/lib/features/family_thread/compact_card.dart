@@ -51,6 +51,7 @@ class CompactCard extends StatelessWidget {
     return CardSlot(
       width: width,
       child: Container(
+        key: const Key('thread-compact-card'),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: albumParchment, borderRadius: radius),
         foregroundDecoration: BoxDecoration(
