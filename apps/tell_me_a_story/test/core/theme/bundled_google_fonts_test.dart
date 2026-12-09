@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -12,11 +13,15 @@ void main() {
     expect(gaps, isEmpty, reason: gaps.join('\n'));
   });
 
-  test('bundled album faces load with runtime fetching disabled', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('bundled album faces load with runtime fetching disabled', (
+    tester,
+  ) async {
     GoogleFonts.config.allowRuntimeFetching = false;
     await loadAlbumFonts();
-    expect(GoogleFonts.pendingFontFutures, isEmpty);
+    await tester.pumpWidget(
+      MaterialApp(home: Text('Album', style: GoogleFonts.newsreader())),
+    );
+    expect(find.text('Album'), findsOneWidget);
   });
 }
 

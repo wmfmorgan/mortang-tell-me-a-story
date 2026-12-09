@@ -12,7 +12,10 @@ void registerBundledFontLicenses() {
 }
 
 const _bundledFontLicenseAssets = <({List<String> families, String assetPath})>[
-  (families: ['Newsreader'], assetPath: 'assets/google_fonts/OFL-Newsreader.txt'),
+  (
+    families: ['Newsreader'],
+    assetPath: 'assets/google_fonts/OFL-Newsreader.txt',
+  ),
   (families: ['Literata'], assetPath: 'assets/google_fonts/OFL-Literata.txt'),
   (
     families: ['Source Sans 3', 'SourceSans3'],
