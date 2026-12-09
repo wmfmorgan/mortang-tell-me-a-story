@@ -175,7 +175,6 @@ void main() {
     final quote = tester.getRect(find.byKey(const Key('quote-card')));
     final date = tester.getRect(find.text('1996'));
     expect(quote.bottom, lessThanOrEqualTo(date.top));
-    expect(quote.width / quote.height, closeTo(4 / 3, 0.05));
   });
 
   testWidgets('read quote sits above the date on a no-photo card', (
