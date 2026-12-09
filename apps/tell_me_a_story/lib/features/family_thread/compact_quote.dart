@@ -26,11 +26,24 @@ class CompactQuote extends StatelessWidget {
               child: Text('“', style: _compactQuoteMark),
             ),
             Expanded(
-              child: Text(
-                line,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: _compactQuoteLine,
+              child: Stack(
+                children: [
+                  ExcludeSemantics(
+                    child: Text(
+                      'A\nA',
+                      maxLines: 2,
+                      style: _compactQuoteLine.copyWith(
+                        color: albumParchmentClear,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    line,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: _compactQuoteLine,
+                  ),
+                ],
               ),
             ),
           ],

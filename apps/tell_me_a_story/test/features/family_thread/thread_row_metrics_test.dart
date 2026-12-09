@@ -18,4 +18,10 @@ void main() {
     expect(threadLayoutMode(720), ThreadLayoutMode.alternating);
     expect(threadLayoutMode(719), ThreadLayoutMode.singleSide);
   });
+
+  test('expanded card spans max at 1280 and not on a phone column', () {
+    expect(threadExpandedSpansMax(1280), isTrue);
+    expect(threadExpandedSpansMax(390), isFalse);
+    expect(threadExpandedSpansMax(720), isFalse);
+  });
 }

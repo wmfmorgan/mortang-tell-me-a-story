@@ -58,7 +58,8 @@ class QuoteCard extends StatelessWidget {
       line,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodyMedium,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(fontSize: threadCompactQuote, fontStyle: FontStyle.italic),
     );
   }
 }

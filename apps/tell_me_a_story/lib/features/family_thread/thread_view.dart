@@ -27,6 +27,7 @@ import 'thread_row_metrics.dart'
         threadLandmarkFont,
         threadOuterMargin,
         threadPhoneTail,
+        threadExpandedSpansMax,
         threadSideColumn,
         threadSideGap;
 import 'thread_rows.dart';
@@ -432,8 +433,13 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     );
   }
 
+  double _threadWidth = 0;
+  double _threadHeight = 0;
+
   Widget _list(double height, double width) {
     if (_rows.rows.isEmpty) return const SizedBox.shrink();
+    _threadWidth = width;
+    _threadHeight = height;
     final phone = width < threadPhoneBreakpoint;
     final anchor = _rows.rowOfBeat(_anchorIndex);
     return Semantics(
@@ -871,18 +877,16 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     required Widget band,
   }) {
     final side = _pinnedSideIndex(beat, beatIndex);
-    final row = _BeatRow(
+    final tile = _tile(
+      beat,
+      beatIndex,
+      columnWidth,
       phone: phone,
-      index: side,
-      tile: _tile(
-        beat,
-        beatIndex,
-        columnWidth,
-        phone: phone,
-        bandOnLeft: !_tileOnLeft(side, phone: phone),
-      ),
-      band: band,
+      bandOnLeft: !_tileOnLeft(side, phone: phone),
     );
+    final row = _centreRead(beat, beatIndex, phone: phone)
+        ? _CentredReadRow(tile: tile, band: band)
+        : _BeatRow(phone: phone, index: side, tile: tile, band: band);
     return KeyedSubtree(
       key: ValueKey(_beatId(beat)),
       child: ThreadSettleSize(
@@ -891,6 +895,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         child: row,
       ),
     );
+  }
+
+  bool _centreRead(ThreadBeat beat, int beatIndex, {required bool phone}) {
+    return widget.density == FamilyThreadDensity.read &&
+        !phone &&
+        threadExpandedSpansMax(_threadWidth) &&
+        beatIndex == _focusIndex &&
+        beat is StoryBeat;
   }
 
   int _pinnedSideIndex(ThreadBeat beat, int beatIndex) {
@@ -1073,6 +1085,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       phone: phone,
       bandOnLeft: bandOnLeft,
       columnWidth: columnWidth,
+      threadWidth: _threadWidth,
+      areaHeight: _threadHeight,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),
       ringToken: widget.ringToken,
@@ -1155,6 +1169,30 @@ int _beatSortKey(ThreadBeat beat) {
     YearBeat(:final year) => year,
     StoryBeat(:final story) => story.publishedStart.millisecondsSinceEpoch,
   };
+}
+
+class _CentredReadRow extends StatelessWidget {
+  const _CentredReadRow({required this.tile, required this.band});
+
+  final Widget tile;
+  final Widget band;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(top: 0, bottom: 0, child: band),
+              tile,
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _BeatRow extends StatelessWidget {

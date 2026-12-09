@@ -24,6 +24,8 @@ class ThreadBeatTile extends StatelessWidget {
     required this.focusStoryId,
     required this.columnWidth,
     this.phone = false,
+    this.threadWidth = 0,
+    this.areaHeight = 0,
     this.bandOnLeft = true,
     this.distance = 0,
     this.ringToken = 0,
@@ -44,6 +46,10 @@ class ThreadBeatTile extends StatelessWidget {
 
   /// Phone column: the card fills from 72 to 16 short of the right edge.
   final bool phone;
+
+  final double threadWidth;
+
+  final double areaHeight;
 
   /// Medallion sits on the band side of an unfocused Browse row.
   final bool bandOnLeft;
@@ -68,7 +74,7 @@ class ThreadBeatTile extends StatelessWidget {
       );
     }
     final ink = distance >= 2 ? albumInkDim : albumInk;
-    final ringOut = _browseFocus ? -threadStitchRingOutset : 0.0;
+    final ringOut = _browseFocus || _readFocus ? -threadStitchRingOutset : 0.0;
     final child = Stack(
       fit: StackFit.loose,
       clipBehavior: Clip.none,
@@ -84,12 +90,20 @@ class ThreadBeatTile extends StatelessWidget {
           ),
       ],
     );
-    if (!_browseFocus) return child;
+    if (_browseFocus) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: threadBrowseFocusPad / 2),
+        child: child,
+      );
+    }
+    if (!_readFocus) return child;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: threadBrowseFocusPad / 2),
+      padding: const EdgeInsets.symmetric(vertical: threadExpandedLead),
       child: child,
     );
   }
+
+  bool get _readFocus => distance == 0 && beat is StoryBeat;
 
   bool get _browseFocus {
     if (distance != 0) return false;
@@ -116,6 +130,8 @@ class ThreadBeatTile extends StatelessWidget {
         story: story,
         columnWidth: columnWidth,
         phone: phone,
+        threadWidth: threadWidth,
+        areaHeight: areaHeight,
         ink: ink,
         semanticsLabel: _label(),
         showBody: true,

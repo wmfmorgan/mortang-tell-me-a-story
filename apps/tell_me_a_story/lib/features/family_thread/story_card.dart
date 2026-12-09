@@ -18,6 +18,8 @@ import 'quote_card.dart';
 import 'thread_photo_cache.dart';
 import 'thread_row_metrics.dart';
 
+part 'expanded_card.dart';
+
 class StoryCard extends StatefulWidget {
   const StoryCard({
     super.key,
@@ -26,6 +28,8 @@ class StoryCard extends StatefulWidget {
     required this.columnWidth,
     required this.semanticsLabel,
     this.phone = false,
+    this.threadWidth = 0,
+    this.areaHeight = 0,
     this.moreLabel,
     this.showBody = false,
     this.onYear,
@@ -44,6 +48,11 @@ class StoryCard extends StatefulWidget {
 
   /// Single-side column. Browse then uses the full column instead of the 280 to 360 clamp.
   final bool phone;
+
+  /// Laid-out thread width (same source as [areaHeight] for read layout).
+  final double threadWidth;
+
+  final double areaHeight;
   final String semanticsLabel;
   final String? moreLabel;
   final bool showBody;
@@ -63,7 +72,7 @@ enum _CardArt { none, cover, fan }
 /// Browse row height when the card is not given a finite height.
 const _fallbackRowHeight = 64.0;
 
-/// Gap between the card and the side of its column.
+// ignore: unused_element // Sideways layout deletion follow-up PR.
 const _cardEdgePad = 4.0;
 
 /// Width kept for the date and title when Open story is absent.
@@ -82,6 +91,8 @@ class _StoryCardState extends State<StoryCard> {
   Color get ink => widget.ink;
   double get columnWidth => widget.columnWidth;
   bool get phone => widget.phone;
+  double get threadWidth => widget.threadWidth;
+  double get areaHeight => widget.areaHeight;
   String get semanticsLabel => widget.semanticsLabel;
   String? get moreLabel => widget.moreLabel;
   bool get showBody => widget.showBody;
@@ -100,11 +111,21 @@ class _StoryCardState extends State<StoryCard> {
   @override
   Widget build(BuildContext context) {
     if (!showBody) return _browse(context);
-    if (phone) return _phoneCard(context, math.max(0.0, columnWidth));
-    final width = math.max(0.0, columnWidth - _cardEdgePad);
-    return Padding(
-      padding: const EdgeInsets.only(right: _cardEdgePad),
-      child: _row(context, BoxConstraints(maxWidth: width)),
+    return ExpandedCard(
+      story: story,
+      ink: ink,
+      width: ExpandedCard.widthFor(
+        column: columnWidth,
+        singleSide: phone,
+        spansMax: threadExpandedSpansMax(threadWidth),
+      ),
+      singleSide: phone,
+      areaHeight: areaHeight,
+      semanticsLabel: semanticsLabel,
+      onCard: onCard,
+      onOpen: onOpen,
+      photos: photos,
+      cache: cache,
     );
   }
 
@@ -284,6 +305,7 @@ class _StoryCardState extends State<StoryCard> {
     );
   }
 
+  // ignore: unused_element // Sideways layout deletion follow-up PR.
   Widget _phoneCard(BuildContext context, double width) {
     if (story.photoPaths.isEmpty) {
       return SizedBox(width: width, child: _readQuote(context));
@@ -302,6 +324,7 @@ class _StoryCardState extends State<StoryCard> {
     );
   }
 
+  // ignore: unused_element // Sideways layout deletion follow-up PR.
   Widget _row(BuildContext context, BoxConstraints constraints) {
     if (story.photoPaths.isEmpty) return _readQuote(context);
     final slot = _slot(constraints);
@@ -493,10 +516,15 @@ String? _detail(Story story) {
 }
 
 class _OpenStoryButton extends StatefulWidget {
-  const _OpenStoryButton({required this.onPressed, this.arrow = false});
+  const _OpenStoryButton({
+    required this.onPressed,
+    this.arrow = false,
+    this.filled = false,
+  });
 
   final VoidCallback onPressed;
   final bool arrow;
+  final bool filled;
 
   @override
   State<_OpenStoryButton> createState() => _OpenStoryButtonState();
@@ -523,6 +551,7 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
   @override
   Widget build(BuildContext context) {
     final ring = _node.hasFocus;
+    final filled = widget.filled;
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -531,7 +560,7 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
         key: const Key('open-story-ring'),
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(albumCardRadius),
+          borderRadius: BorderRadius.circular(filled ? 24 : albumCardRadius),
           border: Border.all(
             color: ring ? albumTerracotta : albumBackdropClear,
             width: 2,
@@ -542,10 +571,18 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
           focusNode: _node,
           onPressed: widget.onPressed,
           style: TextButton.styleFrom(
+            backgroundColor: filled ? albumTerracotta : null,
+            foregroundColor: filled ? albumParchment : albumTerracotta,
             minimumSize: const Size(44, 44),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            foregroundColor: albumTerracotta,
+            tapTargetSize: MaterialTapTargetSize.padded,
+            padding: EdgeInsets.symmetric(horizontal: filled ? 20 : 8),
+            shape: filled ? const StadiumBorder() : null,
+            textStyle: filled
+                ? GoogleFonts.sourceSans3(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  )
+                : null,
           ),
           child: widget.arrow
               ? const _OpenStoryLabel()
