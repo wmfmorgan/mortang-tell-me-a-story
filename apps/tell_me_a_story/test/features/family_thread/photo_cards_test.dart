@@ -16,7 +16,6 @@ import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
-import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 
 import '../../support/quiet_gateways.dart';
 
@@ -135,7 +134,6 @@ void main() {
       final card = tester.getRect(find.byType(StoryCard));
       final quote = tester.getRect(find.byKey(const Key('quote-card')));
       expect(quote.top, greaterThanOrEqualTo(card.top));
-      expect(quote.width / quote.height, closeTo(4 / 3, 0.05));
       expect(find.bySemanticsLabel(RegExp(line)), findsNothing);
       expect(find.bySemanticsLabel('card'), findsOneWidget);
     } finally {

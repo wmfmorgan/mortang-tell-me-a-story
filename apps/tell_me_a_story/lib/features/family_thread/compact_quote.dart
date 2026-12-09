@@ -28,7 +28,15 @@ class CompactQuote extends StatelessWidget {
             Expanded(
               child: Stack(
                 children: [
-                  const _QuoteLines(),
+                  ExcludeSemantics(
+                    child: Text(
+                      'A\nA',
+                      maxLines: 2,
+                      style: _compactQuoteLine.copyWith(
+                        color: albumParchmentClear,
+                      ),
+                    ),
+                  ),
                   Text(
                     line,
                     maxLines: 2,
@@ -51,21 +59,6 @@ final _compactQuoteMark = GoogleFonts.newsreader(
   height: 1,
   fontWeight: FontWeight.w600,
 );
-
-class _QuoteLines extends StatelessWidget {
-  const _QuoteLines();
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Text(
-        'A\nA',
-        maxLines: 2,
-        style: _compactQuoteLine.copyWith(color: albumParchmentClear),
-      ),
-    );
-  }
-}
 
 final _compactQuoteLine = GoogleFonts.literata(
   color: albumInk,

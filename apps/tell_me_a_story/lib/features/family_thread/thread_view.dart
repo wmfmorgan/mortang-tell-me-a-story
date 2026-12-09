@@ -1084,7 +1084,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       phone: phone,
       bandOnLeft: bandOnLeft,
       columnWidth: columnWidth,
-      areaWidth: _threadWidth,
       areaHeight: _threadHeight,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),
@@ -1279,9 +1278,7 @@ class _LandmarkRow extends StatelessWidget {
     final label = _LandmarkLabel(decade);
     final leading = phone
         ? const SizedBox(width: _phoneLeadWidth)
-        : Expanded(
-            child: _landmarkSide(label, show: !contentOnLeft, atEnd: false),
-          );
+        : Expanded(child: contentOnLeft ? const SizedBox.shrink() : label);
     final trailing = phone
         ? Expanded(
             child: Padding(
@@ -1289,9 +1286,7 @@ class _LandmarkRow extends StatelessWidget {
               child: Align(alignment: Alignment.centerLeft, child: label),
             ),
           )
-        : Expanded(
-            child: _landmarkSide(label, show: contentOnLeft, atEnd: true),
-          );
+        : Expanded(child: contentOnLeft ? label : const SizedBox.shrink());
     return SizedBox(
       height: threadLandmarkRowExtent,
       child: Row(
@@ -1300,17 +1295,6 @@ class _LandmarkRow extends StatelessWidget {
       ),
     );
   }
-}
-
-Widget _landmarkSide(Widget label, {required bool show, required bool atEnd}) {
-  if (!show) return const SizedBox.shrink();
-  return Padding(
-    padding: EdgeInsets.only(
-      left: atEnd ? 0 : threadOuterMargin,
-      right: atEnd ? threadOuterMargin : 0,
-    ),
-    child: label,
-  );
 }
 
 class _LandmarkLabel extends StatelessWidget {

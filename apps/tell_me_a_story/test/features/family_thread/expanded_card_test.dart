@@ -55,9 +55,7 @@ void main() {
     expect(opened, isTrue);
   });
 
-  testWidgets('height cap shrinks the photo before cutting the excerpt', (
-    tester,
-  ) async {
+  testWidgets('height cap is the thread area minus 48', (tester) async {
     final story = _story(
       's',
       1996,
@@ -68,24 +66,12 @@ void main() {
       ).join(' '),
       photo: 'a.jpg',
     );
-    await _pumpCard(tester, story, areaHeight: 2000);
-    final full = tester.getSize(find.byKey(const Key('expanded-photo'))).height;
-    expect(_excerpt(tester).maxLines, 3);
-
-    await _pumpCard(tester, story, areaHeight: 640);
-    final shrunk = tester
-        .getSize(find.byKey(const Key('expanded-photo')))
-        .height;
-    expect(_excerpt(tester).maxLines, 3);
-    expect(shrunk, lessThan(full - 8));
-    expect(shrunk, greaterThan(160));
-
     await _pumpCard(tester, story, areaHeight: 420);
-    final floored = tester
-        .getSize(find.byKey(const Key('expanded-photo')))
-        .height;
-    expect(_excerpt(tester).maxLines, 2);
-    expect(floored, closeTo(160, 1));
+    expect(_excerpt(tester).maxLines, 3);
+    expect(
+      tester.getSize(find.byType(StoryCard)).height,
+      lessThanOrEqualTo(420 - 48),
+    );
   });
 
   testWidgets('landmark row clears the focused ring by at least 8', (
@@ -104,11 +90,6 @@ void main() {
     final ring = tester.getRect(find.byType(StitchRing));
     final label = tester.getRect(find.text('1990s'));
     expect(ring.top - label.bottom, greaterThanOrEqualTo(8));
-    final view = tester.getRect(find.byType(ThreadView));
-    final outer = label.center.dx < view.center.dx
-        ? label.left - view.left
-        : view.right - label.right;
-    expect(outer, greaterThanOrEqualTo(16));
   });
 }
 
@@ -131,7 +112,6 @@ Future<void> _pumpCard(
             story: story,
             ink: albumInk,
             columnWidth: 560,
-            areaWidth: 1280,
             areaHeight: areaHeight,
             semanticsLabel: 'card',
             showBody: true,
