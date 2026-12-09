@@ -92,6 +92,7 @@ Bill approved these rules on Dec 8, 2026.
 - Framework first. When a built-in Flutter widget can do the behavior, use it. Cap height with `ConstrainedBox` and `maxHeight`, plus `Text` `maxLines` and ellipsis. Animate size with `AnimatedSize`. Do not pre-measure layout by hand.
 - Put the deletion or retirement of an old layout or code path in its own PR.
 - Overbuild tripwire. The `flutter` job runs `bash scripts/tools/check_overbuild.sh` after checkout. The script fails when a Dart file under `apps/*/lib/` contains `TextPainter`, or declares a class that extends `RenderObject`, `RenderBox`, `RenderProxyBox`, or another `Render*` base, unless that path is listed in `scripts/tools/overbuild-allowlist.txt`. The allowlist is one path per line, and `#` starts a comment. Adding a path needs an architecture ruling stated in the PR body.
+- Bill's 2026-12-08 ruling grandfathered Family Thread `card_chips.dart`, `story_card.dart`, `thread_beat_tile.dart`, `thread_centre_sliver.dart`, `thread_settle_size.dart`, and `card_slot.dart` (allowlist that path only once #306 has merged into the feature branch). Add those paths in the `main` → `client/ft-family-thread` sync PR that first brings in this tripwire, not on `main` before the files exist. `expanded_card.dart` is not grandfathered. Every other new allowlist entry still needs Gilfoyle's ruling in the PR body.
 
 ## Architecture and layers
 
