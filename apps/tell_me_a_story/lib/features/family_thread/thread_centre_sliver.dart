@@ -13,6 +13,7 @@ class ThreadCentreSliver extends SingleChildRenderObjectWidget {
     required this.generation,
     required this.focused,
     required this.deltas,
+    required this.alignOversizeTop,
     required Widget super.child,
   });
 
@@ -24,9 +25,17 @@ class ThreadCentreSliver extends SingleChildRenderObjectWidget {
 
   final bool deltas;
 
+  /// When true, a row taller than the viewport top-aligns instead of centring.
+  final bool alignOversizeTop;
+
   @override
   RenderObject createRenderObject(BuildContext context) {
-    return _RenderThreadCentreSliver(generation, focused, deltas);
+    return _RenderThreadCentreSliver(
+      generation,
+      focused,
+      deltas,
+      alignOversizeTop,
+    );
   }
 
   @override
@@ -37,19 +46,32 @@ class ThreadCentreSliver extends SingleChildRenderObjectWidget {
     renderObject
       ..generation = generation
       ..focused = focused
-      ..deltas = deltas;
+      ..deltas = deltas
+      ..alignOversizeTop = alignOversizeTop;
   }
 }
 
 class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
-  _RenderThreadCentreSliver(this._generation, this._focused, this._deltas);
+  _RenderThreadCentreSliver(
+    this._generation,
+    this._focused,
+    this._deltas,
+    this._alignOversizeTop,
+  );
 
   int _generation;
   int _appliedGeneration = -1;
   double _appliedHalf = 0;
   bool _focused;
   bool _deltas;
+  bool _alignOversizeTop;
   var _suppress = false;
+
+  set alignOversizeTop(bool value) {
+    if (_alignOversizeTop == value) return;
+    _alignOversizeTop = value;
+    markNeedsLayout();
+  }
 
   set deltas(bool value) {
     if (_deltas == value) return;
@@ -81,7 +103,8 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
     final constraints = this.constraints;
     box.layout(constraints.asBoxConstraints(), parentUsesSize: true);
     final extent = box.size.height;
-    final correction = _takeCorrection(extent);
+    final viewport = constraints.viewportMainAxisExtent;
+    final correction = _takeCorrection(extent, viewport);
     if (correction != null) {
       geometry = SliverGeometry(scrollOffsetCorrection: correction);
       return;
@@ -101,23 +124,34 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
     setChildParentData(box, constraints, geometry!);
   }
 
-  double? _takeCorrection(double extent) {
+  double? _takeCorrection(double extent, double viewport) {
     if (!_focused) return null;
-    final half = extent / 2;
+    final target = _scrollCorrection(extent, viewport, _alignOversizeTop);
     if (_generation != _appliedGeneration) {
       _appliedGeneration = _generation;
-      _appliedHalf = half;
+      _appliedHalf = target;
       _suppress = false;
-      if (half == 0) return null;
-      return half;
+      if (target == 0) return null;
+      return target;
     }
     if (_suppress || !_deltas) {
-      _appliedHalf = half;
+      _appliedHalf = target;
       return null;
     }
-    final delta = half - _appliedHalf;
+    final delta = target - _appliedHalf;
     if (delta.abs() < threadPixelEpsilon) return null;
-    _appliedHalf = half;
+    _appliedHalf = target;
     return delta;
+  }
+
+  /// Centres short rows; lifts tall rows so the top stays in the viewport.
+  static double _scrollCorrection(
+    double extent,
+    double viewport,
+    bool alignOversizeTop,
+  ) {
+    final half = extent / 2;
+    if (!alignOversizeTop || extent <= viewport) return half;
+    return half - (extent - viewport) / 2;
   }
 }

@@ -504,6 +504,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         generation: _centreGeneration,
         focused: _anchorIndex == _focusIndex,
         deltas: _centreDeltas,
+        alignOversizeTop: widget.density == FamilyThreadDensity.read,
         child: _rowAt(anchor, phone: phone, columnWidth: columnWidth),
       ),
       if (anchor < last)

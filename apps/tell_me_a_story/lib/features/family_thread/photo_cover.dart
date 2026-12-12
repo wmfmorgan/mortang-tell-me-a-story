@@ -9,6 +9,7 @@ import 'family_thread_copy.dart';
 import 'quote_card.dart';
 import 'thread_photo.dart';
 import 'thread_photo_cache.dart';
+import 'thread_row_metrics.dart';
 
 /// Decode width for the 4:3 cover. A read row is 124pt; 480 covers a 3x screen.
 const _coverDecodePx = 480;
@@ -52,9 +53,12 @@ class PhotoCover extends StatelessWidget {
     Widget child;
     final height = layoutHeight;
     if (height == null) {
-      child = AspectRatio(aspectRatio: 4 / 3, child: print);
+      child = AspectRatio(aspectRatio: threadPhotoAspect, child: print);
     } else {
-      final width = math.min(maxWidth ?? height * 4 / 3, height * 4 / 3);
+      final width = math.min(
+        maxWidth ?? height * threadPhotoAspect,
+        height * threadPhotoAspect,
+      );
       child = SizedBox(
         height: height,
         width: maxWidth,

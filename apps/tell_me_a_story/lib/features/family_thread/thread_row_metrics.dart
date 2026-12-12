@@ -36,7 +36,7 @@ const threadReadCentreMinWidth =
     threadDesktopCheckWidth - threadSidebarWidth - threadScrubberExtent;
 const threadExpandedCardMax = 560.0;
 const threadExpandedWidthInset = 48.0;
-const threadAreaCap = 48.0;
+const threadPhotoAspect = 4 / 3;
 const threadBrowseFocusPad = 32.0;
 const threadStitchRingOutset = 6.0;
 const threadCompactRowPad = 24.0;

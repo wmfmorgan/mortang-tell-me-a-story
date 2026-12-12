@@ -75,8 +75,8 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
     setState(() => _coverQuote = showing);
   }
 
-  double get _artHeight {
-    final natural = widget.contentWidth * 3 / 4;
+  double get _photoCapHeight {
+    final natural = widget.contentWidth / threadPhotoAspect;
     if (card.areaHeight <= 0) return natural;
     return math.min(natural, card.areaHeight * threadPhotoCapFraction);
   }
@@ -91,12 +91,11 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
     final excerpt = quote && QuoteCard.remainder(body).isEmpty ? '' : body;
     final line = QuoteCard.firstLine(body);
     final showArt = !noPhoto || line.isNotEmpty;
-    final artHeight = _artHeight;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showArt) _art(story, line, artHeight),
+        if (showArt) _art(story, line),
         if (showArt) const SizedBox(height: threadAfterPhoto),
         threadTap(_facts(story, excerpt), card.onCard),
         const SizedBox(height: threadBeforeDivider),
@@ -106,11 +105,11 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
     );
   }
 
-  Widget _art(Story story, String line, double height) {
+  Widget _art(Story story, String line) {
     final gateway = card.photos;
     final store = card.cache;
     final child = gateway == null || store == null || story.photoPaths.isEmpty
-        ? _quote(line, height)
+        ? _quote(line)
         : story.photoPaths.length == 1
         ? PhotoCover(
             story: story,
@@ -118,21 +117,18 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
             cache: store,
             line: line,
             onQuote: _setCoverQuote,
-            layoutHeight: height,
+            layoutHeight: _photoCapHeight,
             maxWidth: widget.contentWidth,
           )
         : PhotoFan(story: story, photos: gateway, cache: store);
     return KeyedSubtree(key: const Key('expanded-photo'), child: child);
   }
 
-  Widget _quote(String line, double height) {
+  Widget _quote(String line) {
     return ExcludeSemantics(
       child: ColoredBox(
         color: albumParchment,
-        child: SizedBox(
-          height: height,
-          child: QuoteCard(line: line),
-        ),
+        child: QuoteCard(line: line),
       ),
     );
   }

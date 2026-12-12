@@ -8,6 +8,7 @@ import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/family_thread_density.dart';
 import 'package:tell_me_a_story/data/photos_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
+import 'package:tell_me_a_story/features/family_thread/quote_card.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
@@ -55,6 +56,23 @@ void main() {
     await tester.tap(find.byKey(const Key('open-story')));
     await tester.pump();
     expect(opened, isTrue);
+  });
+
+  testWidgets('expanded quote art keeps QuoteCard design height', (
+    tester,
+  ) async {
+    final story = _story(
+      's',
+      1964,
+      'Pine Hollow',
+      body: 'The barn stood through every winter rain.',
+    );
+    await _pumpCard(tester, story, areaHeight: 900);
+    final artHeight = tester
+        .getSize(find.byKey(const Key('expanded-photo')))
+        .height;
+    expect(artHeight, closeTo(QuoteCard.designHeight, 1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('photo height is at most 45% of the thread area', (tester) async {

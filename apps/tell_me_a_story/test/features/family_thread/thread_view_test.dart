@@ -511,7 +511,38 @@ void main() {
         rowId: 'heavy',
         opened: spec.pageHost ? null : () => opened,
       );
+      if (spec.pageHost) {
+        await tester.ensureVisible(find.byKey(const Key('open-story')));
+        await tester.tap(find.byKey(const Key('open-story')));
+        await tester.pump();
+      }
     }
+  });
+
+  testWidgets('tall read card top-aligns when the thread area is shorter', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 600));
+    const heavyTitle =
+        'A long family story title that spans multiple lines in read';
+    await tester.pumpWidget(
+      _pageHost([
+        _story('before', 1985, 'Before'),
+        _heavyReadStory('heavy', 1996, heavyTitle),
+        _story('after', 1994, 'After', body: 'Next row marker.'),
+      ], focusStoryId: 'heavy'),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final view = tester.getRect(find.byType(ThreadView));
+    final card = _cardRect(tester, heavyTitle, _expandedCardOf(heavyTitle));
+    expect(card.top, greaterThanOrEqualTo(view.top - 2));
+    _expectRingWrapsCard(tester, heavyTitle);
+    await tester.ensureVisible(find.byKey(const Key('open-story')));
+    expectOpenStoryButtonSelfHitTarget(tester);
+    await tester.tap(find.byKey(const Key('open-story')));
+    await tester.pump();
   });
 
   testWidgets('read at 660 uses full column not a centred 560 card', (
@@ -1349,7 +1380,7 @@ Future<void> _expectExpandedReadRowFits(
   );
   expect(card.contains(open.center), isTrue);
   expect(open.bottom, lessThanOrEqualTo(card.bottom + 1));
-  expectOpenStoryHitTarget(tester);
+  expectOpenStoryButtonSelfHitTarget(tester);
   final photoHeight = tester
       .getSize(find.byKey(const Key('expanded-photo')))
       .height;

@@ -8,7 +8,8 @@ void expectOpenStoryTarget(WidgetTester tester) {
   expect(size.width, greaterThanOrEqualTo(48));
 }
 
-void expectOpenStoryHitTarget(WidgetTester tester) {
+/// The Open story button's own render box accepts a hit on its center.
+void expectOpenStoryButtonSelfHitTarget(WidgetTester tester) {
   final finder = find.byKey(const Key('open-story'));
   final target = tester.renderObject<RenderBox>(finder);
   final result = BoxHitTestResult();
