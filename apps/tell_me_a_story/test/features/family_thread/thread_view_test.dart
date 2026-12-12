@@ -537,6 +537,7 @@ void main() {
         density: FamilyThreadDensity.read,
         photos: _Photos.new,
         photoCache: ThreadPhotoCache(),
+        onOpen: () {},
       ),
     );
     await tester.pumpAndSettle();
@@ -546,6 +547,13 @@ void main() {
     expect(card.height, greaterThan(view.height));
     expect(card.top, greaterThanOrEqualTo(view.top - 2));
     _expectRingWrapsCard(tester, heavyTitle);
+    final openStory = find.descendant(
+      of: _expandedCardOf(heavyTitle),
+      matching: find.byKey(const Key('open-story')),
+    );
+    await tester.ensureVisible(openStory);
+    expectOpenStoryButtonSelfHitTarget(tester);
+    expectOpenStoryButtonSelfHitTarget(tester);
   });
 
   testWidgets('read at 660 uses full column not a centred 560 card', (

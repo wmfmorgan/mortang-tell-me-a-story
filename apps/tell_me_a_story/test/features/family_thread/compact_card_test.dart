@@ -104,6 +104,15 @@ void main() {
     );
 
     expect(find.byKey(const Key('compact-quote')), findsOneWidget);
+    final placeholder = find.descendant(
+      of: find.byKey(const Key('compact-quote')),
+      matching: find.byWidgetPredicate((widget) {
+        if (widget is! Visibility) return false;
+        final child = widget.child;
+        return child is Text && child.data == 'A\nA';
+      }),
+    );
+    expect(tester.widget<Visibility>(placeholder).visible, isFalse);
     expect(find.text('We saved the loft'), findsOneWidget);
     expect(find.byType(AspectRatio), findsNothing);
     final quote = tester.getRect(find.byKey(const Key('compact-quote')));

@@ -29,6 +29,7 @@ class CompactQuote extends StatelessWidget {
               child: Stack(
                 children: [
                   Visibility.maintain(
+                    visible: false,
                     child: Text('A\nA', maxLines: 2, style: _compactQuoteLine),
                   ),
                   Text(
