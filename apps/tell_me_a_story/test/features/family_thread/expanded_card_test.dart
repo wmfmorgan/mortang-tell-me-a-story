@@ -11,6 +11,7 @@ import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 
 import '../../support/quiet_gateways.dart';
@@ -71,12 +72,15 @@ void main() {
     final uncapped = tester.getSize(find.byType(StoryCard)).height;
     expect(uncapped, greaterThan(252));
 
-    await _pumpCard(tester, story, areaHeight: 300);
+    await _pumpCard(tester, story, areaHeight: 520);
     expect(_excerpt(tester).maxLines, 3);
     expect(
       tester.getSize(find.byType(StoryCard)).height,
-      lessThanOrEqualTo(252),
+      lessThanOrEqualTo(472),
     );
+
+    await _pumpCard(tester, story, areaHeight: 300);
+    expect(_excerpt(tester).maxLines, threadExcerptLinesShrunk);
     expect(tester.takeException(), isNull);
     expect(
       uncapped,

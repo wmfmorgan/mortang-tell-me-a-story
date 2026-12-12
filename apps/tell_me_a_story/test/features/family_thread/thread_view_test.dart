@@ -26,6 +26,7 @@ import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
 
 import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
+import 'open_story_expectations.dart';
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -406,11 +407,12 @@ void main() {
   testWidgets(
     'full-column read expanded card fits the row with photo chips and open story',
     (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       for (final width in [660.0, 800.0, 940.0, 390.0]) {
-        addTearDown(() => tester.binding.setSurfaceSize(null));
         await tester.binding.setSurfaceSize(Size(width, 900));
         const heavyTitle =
             'A long family story title that spans multiple lines in read';
+        var opened = false;
         await tester.pumpWidget(
           _host(
             [
@@ -422,15 +424,69 @@ void main() {
             density: FamilyThreadDensity.read,
             photos: _Photos.new,
             photoCache: ThreadPhotoCache(),
-            onOpen: () {},
+            onOpen: () => opened = true,
             viewport: Size(width, 900),
           ),
         );
         await tester.pumpAndSettle();
-        _expectExpandedReadRowFits(tester, heavyTitle, rowId: 'heavy');
+        await _expectExpandedReadRowFits(
+          tester,
+          heavyTitle,
+          rowId: 'heavy',
+          viewportHeight: 900,
+          opened: () => opened,
+        );
       }
     },
   );
+
+  testWidgets('read heavy photo card respects cap order and photo bounds', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const heavyTitle =
+        'A long family story title that spans multiple lines in read';
+    final cases = <({double width, double height, bool pageHost})>[
+      (width: 800, height: 900, pageHost: false),
+      (width: 940, height: 900, pageHost: false),
+      (width: 1280, height: 700, pageHost: true),
+    ];
+    for (final spec in cases) {
+      await tester.binding.setSurfaceSize(Size(spec.width, spec.height));
+      var opened = false;
+      final stories = [
+        _story('before', 1985, 'Before'),
+        _heavyReadStory('heavy', 1996, heavyTitle),
+        _story('after', 1994, 'After', body: 'Next row marker.'),
+      ];
+      if (spec.pageHost) {
+        await tester.pumpWidget(_pageHost(stories, focusStoryId: 'heavy'));
+      } else {
+        await tester.pumpWidget(
+          _host(
+            stories,
+            focusStoryId: 'heavy',
+            density: FamilyThreadDensity.read,
+            photos: _Photos.new,
+            photoCache: ThreadPhotoCache(),
+            onOpen: () => opened = true,
+            viewport: Size(spec.width, spec.height),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      await _expectExpandedReadRowFits(
+        tester,
+        heavyTitle,
+        rowId: 'heavy',
+        viewportHeight: spec.height,
+        opened: spec.pageHost ? null : () => opened,
+      );
+      if (spec.pageHost) {
+        expect(_excerpt(tester).maxLines, threadExcerptLinesShrunk);
+      }
+    }
+  });
 
   testWidgets('read at 660 uses full column not a centred 560 card', (
     tester,
@@ -1248,11 +1304,17 @@ void _expectCardAboveNeighbor(WidgetTester tester, String above, String below) {
   expect(top.bottom, lessThanOrEqualTo(bottom.top + 1));
 }
 
-void _expectExpandedReadRowFits(
+Text _excerpt(WidgetTester tester) {
+  return tester.widget<Text>(find.byKey(const Key('expanded-excerpt')));
+}
+
+Future<void> _expectExpandedReadRowFits(
   WidgetTester tester,
   String title, {
   required String rowId,
-}) {
+  required double viewportHeight,
+  bool Function()? opened,
+}) async {
   _expectRingWrapsCard(tester, title);
   final card = _cardRect(tester, title, _expandedCardOf(title));
   final row = tester.getRect(find.byKey(ValueKey(rowId)));
@@ -1266,7 +1328,24 @@ void _expectExpandedReadRowFits(
   );
   expect(card.contains(open.center), isTrue);
   expect(open.bottom, lessThanOrEqualTo(card.bottom + 1));
-  expect(tester.hitTestOnBinding(open.center), isNotNull);
+  expectOpenStoryHitTarget(tester);
+  final photoHeight = tester
+      .getSize(find.byKey(const Key('expanded-photo')))
+      .height;
+  expect(photoHeight, greaterThanOrEqualTo(threadPhotoMin - 1));
+  final threadHeight = tester.getSize(find.byType(ThreadView)).height;
+  final photoCap = threadHeight * threadPhotoCapFraction;
+  expect(photoHeight, lessThanOrEqualTo(photoCap + 2));
+  expect(
+    viewportHeight,
+    greaterThan(0),
+  ); // keeps viewport in the signature per spec widths
+  if (opened != null) {
+    expect(opened(), isFalse);
+    await tester.tap(find.byKey(const Key('open-story')));
+    await tester.pump();
+    expect(opened(), isTrue);
+  }
 }
 
 Story _heavyReadStory(String id, int year, String title) => _story(

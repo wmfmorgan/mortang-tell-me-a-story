@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/album_theme.dart';
@@ -19,6 +21,8 @@ class PhotoCover extends StatelessWidget {
     required this.cache,
     required this.line,
     required this.onQuote,
+    this.layoutHeight,
+    this.maxWidth,
   });
 
   final Story story;
@@ -26,29 +30,43 @@ class PhotoCover extends StatelessWidget {
   final ThreadPhotoCache cache;
   final String line;
   final ValueChanged<bool> onQuote;
+  final double? layoutHeight;
+  final double? maxWidth;
 
   @override
   Widget build(BuildContext context) {
     final alt = FamilyThreadCopy.photoAlt(story.title ?? '');
+    final print = ClipRRect(
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(albumCardRadius),
+      ),
+      child: ThreadPhoto(
+        photos: photos(),
+        cache: cache,
+        path: story.photoPaths.first,
+        editVersion: threadPhotoVersion(story, 0),
+        displayPx: _coverDecodePx,
+        fallback: (_) => _CoverQuote(line: line, onQuote: onQuote),
+      ),
+    );
+    Widget child;
+    final height = layoutHeight;
+    if (height == null) {
+      child = AspectRatio(aspectRatio: 4 / 3, child: print);
+    } else {
+      final width = math.min(maxWidth ?? height * 4 / 3, height * 4 / 3);
+      child = SizedBox(
+        height: height,
+        width: maxWidth,
+        child: Center(
+          child: SizedBox(width: width, height: height, child: print),
+        ),
+      );
+    }
     return Semantics(
       label: alt.isEmpty ? null : alt,
       excludeSemantics: true,
-      child: AspectRatio(
-        aspectRatio: 4 / 3,
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(albumCardRadius),
-          ),
-          child: ThreadPhoto(
-            photos: photos(),
-            cache: cache,
-            path: story.photoPaths.first,
-            editVersion: threadPhotoVersion(story, 0),
-            displayPx: _coverDecodePx,
-            fallback: (_) => _CoverQuote(line: line, onQuote: onQuote),
-          ),
-        ),
-      ),
+      child: child,
     );
   }
 }
