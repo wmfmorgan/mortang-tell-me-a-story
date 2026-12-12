@@ -526,23 +526,34 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1280, 600));
     const heavyTitle =
         'A long family story title that spans multiple lines in read';
+    var opened = false;
     await tester.pumpWidget(
-      _pageHost([
-        _story('before', 1985, 'Before'),
-        _heavyReadStory('heavy', 1996, heavyTitle),
-        _story('after', 1994, 'After', body: 'Next row marker.'),
-      ], focusStoryId: 'heavy'),
+      _host(
+        [
+          _story('before', 1985, 'Before'),
+          _heavyReadStory('heavy', 1996, heavyTitle),
+          _story('after', 1994, 'After', body: 'Next row marker.'),
+        ],
+        focusStoryId: 'heavy',
+        density: FamilyThreadDensity.read,
+        photos: _Photos.new,
+        photoCache: ThreadPhotoCache(),
+        onOpen: () => opened = true,
+      ),
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final view = tester.getRect(find.byType(ThreadView));
     final card = _cardRect(tester, heavyTitle, _expandedCardOf(heavyTitle));
+    expect(card.height, greaterThan(view.height));
     expect(card.top, greaterThanOrEqualTo(view.top - 2));
     _expectRingWrapsCard(tester, heavyTitle);
     await tester.ensureVisible(find.byKey(const Key('open-story')));
     expectOpenStoryButtonSelfHitTarget(tester);
+    expect(opened, isFalse);
     await tester.tap(find.byKey(const Key('open-story')));
     await tester.pump();
+    expect(opened, isTrue);
   });
 
   testWidgets('read at 660 uses full column not a centred 560 card', (

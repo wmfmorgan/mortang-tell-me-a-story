@@ -10,6 +10,7 @@ import '../../data/stories_api.dart';
 import '../stories/story_date.dart';
 import 'card_chips.dart';
 import 'card_slot.dart';
+import 'card_styles.dart';
 import 'family_thread_copy.dart';
 import 'photo_cover.dart';
 import 'photo_fan.dart';
@@ -19,7 +20,7 @@ import 'thread_row_metrics.dart';
 
 part 'expanded_card.dart';
 
-class StoryCard extends StatefulWidget {
+class StoryCard extends StatelessWidget {
   const StoryCard({
     super.key,
     required this.story,
@@ -57,26 +58,6 @@ class StoryCard extends StatefulWidget {
   final VoidCallback? onOpen;
   final PhotosGateway Function()? photos;
   final ThreadPhotoCache? cache;
-
-  @override
-  State<StoryCard> createState() => _StoryCardState();
-}
-
-class _StoryCardState extends State<StoryCard> {
-  Story get story => widget.story;
-  Color get ink => widget.ink;
-  double get columnWidth => widget.columnWidth;
-  bool get phone => widget.phone;
-  double get areaHeight => widget.areaHeight;
-  String get semanticsLabel => widget.semanticsLabel;
-  String? get moreLabel => widget.moreLabel;
-  bool get showBody => widget.showBody;
-  VoidCallback? get onYear => widget.onYear;
-  VoidCallback? get onCard => widget.onCard;
-  VoidCallback? get onMore => widget.onMore;
-  VoidCallback? get onOpen => widget.onOpen;
-  PhotosGateway Function()? get photos => widget.photos;
-  ThreadPhotoCache? get cache => widget.cache;
 
   @override
   Widget build(BuildContext context) {

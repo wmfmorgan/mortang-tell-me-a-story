@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,7 +13,7 @@ import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
 
-import '../../support/quiet_gateways.dart';
+import 'read_card_test_support.dart';
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -24,10 +21,10 @@ void main() {
   testWidgets(
     'a photo compact card is a 2:1 strip with date, title, one chip row and a photo count',
     (tester) async {
-      final photos = _Photos();
+      final photos = ReadCardTestPhotos();
       await tester.pumpWidget(
         _tile(
-          _story(
+          readCardStory(
             'picnic',
             1996,
             'Picnic on the hill',
@@ -103,7 +100,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _tile(_story('loft', 1984, 'Harvest', body: 'We saved the loft')),
+      _tile(readCardStory('loft', 1984, 'Harvest', body: 'We saved the loft')),
     );
 
     expect(find.byKey(const Key('compact-quote')), findsOneWidget);
@@ -117,7 +114,7 @@ void main() {
   testWidgets('a no-photo story with an empty body shows no quote mark', (
     tester,
   ) async {
-    await tester.pumpWidget(_tile(_story('bare', 1972, 'Bare')));
+    await tester.pumpWidget(_tile(readCardStory('bare', 1972, 'Bare')));
 
     expect(find.byKey(const Key('compact-quote')), findsNothing);
     expect(find.text('“'), findsNothing);
@@ -134,7 +131,7 @@ void main() {
     bool? tookFocus;
     await tester.pumpWidget(
       _tile(
-        _story('barn', 1990, 'Barn'),
+        readCardStory('barn', 1990, 'Barn'),
         onBeat: ({required bool focused}) => tookFocus = focused,
       ),
     );
@@ -146,10 +143,10 @@ void main() {
   testWidgets('distance fade covers the photo and leaves the title solid', (
     tester,
   ) async {
-    final photos = _Photos();
+    final photos = ReadCardTestPhotos();
     await tester.pumpWidget(
       _tile(
-        _story('picnic', 1996, 'Picnic', paths: const ['a.jpg']),
+        readCardStory('picnic', 1996, 'Picnic', paths: const ['a.jpg']),
         photos: () => photos,
         cache: ThreadPhotoCache(),
         distance: 2,
@@ -163,7 +160,7 @@ void main() {
 
     await tester.pumpWidget(
       _tile(
-        _story('picnic', 1996, 'Picnic', paths: const ['a.jpg']),
+        readCardStory('picnic', 1996, 'Picnic', paths: const ['a.jpg']),
         photos: () => photos,
         cache: ThreadPhotoCache(),
         distance: 1,
@@ -176,7 +173,7 @@ void main() {
 
     await tester.pumpWidget(
       _tile(
-        _story('picnic', 1996, 'Picnic', paths: const ['a.jpg']),
+        readCardStory('picnic', 1996, 'Picnic', paths: const ['a.jpg']),
         photos: () => photos,
         cache: ThreadPhotoCache(),
         distance: 2,
@@ -232,8 +229,8 @@ Widget _thread({required double width}) {
         height: 900,
         child: ThreadView(
           stories: [
-            _story('older', 1984, 'Older'),
-            _story('newer', 1996, 'Newer'),
+            readCardStory('older', 1984, 'Older'),
+            readCardStory('newer', 1996, 'Newer'),
           ],
           focusStoryId: 'newer',
           density: FamilyThreadDensity.read,
@@ -282,35 +279,3 @@ Widget _tile(
   );
 }
 
-Story _story(
-  String id,
-  int year,
-  String title, {
-  String? body,
-  List<String> paths = const [],
-  List<String> people = const [],
-}) {
-  return Story(
-    id: id,
-    familyId: 'family',
-    authorId: 'author',
-    status: StoryStatus.published,
-    timeframeStart: DateTime.utc(year, 6, 1),
-    datePrecision: StoryDatePrecision.year,
-    title: title,
-    body: body,
-    photoPaths: paths,
-    photoEditVersions: [for (final _ in paths) 0],
-    people: [for (final name in people) (id: name, name: name)],
-  );
-}
-
-class _Photos extends QuietPhotos {
-  @override
-  Future<Uint8List> downloadBytes(String storagePath) async => _png;
-}
-
-final _png = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AA'
-  'AAMBAQDJ/pLvAAAAAElFTkSuQmCC',
-);

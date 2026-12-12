@@ -95,7 +95,7 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showArt) _art(story, line),
+        if (showArt) _art(story, line, noPhoto),
         if (showArt) const SizedBox(height: threadAfterPhoto),
         threadTap(_facts(story, excerpt), card.onCard),
         const SizedBox(height: threadBeforeDivider),
@@ -105,10 +105,10 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
     );
   }
 
-  Widget _art(Story story, String line) {
+  Widget _art(Story story, String line, bool noPhoto) {
     final gateway = card.photos;
     final store = card.cache;
-    final child = gateway == null || store == null || story.photoPaths.isEmpty
+    final child = noPhoto
         ? _quote(line)
         : story.photoPaths.length == 1
         ? PhotoCover(

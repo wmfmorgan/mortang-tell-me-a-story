@@ -2,9 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'package:google_fonts/google_fonts.dart';
-
-import '../../core/theme/album_theme.dart';
 import 'thread_row_metrics.dart';
 
 /// Lays the child out at [width] and reports that height.
@@ -71,12 +68,3 @@ double cardWidth(
   if (singleSide || width <= max) return width;
   return max;
 }
-
-TextStyle cardPhotoCountStyle() {
-  return GoogleFonts.sourceSans3(fontSize: threadChipLabel, color: albumInkDim);
-}
-
-const cardDivider = ColoredBox(
-  color: albumPillBorder,
-  child: SizedBox(height: threadDivider),
-);
