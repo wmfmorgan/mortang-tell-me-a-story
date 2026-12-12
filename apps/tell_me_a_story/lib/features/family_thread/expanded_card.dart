@@ -107,7 +107,10 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
 
   Widget _art(Story story, String line, bool noPhoto) {
     if (noPhoto) {
-      return KeyedSubtree(key: const Key('expanded-photo'), child: _quote(line));
+      return KeyedSubtree(
+        key: const Key('expanded-photo'),
+        child: _quote(line),
+      );
     }
     final gateway = card.photos!;
     final store = card.cache!;
