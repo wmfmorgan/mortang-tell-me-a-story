@@ -57,36 +57,24 @@ void main() {
     expect(opened, isTrue);
   });
 
-  testWidgets('height cap is the thread area minus 48', (tester) async {
+  testWidgets('photo height is at most 45% of the thread area', (tester) async {
     final story = _story(
       's',
       1996,
       'Picnic',
-      body: List.filled(
-        12,
-        'The lane was long and the gate was older.',
-      ).join(' '),
+      body: 'Rain on the roof.',
       photo: 'a.jpg',
     );
-    await _pumpCard(tester, story, areaHeight: 2000);
-    final uncapped = tester.getSize(find.byType(StoryCard)).height;
-    expect(uncapped, greaterThan(252));
-
-    await _pumpCard(tester, story, areaHeight: 520);
-    expect(_excerpt(tester).maxLines, 3);
+    const areaHeight = 400.0;
+    await _pumpCard(tester, story, areaHeight: areaHeight);
+    final photoHeight = tester
+        .getSize(find.byKey(const Key('expanded-photo')))
+        .height;
     expect(
-      tester.getSize(find.byType(StoryCard)).height,
-      lessThanOrEqualTo(472),
+      photoHeight,
+      lessThanOrEqualTo(areaHeight * threadPhotoCapFraction + 1),
     );
-
-    await _pumpCard(tester, story, areaHeight: 300);
-    expect(_excerpt(tester).maxLines, threadExcerptLinesShrunk);
     expect(tester.takeException(), isNull);
-    expect(
-      uncapped,
-      greaterThan(tester.getSize(find.byType(StoryCard)).height),
-    );
-
     expectOpenStoryTarget(tester);
   });
 

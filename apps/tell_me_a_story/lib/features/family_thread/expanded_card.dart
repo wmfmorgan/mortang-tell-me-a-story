@@ -38,7 +38,7 @@ class ExpandedCard extends StatelessWidget {
     final pad = singleSide ? threadExpandedPadSingle : threadExpandedPad;
     final radius = BorderRadius.circular(albumCardRadius);
     final contentWidth = (width - pad * 2).clamp(0.0, double.infinity);
-    final card = CardSlot(
+    return CardSlot(
       width: width,
       child: Container(
         key: const Key('thread-expanded-card'),
@@ -52,112 +52,8 @@ class ExpandedCard extends StatelessWidget {
         child: _ExpandedBody(card: this, contentWidth: contentWidth),
       ),
     );
-    final fit = _resolveExpandedFit(
-      story: story,
-      areaHeight: areaHeight,
-      contentWidth: contentWidth,
-      singleSide: singleSide,
-      pad: pad,
-    );
-    if (fit.scrollGrow) return card;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: fit.cardBudget!),
-      child: card,
-    );
   }
 }
-
-class _ExpandedFit {
-  const _ExpandedFit({
-    required this.scrollGrow,
-    required this.excerptLines,
-    required this.photoHeight,
-    this.cardBudget,
-  });
-
-  final bool scrollGrow;
-  final int excerptLines;
-  final double photoHeight;
-  final double? cardBudget;
-}
-
-_ExpandedFit _resolveExpandedFit({
-  required Story story,
-  required double areaHeight,
-  required double contentWidth,
-  required bool singleSide,
-  required double pad,
-}) {
-  final viewportPhotoCap = areaHeight * threadPhotoCapFraction;
-  final naturalPhoto = math.min(contentWidth * 3 / 4, viewportPhotoCap);
-  final hasBudget = areaHeight > threadAreaCap;
-  final budget = hasBudget ? areaHeight - threadAreaCap : null;
-
-  if (budget == null) {
-    return _ExpandedFit(
-      scrollGrow: true,
-      excerptLines: threadExcerptLines,
-      photoHeight: math.max(threadPhotoMin, naturalPhoto),
-    );
-  }
-
-  for (final excerptLines in [threadExcerptLines, threadExcerptLinesShrunk]) {
-    final fixed = _expandedFixedInteriorHeight(
-      story: story,
-      excerptLines: excerptLines,
-      singleSide: singleSide,
-    );
-    final minCard = pad * 2 + fixed + threadAfterPhoto + threadPhotoMin;
-    if (minCard > budget) continue;
-
-    final naturalCard = pad * 2 + fixed + threadAfterPhoto + naturalPhoto;
-    if (naturalCard <= budget) {
-      return _ExpandedFit(
-        scrollGrow: false,
-        excerptLines: excerptLines,
-        photoHeight: naturalPhoto,
-        cardBudget: budget,
-      );
-    }
-    final photoHeight = (budget - pad * 2 - fixed - threadAfterPhoto)
-        .clamp(threadPhotoMin, naturalPhoto)
-        .toDouble();
-    return _ExpandedFit(
-      scrollGrow: false,
-      excerptLines: excerptLines,
-      photoHeight: photoHeight,
-      cardBudget: budget,
-    );
-  }
-  return _ExpandedFit(
-    scrollGrow: true,
-    excerptLines: threadExcerptLinesShrunk,
-    photoHeight: math.max(threadPhotoMin, naturalPhoto),
-  );
-}
-
-double _expandedFixedInteriorHeight({
-  required Story story,
-  required int excerptLines,
-  required bool singleSide,
-}) {
-  final body = story.body?.trim() ?? '';
-  final titleSize = singleSide
-      ? threadExpandedTitleSingle
-      : threadExpandedTitle;
-  var h = threadDateSize * 1.2;
-  h += threadDateGap + titleSize * 1.2 * threadExpandedTitleLines;
-  if (body.isNotEmpty) {
-    h += threadDateGap + excerptLines * threadExcerpt * threadExcerptHeight;
-  }
-  if (_hasChips(story)) {
-    h += threadBeforeDivider + threadChipRow * 2 + 4;
-  }
-  h += threadBeforeDivider + threadDivider + threadFooter;
-  return h;
-}
-
-const threadChipRow = 28.0;
 
 class _ExpandedBody extends StatefulWidget {
   const _ExpandedBody({required this.card, required this.contentWidth});
@@ -179,21 +75,15 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
     setState(() => _coverQuote = showing);
   }
 
-  _ExpandedFit get _fit {
-    final pad = card.singleSide ? threadExpandedPadSingle : threadExpandedPad;
-    return _resolveExpandedFit(
-      story: card.story,
-      areaHeight: card.areaHeight,
-      contentWidth: widget.contentWidth,
-      singleSide: card.singleSide,
-      pad: pad,
-    );
+  double get _artHeight {
+    final natural = widget.contentWidth * 3 / 4;
+    if (card.areaHeight <= 0) return natural;
+    return math.min(natural, card.areaHeight * threadPhotoCapFraction);
   }
 
   @override
   Widget build(BuildContext context) {
     final story = card.story;
-    final fit = _fit;
     final noPhoto =
         card.photos == null || card.cache == null || story.photoPaths.isEmpty;
     final body = story.body?.trim() ?? '';
@@ -201,13 +91,14 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
     final excerpt = quote && QuoteCard.remainder(body).isEmpty ? '' : body;
     final line = QuoteCard.firstLine(body);
     final showArt = !noPhoto || line.isNotEmpty;
+    final artHeight = _artHeight;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showArt) _art(story, line, fit.photoHeight),
+        if (showArt) _art(story, line, artHeight),
         if (showArt) const SizedBox(height: threadAfterPhoto),
-        threadTap(_facts(story, excerpt, fit.excerptLines), card.onCard),
+        threadTap(_facts(story, excerpt), card.onCard),
         const SizedBox(height: threadBeforeDivider),
         cardDivider,
         _footer(story),
@@ -246,7 +137,7 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
     );
   }
 
-  Widget _facts(Story story, String excerpt, int excerptLines) {
+  Widget _facts(Story story, String excerpt) {
     final title = story.title?.trim() ?? '';
     return Semantics(
       label: card.semanticsLabel,
@@ -262,7 +153,7 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
           ],
           if (excerpt.isNotEmpty) ...[
             const SizedBox(height: threadDateGap),
-            _excerpt(excerpt, excerptLines),
+            _excerpt(excerpt),
           ],
           if (_hasChips(story)) ...[
             const SizedBox(height: threadBeforeDivider),
@@ -303,11 +194,11 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
     );
   }
 
-  Widget _excerpt(String excerpt, int maxLines) {
+  Widget _excerpt(String excerpt) {
     return Text(
       excerpt,
       key: const Key('expanded-excerpt'),
-      maxLines: maxLines,
+      maxLines: threadExcerptLines,
       overflow: TextOverflow.ellipsis,
       style: GoogleFonts.literata(
         fontSize: threadExcerpt,

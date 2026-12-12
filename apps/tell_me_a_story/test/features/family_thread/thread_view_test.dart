@@ -429,38 +429,66 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
         await _expectExpandedReadRowFits(
           tester,
           heavyTitle,
           rowId: 'heavy',
-          viewportHeight: 900,
           opened: () => opened,
         );
       }
     },
   );
 
-  testWidgets('read heavy photo card respects cap order and photo bounds', (
+  testWidgets('read heavy photo card fits row with §7.1 photo cap', (
     tester,
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     const heavyTitle =
         'A long family story title that spans multiple lines in read';
-    final cases = <({double width, double height, bool pageHost})>[
-      (width: 800, height: 900, pageHost: false),
-      (width: 940, height: 900, pageHost: false),
-      (width: 1280, height: 700, pageHost: true),
+    final stories = [
+      _story('before', 1985, 'Before'),
+      _heavyReadStory('heavy', 1996, heavyTitle),
+      _story('after', 1994, 'After', body: 'Next row marker.'),
     ];
+    final cases =
+        <({double width, double height, bool pageHost, TextScaler textScaler})>[
+          (
+            width: 800,
+            height: 900,
+            pageHost: false,
+            textScaler: TextScaler.noScaling,
+          ),
+          (
+            width: 940,
+            height: 900,
+            pageHost: false,
+            textScaler: TextScaler.noScaling,
+          ),
+          (
+            width: 1280,
+            height: 700,
+            pageHost: true,
+            textScaler: TextScaler.noScaling,
+          ),
+          (
+            width: 1280,
+            height: 700,
+            pageHost: true,
+            textScaler: const TextScaler.linear(2),
+          ),
+        ];
     for (final spec in cases) {
       await tester.binding.setSurfaceSize(Size(spec.width, spec.height));
       var opened = false;
-      final stories = [
-        _story('before', 1985, 'Before'),
-        _heavyReadStory('heavy', 1996, heavyTitle),
-        _story('after', 1994, 'After', body: 'Next row marker.'),
-      ];
       if (spec.pageHost) {
-        await tester.pumpWidget(_pageHost(stories, focusStoryId: 'heavy'));
+        await tester.pumpWidget(
+          _pageHost(
+            stories,
+            focusStoryId: 'heavy',
+            textScaler: spec.textScaler,
+          ),
+        );
       } else {
         await tester.pumpWidget(
           _host(
@@ -470,21 +498,19 @@ void main() {
             photos: _Photos.new,
             photoCache: ThreadPhotoCache(),
             onOpen: () => opened = true,
+            textScaler: spec.textScaler,
             viewport: Size(spec.width, spec.height),
           ),
         );
       }
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       await _expectExpandedReadRowFits(
         tester,
         heavyTitle,
         rowId: 'heavy',
-        viewportHeight: spec.height,
         opened: spec.pageHost ? null : () => opened,
       );
-      if (spec.pageHost) {
-        expect(_excerpt(tester).maxLines, threadExcerptLinesShrunk);
-      }
     }
   });
 
@@ -1304,15 +1330,10 @@ void _expectCardAboveNeighbor(WidgetTester tester, String above, String below) {
   expect(top.bottom, lessThanOrEqualTo(bottom.top + 1));
 }
 
-Text _excerpt(WidgetTester tester) {
-  return tester.widget<Text>(find.byKey(const Key('expanded-excerpt')));
-}
-
 Future<void> _expectExpandedReadRowFits(
   WidgetTester tester,
   String title, {
   required String rowId,
-  required double viewportHeight,
   bool Function()? opened,
 }) async {
   _expectRingWrapsCard(tester, title);
@@ -1332,14 +1353,9 @@ Future<void> _expectExpandedReadRowFits(
   final photoHeight = tester
       .getSize(find.byKey(const Key('expanded-photo')))
       .height;
-  expect(photoHeight, greaterThanOrEqualTo(threadPhotoMin - 1));
   final threadHeight = tester.getSize(find.byType(ThreadView)).height;
   final photoCap = threadHeight * threadPhotoCapFraction;
   expect(photoHeight, lessThanOrEqualTo(photoCap + 2));
-  expect(
-    viewportHeight,
-    greaterThan(0),
-  ); // keeps viewport in the signature per spec widths
   if (opened != null) {
     expect(opened(), isFalse);
     await tester.tap(find.byKey(const Key('open-story')));
@@ -1465,10 +1481,21 @@ Widget _host(
   );
 }
 
-Widget _pageHost(List<Story> stories, {String? focusStoryId}) {
+Widget _pageHost(
+  List<Story> stories, {
+  String? focusStoryId,
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
   final id = focusStoryId ?? stories.last.id;
   return MaterialApp(
     theme: albumTheme(),
+    builder: (context, child) {
+      final media = MediaQuery.of(context);
+      return MediaQuery(
+        data: media.copyWith(textScaler: textScaler),
+        child: child!,
+      );
+    },
     home: FamilyThreadPage(
       storiesApi: ThreadStories(stories, origin: stories.last),
       photosApi: _Photos(),
