@@ -86,11 +86,7 @@ Widget readCardHost(
     home: Scaffold(
       body: Align(
         alignment: Alignment.topLeft,
-        child: SizedBox(
-          height: height,
-          width: columnWidth,
-          child: card,
-        ),
+        child: SizedBox(height: height, width: columnWidth, child: card),
       ),
     ),
   );
@@ -130,7 +126,6 @@ Future<void> pumpReadStoryCard(
       areaHeight: areaHeight,
       columnWidth: columnWidth,
       height: null,
-      columnWidth: 560,
       photos: ReadCardTestPhotos.new,
       cache: ThreadPhotoCache(),
       onOpen: () {},

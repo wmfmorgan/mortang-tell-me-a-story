@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'thread_row_metrics.dart';
 
 /// Lays the child out at [width] and reports that height.
 ///

@@ -1,11 +1,7 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/photos_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
@@ -157,7 +153,9 @@ void main() {
   testWidgets('read card with no body shows the date and title and no quote', (
     tester,
   ) async {
-    await tester.pumpWidget(readCardHost(readCardStory('s', 1996, 'Picnic'), showBody: true));
+    await tester.pumpWidget(
+      readCardHost(readCardStory('s', 1996, 'Picnic'), showBody: true),
+    );
     expect(find.byKey(const Key('compact-quote')), findsNothing);
     expect(find.text('Picnic'), findsOneWidget);
     expect(find.text('1996'), findsOneWidget);
@@ -182,7 +180,10 @@ void main() {
 
   testWidgets('read quote fills the photo area above the date', (tester) async {
     await tester.pumpWidget(
-      readCardHost(readCardStory('s', 1996, 'Picnic', body: 'Only the roof'), showBody: true),
+      readCardHost(
+        readCardStory('s', 1996, 'Picnic', body: 'Only the roof'),
+        showBody: true,
+      ),
     );
 
     final quote = tester.getRect(find.byKey(const Key('quote-card')));
@@ -243,7 +244,14 @@ void main() {
 
   testWidgets('no photo renders quote card with first line', (tester) async {
     await tester.pumpWidget(
-      readCardHost(readCardStory('s', 1996, 'Picnic', body: 'Rain on the roof\nThen quiet')),
+      readCardHost(
+        readCardStory(
+          's',
+          1996,
+          'Picnic',
+          body: 'Rain on the roof\nThen quiet',
+        ),
+      ),
     );
 
     expect(find.byKey(const Key('quote-card')), findsOneWidget);
@@ -266,7 +274,10 @@ void main() {
 
   testWidgets('single-line body not repeated under quote', (tester) async {
     await tester.pumpWidget(
-      readCardHost(readCardStory('s', 1996, 'Picnic', body: 'Only the roof'), showBody: true),
+      readCardHost(
+        readCardStory('s', 1996, 'Picnic', body: 'Only the roof'),
+        showBody: true,
+      ),
     );
 
     expect(find.text('Only the roof'), findsOneWidget);
@@ -413,7 +424,9 @@ void main() {
       paths: const ['a.jpg'],
     );
 
-    await tester.pumpWidget(readCardHost(story, photos: () => ReadCardTestPhotos()));
+    await tester.pumpWidget(
+      readCardHost(story, photos: () => ReadCardTestPhotos()),
+    );
     expect(find.byKey(const Key('quote-card')), findsOneWidget);
     expect(find.byType(PhotoFan), findsNothing);
     expect(find.byType(PhotoCover), findsNothing);

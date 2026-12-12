@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/features/family_thread/quote_card.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
-import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 
 import 'open_story_expectations.dart';
@@ -95,7 +94,12 @@ void main() {
     await tester.pumpWidget(
       readThreadHost([
         readCardStory('old', 1982, 'Old'),
-        readCardStory('mid', 1994, 'Mid', body: 'A longer note for the focused card.'),
+        readCardStory(
+          'mid',
+          1994,
+          'Mid',
+          body: 'A longer note for the focused card.',
+        ),
       ], focusId: 'mid'),
     );
     await tester.pumpAndSettle();
