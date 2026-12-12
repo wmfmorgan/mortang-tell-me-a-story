@@ -530,9 +530,40 @@ void main() {
     },
   );
 
-  testWidgets('fan width floors at 200', (tester) async {
+  testWidgets('fan width floors at 200 when content allows', (tester) async {
     await _pumpExpandedFan(tester, count: 3, areaHeight: 200, cardWidth: 560);
     _expectPrintSize(tester, 200, 150);
+  });
+
+  testWidgets('fan box fits 320 wide content without overflow', (tester) async {
+    const content = 320.0;
+    await _pumpExpandedFan(
+      tester,
+      count: 5,
+      areaHeight: 900,
+      cardWidth: content + threadExpandedPad * 2,
+    );
+    expect(tester.takeException(), isNull);
+    final fan = tester.getRect(find.byType(PhotoFan));
+    final art = tester.getRect(find.byKey(const Key('expanded-photo')));
+    expect(fan.width, closeTo(content, 0.5));
+    expect(fan.left, greaterThanOrEqualTo(art.left - 0.5));
+    expect(fan.right, lessThanOrEqualTo(art.right + 0.5));
+    _expectPrintSize(tester, 272, 204);
+  });
+
+  testWidgets('fan box fits 240 wide content without overflow', (tester) async {
+    const content = 240.0;
+    await _pumpExpandedFan(
+      tester,
+      count: 3,
+      areaHeight: 900,
+      cardWidth: content + threadExpandedPad * 2,
+    );
+    expect(tester.takeException(), isNull);
+    final fan = tester.getRect(find.byType(PhotoFan));
+    expect(fan.width, closeTo(content, 0.5));
+    _expectPrintSize(tester, 192, 144);
   });
 
   testWidgets('fan width ignores an unknown area height', (tester) async {
@@ -565,6 +596,11 @@ void main() {
   testWidgets('back prints offset 16 and 8 at W 400', (tester) async {
     await _pumpExpandedFan(tester, count: 5, areaHeight: 900, cardWidth: 560);
     _expectOffsets(tester, 16, 8);
+  });
+
+  testWidgets('back prints show at least 8 on two edges', (tester) async {
+    await _pumpExpandedFan(tester, count: 5, areaHeight: 900, cardWidth: 560);
+    _expectBackPrintVisibleEdges(tester, minGap: 8);
   });
 
   testWidgets('offset floors are 12 and 6', (tester) async {
@@ -747,6 +783,24 @@ void _expectPrintSize(WidgetTester tester, double width, double height) {
   }
 }
 
+void _expectBackPrintVisibleEdges(
+  WidgetTester tester, {
+  required double minGap,
+}) {
+  final prints = _prints(tester);
+  final front = prints.firstWhere((item) => item.turns.abs() < 0.001).rect;
+  for (final print in prints) {
+    if (print.turns.abs() < 0.001) continue;
+    final back = print.rect;
+    var showing = 0;
+    if (front.left - back.left >= minGap) showing++;
+    if (front.top - back.top >= minGap) showing++;
+    if (back.right - front.right >= minGap) showing++;
+    if (back.bottom - front.bottom >= minGap) showing++;
+    expect(showing, greaterThanOrEqualTo(2));
+  }
+}
+
 void _expectOffsets(WidgetTester tester, double sideways, double up) {
   final prints = _prints(tester);
   for (final print in prints) {
@@ -763,12 +817,18 @@ void _expectOffsets(WidgetTester tester, double sideways, double up) {
   }
 }
 
+Rect _frontPhotoRect(WidgetTester tester) {
+  final frontPhoto = find
+      .descendant(of: find.byType(PhotoFan), matching: find.byType(ThreadPhoto))
+      .last;
+  return tester.getRect(frontPhoto);
+}
+
 void _expectChipInset(WidgetTester tester) {
-  final front = _prints(tester)
-      .firstWhere((print) => print.turns.abs() < 0.001);
+  final photo = _frontPhotoRect(tester);
   final chip = tester.getRect(find.byKey(const Key('photo-fan-chip')));
-  expect(front.rect.right - chip.right, closeTo(8, 0.5));
-  expect(front.rect.bottom - chip.bottom, closeTo(8, 0.5));
+  expect(photo.right - chip.right, closeTo(8, 0.5));
+  expect(photo.bottom - chip.bottom, closeTo(8, 0.5));
   expect(find.text('+2'), findsOneWidget);
   expect(find.text('photos'), findsNothing);
   expect(

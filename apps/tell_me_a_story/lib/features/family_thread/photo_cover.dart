@@ -20,7 +20,7 @@ class PhotoCover extends StatelessWidget {
     required this.line,
     this.onQuote,
     this.layoutHeight,
-    this.maxWidth,
+    required this.maxWidth,
   });
 
   final Story story;
@@ -29,7 +29,7 @@ class PhotoCover extends StatelessWidget {
   final String line;
   final ValueChanged<bool>? onQuote;
   final double? layoutHeight;
-  final double? maxWidth;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -46,13 +46,10 @@ class PhotoCover extends StatelessWidget {
     if (height == null) {
       return AspectRatio(
         aspectRatio: threadPhotoAspect,
-        child: _print(maxWidth!),
+        child: _print(maxWidth),
       );
     }
-    final width = math.min(
-      maxWidth ?? height * threadPhotoAspect,
-      height * threadPhotoAspect,
-    );
+    final width = math.min(maxWidth, height * threadPhotoAspect);
     return SizedBox(
       height: height,
       width: maxWidth,

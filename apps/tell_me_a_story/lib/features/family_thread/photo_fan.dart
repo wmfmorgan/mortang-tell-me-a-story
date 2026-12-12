@@ -18,12 +18,17 @@ double fanFrontWidth({
   required double contentWidth,
   required double areaHeight,
 }) {
-  var width = math.min(contentWidth - threadFanBoxExtra, threadFanMax);
+  final maxFromContent = math.max(0.0, contentWidth - threadFanBoxExtra);
+  var width = math.min(maxFromContent, threadFanMax);
   if (areaHeight > 0) {
     final fromHeight = areaHeight * threadPhotoCapFraction * threadPhotoAspect;
     width = math.min(width, fromHeight);
   }
-  return math.max(width, threadFanMin);
+  width = math.min(width, maxFromContent);
+  if (maxFromContent >= threadFanMin) {
+    width = math.max(width, threadFanMin);
+  }
+  return width;
 }
 
 class PhotoFan extends StatelessWidget {
@@ -102,9 +107,11 @@ class _FanLayout {
 
   double get height => width * 3 / 4;
 
-  double get shiftX => math.max(12, width * 0.04);
+  double get shiftX =>
+      math.max(threadFanShiftMinX, width * threadFanShiftFracX);
 
-  double get shiftY => math.max(6, width * 0.02);
+  double get shiftY =>
+      math.max(threadFanShiftMinY, width * threadFanShiftFracY);
 
   double get boxWidth => width + threadFanBoxExtra;
 
@@ -126,9 +133,10 @@ class _FanLayout {
     );
   }
 
-  double get chipRight => (boxWidth - width) / 2 + _chipInset;
+  double get chipRight => (boxWidth - width) / 2 + _mat + _chipInset;
 
-  double get chipBottom => (boxHeight - height - shiftY) / 2 + _chipInset;
+  double get chipBottom =>
+      (boxHeight - height - shiftY) / 2 + _mat + _chipInset;
 }
 
 class _FanPrint extends StatelessWidget {
