@@ -68,11 +68,12 @@ Run from the repo root unless the command names another directory. Paste the out
 
 ## Review gates
 
-Review follows one order. A later gate starts only after the earlier gate passes.
+Review follows one order. A later gate starts only after the earlier gate passes. On UI PRs, once CI is green, Dinesh (code review) and Mugatu (Deploy Preview vs Stitch) review the same head in parallel; Monica starts only after both PASS.
 
 - Docs-lane (`AGENTS.md`, `.cursor/`, `docs/`) = Dinesh PASS only.
 - Non-UI build PRs = Dinesh PASS → CI green → Monica PASS.
-- UI build PRs = Dinesh PASS → CI green → Mugatu PASS (Deploy Preview vs Stitch) → Monica PASS.
+- UI build PRs = CI green → Dinesh PASS and Mugatu PASS (Deploy Preview vs Stitch), in parallel on the same head → Monica PASS.
+- When more than one reviewer leaves findings on the same head (code review and Deploy Preview visual review), the coordinator relays them in one message. Fix all findings in one pass, re-run the § Build contract item 4 CI parity commands, push once, and report once. Do not push partial fixes between reviewers.
 
 ## Code rules
 - No swallowed errors. Every catch shows or returns a mapped message, or rethrows.
@@ -88,7 +89,7 @@ Review follows one order. A later gate starts only after the earlier gate passes
 
 Bill approved these rules on Dec 8, 2026.
 
-- Plan before code. The first push, within 15 minutes, is a draft PR. The body holds a short plan: the files to touch, the approach, and a production-line estimate. The estimate is the § Build contract item 2.6 count in `git diff --stat origin/<base>...HEAD`. When that estimate is over 300 lines, or the plan adds new machinery, stop after the push and report. New machinery is hand text measurement such as `TextPainter`, a custom `RenderObject` or `RenderBox`, a new state machine, or a parallel copy of an existing widget. Do not write that code until the coordinator relays a ruling.
+- Plan before code. The first push, within 15 minutes, is a draft PR. The body holds a short plan: the files to touch, the approach, and a production-line estimate. The estimate is the § Build contract item 2.6 count in `git diff --stat origin/<base>...HEAD`. Keep the estimate at 300 or fewer so review fixes stay under the 380 cap. Over 300, or new machinery: stop after the push and report. New machinery is hand text measurement such as `TextPainter`, a custom `RenderObject` or `RenderBox`, a new state machine, or a parallel copy of an existing widget. Do not write that code until the coordinator relays a ruling.
 - Framework first. When a built-in Flutter widget can do the behavior, use it. Cap height with `ConstrainedBox` and `maxHeight`, plus `Text` `maxLines` and ellipsis. Animate size with `AnimatedSize`. Do not pre-measure layout by hand.
 - Put the deletion or retirement of an old layout or code path in its own PR.
 - Overbuild tripwire. The `flutter` job runs `bash scripts/tools/check_overbuild.sh` after checkout. The script fails when a Dart file under `apps/*/lib/` contains `TextPainter`, or declares a class that extends `RenderObject`, `RenderBox`, `RenderProxyBox`, or another `Render*` base, unless that path is listed in `scripts/tools/overbuild-allowlist.txt`. The allowlist is one path per line, and `#` starts a comment. Adding a path needs an architecture ruling stated in the PR body.
@@ -170,18 +171,19 @@ Read the skill at `.cursor/skills/<name>/SKILL.md` before the work in that row.
 | Before you declare the work done, or before you open the PR | `prove-it-works` |
 
 ### 4. Pre-PR checklist
-Run these commands. They are the commands in the four jobs of `.github/workflows/ci.yml`. Paste the output in the PR body.
+Run these commands. They are the commands in the four jobs of `.github/workflows/ci.yml`. `make test` covers only the `flutter` job's `flutter test` step, so run every step of that job exactly as CI does, then run the other jobs' commands that apply to the files you touched. Paste the raw output in the PR body before reporting done, and rerun these commands after every review-fix push. No paste means the PR is not done.
 
-1. In `apps/tell_me_a_story`, run `flutter pub get --enforce-lockfile`.
-2. In `apps/tell_me_a_story`, run `dart format --output=none --set-exit-if-changed .`.
-3. In `apps/tell_me_a_story`, run the analyze step from the `flutter` job. The issue count is at most 27. An `error •` line fails.
-4. Run `make test` from the repo root. It must pass. The test count does not drop.
-5. From the repo root, run `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts` and `deno test --allow-env --allow-read=supabase/functions supabase/functions`.
-6. With local Supabase up, run `make db-test`. The README Tests block runs `supabase db reset`, then `supabase test db`, then Flutter tests.
-7. Run `bash e2e/check_flows.sh`. It must exit 0. The CI `e2e` job also runs `flutter drive`. In **Gates**, write exactly `e2e: check_flows passed locally. flutter drive runs in the CI e2e job.`
-8. Paste `git diff --stat origin/<base>...HEAD` and a clean `git status`, where `<base>` is the PR's base branch.
-9. Under **Skills**, name every skill from the table above that applied. Write `None` only when no row applies.
-Check: The PR body has a **Gates** section with the output of each command above, or the exact end-to-end line from step 7. **Skills** names the skills that applied, or `None`.
+1. From the repo root, run `bash scripts/tools/check_overbuild.sh`.
+2. In `apps/tell_me_a_story`, run `flutter pub get --enforce-lockfile`.
+3. In `apps/tell_me_a_story`, run `dart format --output=none --set-exit-if-changed .`.
+4. In `apps/tell_me_a_story`, run the analyze step from the `flutter` job. The issue count is at most 27. An `error •` line fails.
+5. Run `make test` from the repo root. It must pass. The test count does not drop.
+6. From the repo root, run `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts` and `deno test --allow-env --allow-read=supabase/functions supabase/functions`.
+7. With local Supabase up, run `make db-test`. The README Tests block runs `supabase db reset`, then `supabase test db`, then Flutter tests.
+8. Run `bash e2e/check_flows.sh`. It must exit 0. The CI `e2e` job also runs `flutter drive`. In **Gates**, write exactly `e2e: check_flows passed locally. flutter drive runs in the CI e2e job.`
+9. Paste `git diff --stat origin/<base>...HEAD` and a clean `git status`, where `<base>` is the PR's base branch.
+10. Under **Skills**, name every skill from the table above that applied. Write `None` only when no row applies.
+Check: The PR body has a **Gates** section with raw output for each applicable command above (full `flutter` job steps for client changes), or the exact end-to-end line from step 8, including after every review-fix push. **Skills** names the skills that applied, or `None`.
 
 ### 5. Stop-and-report
 Stop work on the blocked file. Keep doing unblocked work in the same milestone. The 380-line cap is a whole-PR stop: do not keep building other files once the cap is exceeded. Put the block below under **Stop-and-report** in the PR body. Always open that PR as a draft. Stop-and-report always goes in a draft PR body. Use the same block when a Notion spec and a repo plan disagree, and do not pick a winner.
@@ -217,7 +219,7 @@ Check: The added lines contain none of `throw '`, `throw "`, `throw Exception(`,
 1. Ship tests in the same PR as the code. Write the test first (Work rules: TDD). The PR body has a **TDD log** with each new test name and the failure line from before the fix.
 2. A changed non-generated file under `apps/tell_me_a_story/lib/` has a new or changed test under `apps/tell_me_a_story/test/`. A changed migration has a new or changed pgTAP file under `supabase/tests/`. A changed edge function has a new or changed `supabase/functions/*/*_test.ts`. Name any exception in the PR body, with a reason.
 3. Never lower the test count. Do not delete a test. Do not add `skip:`, `@Skip`, or a tag change that moves a test out of `flutter test`, `deno test`, or `supabase test db`, unless the spec says so.
-4. Assert what a user or a caller can observe: widget finders and text, return values, and the mapped RPC detail. Do not assert on private members. Input tables (for example a table of malformed payloads) are fine. A table that restates the code's own mapping (every enum value → the same output as the switch) is not, unless the spec says why. `make test` passes with no `--dart-define` and does not call the hosted project.
+4. Assert what a user or a caller can observe: widget finders and text, return values, and the mapped RPC detail. Do not assert on private members. Input tables (for example a table of malformed payloads) are fine. A table that restates the code's own mapping (every enum value → the same output as the switch) is not, unless the spec says why. For a UI slice, before opening the PR, pin each measurable number the brief lists from the spec and cited `docs/ux/` in a behavior widget test (assert rendered size or color via finders). `make test` passes with no `--dart-define` and does not call the hosted project.
 5. Do not edit `test/core/theme/no_hardcoded_colors_test.dart` to make a color pass, except to shrink its skip list.
 Check: The diff pairs each changed source file with a test change. It removes or skips no test. The **TDD log** is present. Any color-guard edit only shrinks the skip list.
 
@@ -254,10 +256,11 @@ Use this order. Spec, Milestone, Lane, Changes, Visual acceptance, Gates, TDD lo
 **Visual acceptance** is required.
 
 - A UI PR lists the cited Stitch screen IDs and the cited `docs/ux/` section(s). Mugatu verifies the Netlify Deploy Preview at 1280px and at 390px against the dedicated synthetic fixture family per FT-R15. Coding agents do not take VM screenshots and never attach real-family or prod screenshots to this public repo.
+- For a UI slice, the brief lists the spec's and cited `docs/ux/` measurable numbers (widths, heights, tap targets, padding, colors, text scale). The PR body has a table with one row per number: the value, its spec or UX section, and the test name. Pin each number in a test per § Build contract item 8.
 - A non-UI or docs PR states `N/A (non-UI)`.
 
 ## Off limits
 - No secrets in code, docs, or chat. Keep the Supabase service role key (`SUPABASE_SERVICE_ROLE_KEY`), `RESEND_API_KEY`, and `RESEND_FROM` out of git. Do not commit `.env` files. `supabase/functions/.env.example` is the example and holds no secret values.
 - No production or hosted config changes (web hosting, DNS, the Supabase project, mail provider keys) unless Bill asks.
-- Hosted deploy is Netlify (`netlify.toml`) plus the Supabase project `lchytafmnuefrgkguynt`. Run it only when Bill asks.
+- Hosted deploy is Netlify (`netlify.toml`) plus the Supabase project `lchytafmnuefrgkguynt`. Run it only when Bill asks. The Netlify site's environment holds no server secrets: no `SUPABASE_SERVICE_ROLE_KEY`, no `SUPABASE_JWT_SECRET`, and no database URL. The web build needs only the public Supabase URL and anon key, plus a Mapbox public `pk.` token restricted to the app's URLs. Never add a server secret to `netlify.toml` or suggest one for Netlify env.
 - The GCP project `story-line-app` is not this repo's target.
