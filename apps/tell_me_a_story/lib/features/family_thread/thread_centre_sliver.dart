@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -61,7 +63,7 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
 
   int _generation;
   int _appliedGeneration = -1;
-  double _appliedHalf = 0;
+  double _appliedOffset = 0;
   bool _focused;
   bool _deltas;
   bool _alignOversizeTop;
@@ -129,18 +131,18 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
     final target = _scrollCorrection(extent, viewport, _alignOversizeTop);
     if (_generation != _appliedGeneration) {
       _appliedGeneration = _generation;
-      _appliedHalf = target;
+      _appliedOffset = target;
       _suppress = false;
       if (target == 0) return null;
       return target;
     }
     if (_suppress || !_deltas) {
-      _appliedHalf = target;
+      _appliedOffset = target;
       return null;
     }
-    final delta = target - _appliedHalf;
+    final delta = target - _appliedOffset;
     if (delta.abs() < threadPixelEpsilon) return null;
-    _appliedHalf = target;
+    _appliedOffset = target;
     return delta;
   }
 
@@ -150,8 +152,7 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
     double viewport,
     bool alignOversizeTop,
   ) {
-    final half = extent / 2;
-    if (!alignOversizeTop || extent <= viewport) return half;
-    return half - (extent - viewport) / 2;
+    if (!alignOversizeTop) return extent / 2;
+    return math.min(extent, viewport) / 2;
   }
 }

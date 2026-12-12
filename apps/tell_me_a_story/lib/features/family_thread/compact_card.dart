@@ -9,6 +9,7 @@ import '../../data/stories_api.dart';
 import '../stories/story_date.dart';
 import 'card_chips.dart';
 import 'card_slot.dart';
+import 'card_styles.dart';
 import 'compact_quote.dart';
 import 'family_thread_copy.dart';
 import 'quote_card.dart';
@@ -16,8 +17,8 @@ import 'thread_photo.dart';
 import 'thread_photo_cache.dart';
 import 'thread_row_metrics.dart';
 
-/// Decode width for a 400-wide strip on a 2x screen.
-const _stripDecodePx = 800;
+/// Logical display width for the strip; [ThreadPhoto] multiplies by device pixel ratio.
+const _stripDecodePx = 400;
 
 /// Unfocused Read card. UX §2.4 compact card.
 class CompactCard extends StatelessWidget {

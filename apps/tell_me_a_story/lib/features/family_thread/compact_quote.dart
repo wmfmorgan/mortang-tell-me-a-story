@@ -28,14 +28,9 @@ class CompactQuote extends StatelessWidget {
             Expanded(
               child: Stack(
                 children: [
-                  ExcludeSemantics(
-                    child: Text(
-                      'A\nA',
-                      maxLines: 2,
-                      style: _compactQuoteLine.copyWith(
-                        color: albumParchmentClear,
-                      ),
-                    ),
+                  Visibility.maintain(
+                    visible: false,
+                    child: Text('A\nA', maxLines: 2, style: _compactQuoteLine),
                   ),
                   Text(
                     line,

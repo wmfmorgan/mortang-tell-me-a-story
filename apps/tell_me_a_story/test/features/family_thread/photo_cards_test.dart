@@ -1,11 +1,7 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/photos_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
@@ -19,16 +15,16 @@ import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 
-import '../../support/quiet_gateways.dart';
+import 'read_card_test_support.dart';
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   testWidgets('one photo renders a 4:3 cover', (tester) async {
-    final photos = _Photos();
+    final photos = ReadCardTestPhotos();
     await tester.pumpWidget(
-      _card(
-        _story('s', 1996, 'Picnic', paths: const ['picnic.jpg']),
+      readCardHost(
+        readCardStory('s', 1996, 'Picnic', paths: const ['picnic.jpg']),
         photos: () => photos,
         cache: ThreadPhotoCache(),
       ),
@@ -73,7 +69,7 @@ void main() {
     try {
       await tester.pumpWidget(
         _browseSemantics(
-          _story(
+          readCardStory(
             'h',
             1984,
             'Harvest',
@@ -94,9 +90,9 @@ void main() {
 
       await tester.pumpWidget(
         _browseSemantics(
-          _story('p', 1972, 'Picnic', paths: const ['picnic.jpg']),
+          readCardStory('p', 1972, 'Picnic', paths: const ['picnic.jpg']),
           '1972, Picnic, 1 photo',
-          photos: _Photos.new,
+          photos: ReadCardTestPhotos.new,
         ),
       );
       await tester.pump();
@@ -114,8 +110,8 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       await tester.pumpWidget(
-        _card(
-          _story(
+        readCardHost(
+          readCardStory(
             's',
             1996,
             'Picnic',
@@ -157,7 +153,9 @@ void main() {
   testWidgets('read card with no body shows the date and title and no quote', (
     tester,
   ) async {
-    await tester.pumpWidget(_card(_story('s', 1996, 'Picnic'), showBody: true));
+    await tester.pumpWidget(
+      readCardHost(readCardStory('s', 1996, 'Picnic'), showBody: true),
+    );
     expect(find.byKey(const Key('compact-quote')), findsNothing);
     expect(find.text('Picnic'), findsOneWidget);
     expect(find.text('1996'), findsOneWidget);
@@ -167,7 +165,7 @@ void main() {
         theme: albumTheme(),
         home: Scaffold(
           body: ThreadBeatTile(
-            beat: StoryBeat(story: _story('s', 1984, 'Harvest')),
+            beat: StoryBeat(story: readCardStory('s', 1984, 'Harvest')),
             columnWidth: 400,
             focusStoryId: 'other',
             distance: 1,
@@ -182,7 +180,10 @@ void main() {
 
   testWidgets('read quote fills the photo area above the date', (tester) async {
     await tester.pumpWidget(
-      _card(_story('s', 1996, 'Picnic', body: 'Only the roof'), showBody: true),
+      readCardHost(
+        readCardStory('s', 1996, 'Picnic', body: 'Only the roof'),
+        showBody: true,
+      ),
     );
 
     final quote = tester.getRect(find.byKey(const Key('quote-card')));
@@ -205,7 +206,7 @@ void main() {
     const shortLine = 'Only the roof';
     const wrapLine =
         'Rain on the roof and all along the lane until the light went';
-    Story picnic(String body) => _story('s', 1996, 'Picnic', body: body);
+    Story picnic(String body) => readCardStory('s', 1996, 'Picnic', body: body);
     await tester.pumpWidget(
       MaterialApp(
         theme: albumTheme(),
@@ -243,7 +244,14 @@ void main() {
 
   testWidgets('no photo renders quote card with first line', (tester) async {
     await tester.pumpWidget(
-      _card(_story('s', 1996, 'Picnic', body: 'Rain on the roof\nThen quiet')),
+      readCardHost(
+        readCardStory(
+          's',
+          1996,
+          'Picnic',
+          body: 'Rain on the roof\nThen quiet',
+        ),
+      ),
     );
 
     expect(find.byKey(const Key('quote-card')), findsOneWidget);
@@ -266,7 +274,10 @@ void main() {
 
   testWidgets('single-line body not repeated under quote', (tester) async {
     await tester.pumpWidget(
-      _card(_story('s', 1996, 'Picnic', body: 'Only the roof'), showBody: true),
+      readCardHost(
+        readCardStory('s', 1996, 'Picnic', body: 'Only the roof'),
+        showBody: true,
+      ),
     );
 
     expect(find.text('Only the roof'), findsOneWidget);
@@ -274,8 +285,8 @@ void main() {
 
   testWidgets('multi-line body keeps lines after the quote', (tester) async {
     await tester.pumpWidget(
-      _card(
-        _story(
+      readCardHost(
+        readCardStory(
           's',
           1996,
           'Picnic',
@@ -295,10 +306,10 @@ void main() {
   });
 
   testWidgets('loaded cover keeps the full body', (tester) async {
-    final photos = _Photos();
+    final photos = ReadCardTestPhotos();
     await tester.pumpWidget(
-      _card(
-        _story(
+      readCardHost(
+        readCardStory(
           's',
           1996,
           'Picnic',
@@ -320,10 +331,10 @@ void main() {
   testWidgets('failed cover shows its line once when the body is open', (
     tester,
   ) async {
-    final photos = _Photos(fail: {'gone.jpg'});
+    final photos = ReadCardTestPhotos(fail: {'gone.jpg'});
     await tester.pumpWidget(
-      _card(
-        _story(
+      readCardHost(
+        readCardStory(
           's',
           1996,
           'Picnic',
@@ -344,11 +355,11 @@ void main() {
   testWidgets('failed cover stays one line when the story is replaced', (
     tester,
   ) async {
-    final photos = _Photos(fail: {'gone.jpg'});
+    final photos = ReadCardTestPhotos(fail: {'gone.jpg'});
     final cache = ThreadPhotoCache();
     await tester.pumpWidget(
-      _card(
-        _story(
+      readCardHost(
+        readCardStory(
           's',
           1996,
           'Picnic',
@@ -363,8 +374,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.pumpWidget(
-      _card(
-        _story(
+      readCardHost(
+        readCardStory(
           's',
           1996,
           'Supper',
@@ -386,10 +397,10 @@ void main() {
   testWidgets('browse shows the lead photo only when there are two', (
     tester,
   ) async {
-    final photos = _Photos();
+    final photos = ReadCardTestPhotos();
     await tester.pumpWidget(
-      _card(
-        _story('s', 1996, 'Picnic', paths: const ['a.jpg', 'b.jpg']),
+      readCardHost(
+        readCardStory('s', 1996, 'Picnic', paths: const ['a.jpg', 'b.jpg']),
         photos: () => photos,
         cache: ThreadPhotoCache(),
       ),
@@ -405,7 +416,7 @@ void main() {
   testWidgets('photos with a null gateway or cache render the quote card', (
     tester,
   ) async {
-    final story = _story(
+    final story = readCardStory(
       's',
       1996,
       'Picnic',
@@ -413,22 +424,24 @@ void main() {
       paths: const ['a.jpg'],
     );
 
-    await tester.pumpWidget(_card(story, photos: () => _Photos()));
+    await tester.pumpWidget(
+      readCardHost(story, photos: () => ReadCardTestPhotos()),
+    );
     expect(find.byKey(const Key('quote-card')), findsOneWidget);
     expect(find.byType(PhotoFan), findsNothing);
     expect(find.byType(PhotoCover), findsNothing);
 
-    await tester.pumpWidget(_card(story, cache: ThreadPhotoCache()));
+    await tester.pumpWidget(readCardHost(story, cache: ThreadPhotoCache()));
     expect(find.byKey(const Key('quote-card')), findsOneWidget);
     expect(find.byType(PhotoFan), findsNothing);
     expect(find.byType(PhotoCover), findsNothing);
   });
 
   testWidgets('failed photo falls back to quote card', (tester) async {
-    final photos = _Photos(fail: {'gone.jpg'});
+    final photos = ReadCardTestPhotos(fail: {'gone.jpg'});
     await tester.pumpWidget(
-      _card(
-        _story(
+      readCardHost(
+        readCardStory(
           's',
           1996,
           'Picnic',
@@ -454,14 +467,14 @@ void main() {
         home: Column(
           children: [
             _tile(
-              _story(
+              readCardStory(
                 'a',
                 1996,
                 'Ada',
                 paths: const ['a.jpg', 'b.jpg', 'c.jpg'],
               ),
             ),
-            _tile(_story('b', 1997, 'Bea', paths: const ['bea.jpg'])),
+            _tile(readCardStory('b', 1997, 'Bea', paths: const ['bea.jpg'])),
           ],
         ),
       ),
@@ -472,7 +485,7 @@ void main() {
   });
 
   test('photo version is the edit version at that index, else 0', () {
-    final story = _story(
+    final story = readCardStory(
       's',
       1996,
       'Picnic',
@@ -487,14 +500,14 @@ void main() {
 }
 
 Future<void> _pumpFan(WidgetTester tester, int count) async {
-  final photos = _Photos();
+  final photos = ReadCardTestPhotos();
   await tester.pumpWidget(
     MaterialApp(
       theme: albumTheme(),
       home: Scaffold(
         body: Center(
           child: PhotoFan(
-            story: _story(
+            story: readCardStory(
               's',
               1996,
               'Picnic',
@@ -526,7 +539,7 @@ Future<void> _expectReadQuoteAboveDate(
             width: width,
             child: ThreadBeatTile(
               beat: StoryBeat(
-                story: _story(
+                story: readCardStory(
                   's',
                   1984,
                   'Harvest',
@@ -588,36 +601,6 @@ void _expectOneBeatLabel(WidgetTester tester, String label) {
   expect(labels, [label, 'Open story']);
 }
 
-Widget _card(
-  Story story, {
-  bool showBody = false,
-  PhotosGateway Function()? photos,
-  ThreadPhotoCache? cache,
-  double height = 124,
-}) {
-  return MaterialApp(
-    theme: albumTheme(),
-    home: Scaffold(
-      body: Align(
-        alignment: Alignment.topLeft,
-        child: SizedBox(
-          height: height,
-          width: 480,
-          child: StoryCard(
-            story: story,
-            columnWidth: 480,
-            ink: albumInk,
-            semanticsLabel: 'card',
-            showBody: showBody,
-            photos: photos,
-            cache: cache,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 Widget _tile(Story story) {
   return ThreadBeatTile(
     beat: StoryBeat(story: story),
@@ -626,46 +609,3 @@ Widget _tile(Story story) {
     distance: 1,
   );
 }
-
-Story _story(
-  String id,
-  int year,
-  String title, {
-  String? body,
-  List<String> paths = const [],
-  List<int>? versions,
-}) {
-  return Story(
-    id: id,
-    familyId: 'family',
-    authorId: 'author',
-    status: StoryStatus.published,
-    timeframeStart: DateTime.utc(year, 6, 1),
-    datePrecision: StoryDatePrecision.year,
-    title: title,
-    body: body,
-    photoPaths: paths,
-    photoEditVersions: versions ?? [for (final _ in paths) 0],
-  );
-}
-
-class _Photos extends QuietPhotos {
-  _Photos({this.fail = const {}});
-
-  final Set<String> fail;
-  final calls = <String>[];
-
-  @override
-  Future<Uint8List> downloadBytes(String storagePath) async {
-    calls.add(storagePath);
-    if (fail.contains(storagePath)) {
-      throw const StorageException('missing', statusCode: '404');
-    }
-    return _png;
-  }
-}
-
-final _png = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AA'
-  'AAMBAQDJ/pLvAAAAAElFTkSuQmCC',
-);
