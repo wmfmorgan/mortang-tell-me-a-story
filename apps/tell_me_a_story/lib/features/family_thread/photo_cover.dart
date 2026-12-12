@@ -44,13 +44,9 @@ class PhotoCover extends StatelessWidget {
   Widget _frame() {
     final height = layoutHeight;
     if (height == null) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          return AspectRatio(
-            aspectRatio: threadPhotoAspect,
-            child: _print(constraints.maxWidth),
-          );
-        },
+      return AspectRatio(
+        aspectRatio: threadPhotoAspect,
+        child: _print(maxWidth!),
       );
     }
     final width = math.min(
