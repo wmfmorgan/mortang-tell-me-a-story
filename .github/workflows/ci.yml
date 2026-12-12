@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  ANALYZE_CEILING: 27
+  ANALYZE_CEILING: 24
 
 jobs:
   flutter:
