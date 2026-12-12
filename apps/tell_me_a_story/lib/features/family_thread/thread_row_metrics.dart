@@ -100,9 +100,3 @@ double threadContentColumn(double width) {
       ? threadSingleSideColumn(width)
       : threadSideColumn(width);
 }
-
-/// Read cards use the full column between alternating min and desktop centre width.
-bool threadReadUsesSingleColumn(double threadWidth) {
-  return threadWidth >= threadAlternatingMin &&
-      threadWidth < threadReadCentreMinWidth;
-}

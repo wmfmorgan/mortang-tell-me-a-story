@@ -19,12 +19,7 @@ void main() {
     expect(threadLayoutMode(719), ThreadLayoutMode.singleSide);
   });
 
-  test('read centre min width and single-column band', () {
-    expect(
-      threadReadCentreMinWidth,
-      threadDesktopCheckWidth - threadSidebarWidth - threadScrubberExtent,
-    );
-    expect(threadReadUsesSingleColumn(800), isTrue);
-    expect(threadReadUsesSingleColumn(944), isFalse);
+  test('read centre min width matches UX §2.4 desktop thread area', () {
+    expect(threadReadCentreMinWidth, closeTo(944, 1));
   });
 }

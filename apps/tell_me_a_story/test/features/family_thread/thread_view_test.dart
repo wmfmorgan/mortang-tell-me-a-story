@@ -403,6 +403,34 @@ void main() {
     expect(_isCentred(tester, 'Picnic'), isTrue);
   });
 
+  testWidgets('read at 660 uses full column not a centred 560 card', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(660, 900));
+    await tester.pumpWidget(
+      _host(
+        [
+          _story('older', 1984, 'Older'),
+          _story('mid', 1996, 'Picnic', body: 'Rain', photo: 'a.jpg'),
+        ],
+        focusStoryId: 'mid',
+        density: FamilyThreadDensity.read,
+        photos: _Photos.new,
+        photoCache: ThreadPhotoCache(),
+        viewport: const Size(660, 900),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final column = 660 - threadContentLead - threadPhoneTail;
+    final width = tester.getSize(_expandedCardOf('Picnic')).width;
+    expect(width, closeTo(column, 2));
+    expect(width, isNot(closeTo(560, 2)));
+    final tile = tester.getRect(find.widgetWithText(ThreadBeatTile, 'Picnic'));
+    final view = tester.getRect(find.byType(ThreadView));
+    expect((tile.center.dx - view.center.dx).abs(), greaterThan(24));
+  });
+
   testWidgets('read at 800 uses a full-column expanded card not a side slot', (
     tester,
   ) async {

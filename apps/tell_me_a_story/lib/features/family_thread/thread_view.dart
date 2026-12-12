@@ -27,7 +27,7 @@ import 'thread_row_metrics.dart'
         threadLandmarkFont,
         threadOuterMargin,
         threadPhoneTail,
-        threadReadUsesSingleColumn,
+        threadReadCentreMinWidth,
         threadSideColumn,
         threadSideGap;
 import 'thread_rows.dart';
@@ -471,7 +471,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   bool _rowPhone(double threadWidth) {
     if (threadWidth < threadPhoneBreakpoint) return true;
     return widget.density == FamilyThreadDensity.read &&
-        threadReadUsesSingleColumn(threadWidth);
+        threadWidth < threadReadCentreMinWidth;
   }
 
   double _columnWidth(double width, bool phone) {
