@@ -63,8 +63,6 @@ class StoryCard extends StatefulWidget {
 }
 
 class _StoryCardState extends State<StoryCard> {
-  var _coverQuote = false;
-
   Story get story => widget.story;
   Color get ink => widget.ink;
   double get columnWidth => widget.columnWidth;
@@ -79,11 +77,6 @@ class _StoryCardState extends State<StoryCard> {
   VoidCallback? get onOpen => widget.onOpen;
   PhotosGateway Function()? get photos => widget.photos;
   ThreadPhotoCache? get cache => widget.cache;
-
-  void _setCoverQuote(bool showing) {
-    if (!mounted || _coverQuote == showing) return;
-    setState(() => _coverQuote = showing);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -135,13 +128,7 @@ class _StoryCardState extends State<StoryCard> {
     if (story.photoPaths.isEmpty || gateway == null || store == null) {
       return _quoteArt(line);
     }
-    return PhotoCover(
-      story: story,
-      photos: gateway,
-      cache: store,
-      line: line,
-      onQuote: _setCoverQuote,
-    );
+    return PhotoCover(story: story, photos: gateway, cache: store, line: line);
   }
 
   Widget _quoteArt(String line) {

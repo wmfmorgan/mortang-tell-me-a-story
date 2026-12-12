@@ -21,7 +21,7 @@ class PhotoCover extends StatelessWidget {
     required this.photos,
     required this.cache,
     required this.line,
-    required this.onQuote,
+    this.onQuote,
     this.layoutHeight,
     this.maxWidth,
   });
@@ -30,7 +30,7 @@ class PhotoCover extends StatelessWidget {
   final PhotosGateway Function() photos;
   final ThreadPhotoCache cache;
   final String line;
-  final ValueChanged<bool> onQuote;
+  final ValueChanged<bool>? onQuote;
   final double? layoutHeight;
   final double? maxWidth;
 
@@ -76,10 +76,10 @@ class PhotoCover extends StatelessWidget {
 }
 
 class _CoverQuote extends StatefulWidget {
-  const _CoverQuote({required this.line, required this.onQuote});
+  const _CoverQuote({required this.line, this.onQuote});
 
   final String line;
-  final ValueChanged<bool> onQuote;
+  final ValueChanged<bool>? onQuote;
 
   @override
   State<_CoverQuote> createState() => _CoverQuoteState();
@@ -100,6 +100,7 @@ class _CoverQuoteState extends State<_CoverQuote> {
 
   void _report(bool showing) {
     final report = widget.onQuote;
+    if (report == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => report(showing));
   }
 
