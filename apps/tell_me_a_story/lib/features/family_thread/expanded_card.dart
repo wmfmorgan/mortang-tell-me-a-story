@@ -54,7 +54,7 @@ class ExpandedCard extends StatelessWidget {
         ),
       ),
     );
-    if (areaHeight <= threadAreaCap) return card;
+    if (areaHeight <= threadAreaCap || singleSide) return card;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: areaHeight - threadAreaCap),
       child: card,

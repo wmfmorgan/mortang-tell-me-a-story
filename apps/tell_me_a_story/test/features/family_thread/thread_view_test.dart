@@ -403,6 +403,35 @@ void main() {
     expect(_isCentred(tester, 'Picnic'), isTrue);
   });
 
+  testWidgets(
+    'full-column read expanded card fits the row with photo chips and open story',
+    (tester) async {
+      for (final width in [660.0, 800.0, 940.0, 390.0]) {
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.binding.setSurfaceSize(Size(width, 900));
+        const heavyTitle =
+            'A long family story title that spans multiple lines in read';
+        await tester.pumpWidget(
+          _host(
+            [
+              _story('before', 1985, 'Before'),
+              _heavyReadStory('heavy', 1996, heavyTitle),
+              _story('after', 1994, 'After', body: 'Next row marker.'),
+            ],
+            focusStoryId: 'heavy',
+            density: FamilyThreadDensity.read,
+            photos: _Photos.new,
+            photoCache: ThreadPhotoCache(),
+            onOpen: () {},
+            viewport: Size(width, 900),
+          ),
+        );
+        await tester.pumpAndSettle();
+        _expectExpandedReadRowFits(tester, heavyTitle, rowId: 'heavy');
+      }
+    },
+  );
+
   testWidgets('read at 660 uses full column not a centred 560 card', (
     tester,
   ) async {
@@ -1218,6 +1247,39 @@ void _expectCardAboveNeighbor(WidgetTester tester, String above, String below) {
   final bottom = tester.getRect(find.widgetWithText(ThreadBeatTile, below));
   expect(top.bottom, lessThanOrEqualTo(bottom.top + 1));
 }
+
+void _expectExpandedReadRowFits(
+  WidgetTester tester,
+  String title, {
+  required String rowId,
+}) {
+  _expectRingWrapsCard(tester, title);
+  final card = _cardRect(tester, title, _expandedCardOf(title));
+  final row = tester.getRect(find.byKey(ValueKey(rowId)));
+  expect(row.top, lessThanOrEqualTo(card.top + 1));
+  expect(row.bottom, greaterThanOrEqualTo(card.bottom - 1));
+  final open = tester.getRect(
+    find.descendant(
+      of: find.widgetWithText(ThreadBeatTile, title),
+      matching: find.byKey(const Key('open-story')),
+    ),
+  );
+  expect(card.contains(open.center), isTrue);
+  expect(open.bottom, lessThanOrEqualTo(card.bottom + 1));
+  expect(tester.hitTestOnBinding(open.center), isNotNull);
+}
+
+Story _heavyReadStory(String id, int year, String title) => _story(
+  id,
+  year,
+  title,
+  body:
+      'The summer we painted the barn left a line of quote on the card.\n'
+      'Second line of the italic excerpt for the expanded read card.',
+  photo: 'a.jpg',
+  place: 'Grandmother\'s farm',
+  people: [for (var i = 0; i < 10; i++) (id: 'p$i', name: 'Person $i')],
+);
 
 class _Photos extends QuietPhotos {
   @override
