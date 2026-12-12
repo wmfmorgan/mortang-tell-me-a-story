@@ -19,16 +19,10 @@ void main() {
     expect(threadLayoutMode(719), ThreadLayoutMode.singleSide);
   });
 
-  test('read expanded width and Q6 single-side layout', () {
-    expect(threadExpandedReadCardWidth(944), closeTo(560, 1));
-    expect(threadExpandedReadCardWidth(744), closeTo(560, 1));
+  test('read centre min width and single-column band', () {
     expect(
-      threadUsesSingleSideLayout(
-        threadWidth: 664,
-        windowWidth: 1000,
-        sidebarOpen: true,
-      ),
-      isTrue,
+      threadReadCentreMinWidth,
+      threadDesktopCheckWidth - threadSidebarWidth - threadScrubberExtent,
     );
     expect(threadReadUsesSingleColumn(800), isTrue);
     expect(threadReadUsesSingleColumn(944), isFalse);

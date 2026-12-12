@@ -28,7 +28,6 @@ import 'thread_row_metrics.dart'
         threadOuterMargin,
         threadPhoneTail,
         threadReadUsesSingleColumn,
-        threadUsesSingleSideLayout,
         threadSideColumn,
         threadSideGap;
 import 'thread_rows.dart';
@@ -69,8 +68,6 @@ class ThreadView extends StatefulWidget {
     this.onClearFilter,
     this.photos,
     this.photoCache,
-    this.windowWidth = 0,
-    this.sidebarOpen = false,
   });
 
   final List<Story> stories;
@@ -96,12 +93,6 @@ class ThreadView extends StatefulWidget {
   final VoidCallback? onClearFilter;
   final PhotosGateway Function()? photos;
   final ThreadPhotoCache? photoCache;
-
-  /// Outer frame width (e.g. includes sidebar). Used for §2.2 Q6 layout.
-  final double windowWidth;
-
-  /// Whether the filter sidebar is visible beside the thread column.
-  final bool sidebarOpen;
 
   @override
   State<ThreadView> createState() => _ThreadViewState();
@@ -442,12 +433,10 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     );
   }
 
-  double _threadWidth = 0;
   double _threadHeight = 0;
 
   Widget _list(double height, double width) {
     if (_rows.rows.isEmpty) return const SizedBox.shrink();
-    _threadWidth = width;
     _threadHeight = height;
     final phone = _rowPhone(width);
     final anchor = _rows.rowOfBeat(_anchorIndex);
@@ -481,15 +470,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   bool _rowPhone(double threadWidth) {
     if (threadWidth < threadPhoneBreakpoint) return true;
-    if (widget.density != FamilyThreadDensity.read) {
-      return false;
-    }
-    if (threadReadUsesSingleColumn(threadWidth)) return true;
-    return threadUsesSingleSideLayout(
-      threadWidth: threadWidth,
-      windowWidth: widget.windowWidth > 0 ? widget.windowWidth : threadWidth,
-      sidebarOpen: widget.sidebarOpen,
-    );
+    return widget.density == FamilyThreadDensity.read &&
+        threadReadUsesSingleColumn(threadWidth);
   }
 
   double _columnWidth(double width, bool phone) {
@@ -922,7 +904,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   bool _centreRead(ThreadBeat beat, int beatIndex, {required bool phone}) {
     return widget.density == FamilyThreadDensity.read &&
         !phone &&
-        !_rowPhone(_threadWidth) &&
         beatIndex == _focusIndex &&
         beat is StoryBeat;
   }
@@ -1107,7 +1088,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       phone: phone,
       bandOnLeft: bandOnLeft,
       columnWidth: columnWidth,
-      threadWidth: _threadWidth,
       areaHeight: _threadHeight,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),

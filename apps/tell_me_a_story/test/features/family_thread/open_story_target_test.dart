@@ -41,7 +41,6 @@ Widget _expandedOpen() {
     story: _story(),
     ink: albumInk,
     columnWidth: 560,
-    threadWidth: 1280,
     areaHeight: 400,
     semanticsLabel: 'card',
     showBody: true,

@@ -24,7 +24,6 @@ class ThreadBeatTile extends StatelessWidget {
     required this.focusStoryId,
     required this.columnWidth,
     this.phone = false,
-    this.threadWidth = 0,
     this.areaHeight = 0,
     this.bandOnLeft = true,
     this.distance = 0,
@@ -46,8 +45,6 @@ class ThreadBeatTile extends StatelessWidget {
 
   /// Phone column: the card fills from 72 to 16 short of the right edge.
   final bool phone;
-
-  final double threadWidth;
 
   final double areaHeight;
 
@@ -130,7 +127,6 @@ class ThreadBeatTile extends StatelessWidget {
         story: story,
         columnWidth: columnWidth,
         phone: phone,
-        threadWidth: threadWidth,
         areaHeight: areaHeight,
         ink: ink,
         semanticsLabel: _label(),

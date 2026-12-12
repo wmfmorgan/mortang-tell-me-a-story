@@ -27,12 +27,13 @@ const threadCompactCardMax = 400.0;
 const threadSidebarBreakpoint = 900.0;
 const threadSidebarWidth = 280.0;
 const threadScrubberExtent = 56.0;
-const threadSidebarSingleSideMaxWindow = 1055.0;
 
-/// Thread area at 1280 with the default sidebar and scrubber (§2.4 desktop check).
+/// UX §2.4 desktop visual-check frame width (1280 with sidebar open).
+const threadDesktopCheckWidth = 1280.0;
+
+/// Thread area width at [threadDesktopCheckWidth] with sidebar and scrubber.
 const threadReadCentreMinWidth =
-    1280 - threadSidebarWidth - threadScrubberExtent;
-const threadExpandedCardMin = 320.0;
+    threadDesktopCheckWidth - threadSidebarWidth - threadScrubberExtent;
 const threadExpandedCardMax = 560.0;
 const threadExpandedWidthInset = 48.0;
 const threadAreaCap = 48.0;
@@ -98,30 +99,6 @@ double threadContentColumn(double width) {
   return threadLayoutMode(width) == ThreadLayoutMode.singleSide
       ? threadSingleSideColumn(width)
       : threadSideColumn(width);
-}
-
-/// UX §2.2 Q6 (a): single-side thread layout on narrow thread areas and mid-width
-/// windows with the sidebar open.
-bool threadUsesSingleSideLayout({
-  required double threadWidth,
-  required double windowWidth,
-  required bool sidebarOpen,
-}) {
-  if (threadWidth < threadAlternatingMin) return true;
-  if (sidebarOpen &&
-      windowWidth >= threadSidebarBreakpoint &&
-      windowWidth <= threadSidebarSingleSideMaxWindow) {
-    return true;
-  }
-  return false;
-}
-
-/// Read expanded card width in alternating mode (UX §2.4 Q7): thread area − 48, clamped.
-double threadExpandedReadCardWidth(double threadWidth) {
-  return (threadWidth - threadExpandedWidthInset).clamp(
-    threadExpandedCardMin,
-    threadExpandedCardMax,
-  );
 }
 
 /// Read cards use the full column between alternating min and desktop centre width.

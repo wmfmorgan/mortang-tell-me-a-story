@@ -28,7 +28,6 @@ class StoryCard extends StatefulWidget {
     required this.columnWidth,
     required this.semanticsLabel,
     this.phone = false,
-    this.threadWidth = 0,
     this.areaHeight = 0,
     this.moreLabel,
     this.showBody = false,
@@ -48,9 +47,6 @@ class StoryCard extends StatefulWidget {
 
   /// Single-side column. Browse then uses the full column instead of the 280 to 360 clamp.
   final bool phone;
-
-  /// Laid-out thread width (same source as [areaHeight] for read layout).
-  final double threadWidth;
 
   final double areaHeight;
   final String semanticsLabel;
@@ -91,7 +87,6 @@ class _StoryCardState extends State<StoryCard> {
   Color get ink => widget.ink;
   double get columnWidth => widget.columnWidth;
   bool get phone => widget.phone;
-  double get threadWidth => widget.threadWidth;
   double get areaHeight => widget.areaHeight;
   String get semanticsLabel => widget.semanticsLabel;
   String? get moreLabel => widget.moreLabel;
@@ -114,11 +109,7 @@ class _StoryCardState extends State<StoryCard> {
     return ExpandedCard(
       story: story,
       ink: ink,
-      width: ExpandedCard.widthFor(
-        column: columnWidth,
-        singleSide: phone,
-        threadWidth: threadWidth,
-      ),
+      width: ExpandedCard.widthFor(column: columnWidth, singleSide: phone),
       singleSide: phone,
       areaHeight: areaHeight,
       semanticsLabel: semanticsLabel,

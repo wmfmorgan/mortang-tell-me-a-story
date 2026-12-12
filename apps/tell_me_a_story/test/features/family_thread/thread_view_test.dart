@@ -419,7 +419,6 @@ void main() {
         photos: _Photos.new,
         photoCache: ThreadPhotoCache(),
         viewport: const Size(800, 900),
-        windowWidth: 800,
       ),
     );
     await tester.pumpAndSettle();
@@ -1270,8 +1269,6 @@ Widget _host(
   ThreadPhotoCache? photoCache,
   VoidCallback? onOpen,
   Size? viewport,
-  double windowWidth = 0,
-  bool sidebarOpen = false,
 }) {
   return MaterialApp(
     theme: albumTheme(),
@@ -1294,8 +1291,6 @@ Widget _host(
         photos: photos,
         photoCache: photoCache,
         onOpen: onOpen,
-        windowWidth: windowWidth,
-        sidebarOpen: sidebarOpen,
       ),
     ),
   );

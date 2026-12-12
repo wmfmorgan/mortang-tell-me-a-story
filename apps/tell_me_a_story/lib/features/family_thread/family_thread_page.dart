@@ -28,13 +28,12 @@ import 'thread_filter.dart';
 import 'thread_focus.dart';
 import 'thread_photo_cache.dart';
 import 'thread_skeleton.dart';
-import 'thread_view.dart';
+import 'thread_row_metrics.dart'
+    show threadScrubberExtent, threadSidebarBreakpoint, threadSidebarWidth;
+import 'thread_view.dart' show ThreadView, threadPhoneBreakpoint;
 import 'time_scrubber.dart';
 
-const _sidebarBreakpoint = 900.0;
-const _sidebarWidth = 280.0;
 const _drawerHeightFactor = 0.75;
-const _scrubberExtent = 56.0;
 
 class FamilyThreadPage extends StatefulWidget {
   const FamilyThreadPage({
@@ -105,8 +104,6 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   var _familyName = FamilyThreadCopy.fallbackFamily;
   List<MemberFamily> _families = const [];
   List<Story> _stories = const [];
-  double _windowWidth = 0;
-  var _sidebarOpen = false;
 
   StoriesGateway get _storiesApi =>
       widget.storiesApi ?? (_ownedStories ??= StoriesApi());
@@ -323,10 +320,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   }
 
   Widget _frame(BoxConstraints constraints) {
-    _windowWidth = constraints.maxWidth;
     final wide = constraints.maxWidth >= threadPhoneBreakpoint;
-    final sidebar = constraints.maxWidth >= _sidebarBreakpoint;
-    _sidebarOpen = sidebar && _panelOpen;
+    final sidebar = constraints.maxWidth >= threadSidebarBreakpoint;
     final drawer = !sidebar && _drawerOpen;
     // Only the LayoutBuilder knows the width, so the reset is scheduled from build.
     _scheduleDrawerReset(sidebar);
@@ -388,10 +383,10 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       onPreview: _previewScrub,
       onCommit: _commitScrub,
     );
-    if (vertical) return SizedBox(width: _scrubberExtent, child: scrubber);
+    if (vertical) return SizedBox(width: threadScrubberExtent, child: scrubber);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-      child: SizedBox(height: _scrubberExtent, child: scrubber),
+      child: SizedBox(height: threadScrubberExtent, child: scrubber),
     );
   }
 
@@ -441,7 +436,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   Widget _sidebar() {
     return SizedBox(
       key: const Key('filter-panel'),
-      width: _sidebarWidth,
+      width: threadSidebarWidth,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           color: albumParchment,
@@ -524,8 +519,6 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       onClearFilter: () => _setFilter(ThreadFilter.cleared),
       photos: _photos,
       photoCache: _photoCache,
-      windowWidth: _windowWidth,
-      sidebarOpen: _sidebarOpen,
     );
   }
 
