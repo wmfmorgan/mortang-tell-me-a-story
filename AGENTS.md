@@ -58,6 +58,7 @@ Run from the repo root unless the command names another directory. Paste the out
 | Deno | `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts`, then `deno test --allow-env --allow-read=supabase/functions supabase/functions` | check clean, tests passing |
 | pgTAP | `make db-test` | all passing |
 | Flow manifest | `bash e2e/check_flows.sh` | exits 0 |
+| Hit-test on binding | `bash scripts/tools/check_hit_test_on_binding.sh` | exits 0 |
 | End-to-end drive | the CI `e2e` job | `flutter drive` of `integration_test/e2e_test.dart` on local Supabase |
 
 - `make test` runs `flutter test` in `apps/tell_me_a_story`. `make db-test` runs `supabase test db`.
@@ -126,7 +127,7 @@ Client payload failures, any malformed success payload (a missing id or expires_
 A parity test (test/architecture/edge_error_codes_parity_test.dart) reads ../../supabase/functions/_shared/error_codes.ts and requires its ERROR_CODES list to equal the EdgeErrorCode wire strings, in order.
 8. The Flutter app does not open Postgres on its own. It uses the Supabase client. The service role key, `RESEND_API_KEY`, and `RESEND_FROM` stay out of the client and out of git.
 9. CI (`.github/workflows/ci.yml`) runs `flutter`, `deno`, `pgtap`, and `e2e` on pull requests to, and pushes to, `main` and the active feature branch listed in `.github/workflows/ci.yml`. There is no path filter.
-   - `flutter` runs `bash scripts/tools/check_overbuild.sh` from the repo root after checkout (§ Anti-overbuild), then in `apps/tell_me_a_story`: `flutter pub get --enforce-lockfile`, `dart format --output=none --set-exit-if-changed .`, the analyze ceiling, and `flutter test`.
+   - `flutter` runs `bash scripts/tools/check_overbuild.sh` and `bash scripts/tools/check_hit_test_on_binding.sh` from the repo root after checkout (§ Anti-overbuild and § Gates), then in `apps/tell_me_a_story`: `flutter pub get --enforce-lockfile`, `dart format --output=none --set-exit-if-changed .`, the analyze ceiling, and `flutter test`.
    - `deno` runs `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts` and `deno test --allow-env --allow-read=supabase/functions supabase/functions`.
    - `pgtap` runs `supabase db start`, `supabase test db`, and the splinter advisors check against `supabase/advisors-baseline.json`.
    - `e2e` runs `bash e2e/check_flows.sh`, then `flutter drive` against local Supabase. The drive target is `apps/tell_me_a_story/integration_test/e2e_test.dart`.
@@ -173,7 +174,7 @@ Read the skill at `.cursor/skills/<name>/SKILL.md` before the work in that row.
 ### 4. Pre-PR checklist
 Run these commands. They are the commands in the four jobs of `.github/workflows/ci.yml`. `make test` covers only the `flutter` job's `flutter test` step, so run every step of that job exactly as CI does, then run the other jobs' commands that apply to the files you touched. Paste the raw output in the PR body before reporting done, and rerun these commands after every review-fix push. No paste means the PR is not done.
 
-1. From the repo root, run `bash scripts/tools/check_overbuild.sh`.
+1. From the repo root, run `bash scripts/tools/check_overbuild.sh` and `bash scripts/tools/check_hit_test_on_binding.sh`.
 2. In `apps/tell_me_a_story`, run `flutter pub get --enforce-lockfile`.
 3. In `apps/tell_me_a_story`, run `dart format --output=none --set-exit-if-changed .`.
 4. In `apps/tell_me_a_story`, run the analyze step from the `flutter` job. The issue count is at most 27. An `error •` line fails.
@@ -183,6 +184,7 @@ Run these commands. They are the commands in the four jobs of `.github/workflows
 8. Run `bash e2e/check_flows.sh`. It must exit 0. The CI `e2e` job also runs `flutter drive`. In **Gates**, write exactly `e2e: check_flows passed locally. flutter drive runs in the CI e2e job.`
 9. Paste `git diff --stat origin/<base>...HEAD` and a clean `git status`, where `<base>` is the PR's base branch.
 10. Under **Skills**, name every skill from the table above that applied. Write `None` only when no row applies.
+11. For every new parameter, branch or option, name the real caller and the input that reaches it; if there isn't one, delete it.
 Check: The PR body has a **Gates** section with raw output for each applicable command above (full `flutter` job steps for client changes), or the exact end-to-end line from step 8, including after every review-fix push. **Skills** names the skills that applied, or `None`.
 
 ### 5. Stop-and-report
