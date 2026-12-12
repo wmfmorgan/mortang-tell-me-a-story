@@ -1,9 +1,9 @@
 # Family Thread (timeline rebuild): UX
 
-**Status: LOCKED rev 1.4. Bill approved it as written, including Mugatu's picks on Q3 to Q8, on 2026-11-25 at 5:29 PM CT (relayed by Erlich).** The previous lock was rev 1.3 (2026-11-25, 4:57 PM CT). Rev 1.4 is a full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan (relayed by Erlich): the shipped page is to match R1–R8. [§6.1](#61-dial-scrubber-rev-11) (the dial scrubber) is unchanged from rev 1.3 except for cross-links. The copy strings it adds (FT-38 to FT-40) go to Jared for his stamp. History: rev 1.0 was approved by Bill as written on 2026-11-22 at 6:33 AM CT. Rev 1.1 to 1.3 are lane 2 deltas to the time scrubber only, from Bill's 4:50 PM CT ask via Erlich: "the scrubber should look like this, and it should move smoothly like a dial." Written by Mugatu (UXD) from the approved milestone scope rev 4, Bill's density decisions (6:14 PM CT), mockups R1–R8 and the draft PR #249 learnings. The doc then goes to Gilfoyle (SAD) and Big Head (impl spec).
+**Status: LOCKED rev 1.5 (2026-12-12).** Rev 1.5 is a delta: it syncs the expanded Read card rules to Bill's no-height-cap ruling (2026-12-12, 8:00 AM CT, relayed by Erlich; shipped in PR #307, merged 2026-12-12 at 9:32 AM CT at `1c28fc9`), records Mugatu's photo-fan rulings for §7.1, and applies the CQ-277-01/02 doc nits. Nothing else changes. Previous lock: rev 1.4. **Rev 1.4:** Bill approved it as written, including Mugatu's picks on Q3 to Q8, on 2026-11-25 at 5:29 PM CT (relayed by Erlich). The lock before that was rev 1.3 (2026-11-25, 4:57 PM CT). Rev 1.4 is a full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan (relayed by Erlich): the shipped page is to match R1–R8. [§6.1](#61-dial-scrubber-rev-11) (the dial scrubber) is unchanged from rev 1.3 except for cross-links. The copy strings it adds (FT-38 to FT-40) go to Jared for his stamp. History: rev 1.0 was approved by Bill as written on 2026-11-22 at 6:33 AM CT. Rev 1.1 to 1.3 are lane 2 deltas to the time scrubber only, from Bill's 4:50 PM CT ask via Erlich: "the scrubber should look like this, and it should move smoothly like a dial." Written by Mugatu (UXD) from the approved milestone scope rev 4, Bill's density decisions (6:14 PM CT), mockups R1–R8 and the draft PR #249 learnings. The doc then goes to Gilfoyle (SAD) and Big Head (impl spec).
 
 - **Scope source:** PRD, section **"Family Thread — milestone scope"**, rev 4, APPROVED 2026-11-21 8:31 PM CT by Bill and stamped by Jared: https://app.notion.com/p/3e0c4bcef238813e843af14d12c9a4b2. It supersedes the "Timeline page concepts — scope note" rev 1.
-- **Stitch:** project `13933817203770823979`, screens R1–R8. See [Stitch screens](#stitch-screens) and [Stitch cleanup](#stitch-cleanup-rev-14). The contact sheet is committed at `docs/ux/assets/family-thread/R1-R8-contact.jpg`.
+- **Stitch:** project `13933817203770823979`, screens R1–R8. See [Stitch screens](#stitch-screens) and [Stitch cleanup](#stitch-cleanup-rev-14). The contact sheet is committed at [`docs/ux/assets/family-thread/R1-R8-contact.jpg`](assets/family-thread/R1-R8-contact.jpg).
 - **Open UI questions:** none. Q3 to Q8 are closed: on 2026-11-25 at 5:29 PM CT Bill approved rev 1.4 as written, which takes option (a) on each ([§20](#20-open-ui-questions)). Q2 is closed: on 2026-11-25 at 4:55 PM CT Bill approved the new token albumMossInk #4A6A2F for the scrubber's matching-decade labels only ([§20](#20-open-ui-questions)). Q1 is closed: on 2026-11-22 at 6:33 AM CT Bill decided the nav and the button stay "Timeline".
 - **This doc overrides the mockups.** R1–R8 are exploration renders and contain known slips plus sample data. Where a mockup and this text differ, follow the text. [§15](#15-mockup-corrections) lists every known slip. Rev 1.4 adopts the R1–R8 look for the band, chips, cards, photos, toolbar, Overview and phone, with measured numbers written here ([§2.1–2.6](#21-toolbar-filters-pill-and-density-pill-rev-14), [§7.1](#71-full-size-photos-rev-14)). Each section has a visual check against its R screen ([§21](#21-visual-acceptance-checks-rev-14)).
 
@@ -11,8 +11,8 @@
 
 Only the linked sources and named sections were read:
 - PRD, **"Family Thread — milestone scope"** (rev 4), including A1, A4, A5, A6, Out of scope, Reference only, and Pipeline.
-- Mugatu's concept note `/workspace/timeline-concepts/river-v2/CONCEPT.md` and the round 4 keepers R1–R8 (`MANIFEST.md`). Both use the exploration name for Concept A. That name is retired, and none of its wording carries into the product.
-- Rev 1.4: the R1–R8 PNGs and contact sheet in `/workspace/stitch-audit/`, measured at 2× (1280pt desktop, 390pt phone). Erlich's gap list (Stitch vs the live preview at `/family-thread`). These files on `client/ft-family-thread` at `9e22776`: `thread_band.dart`, `thread_view.dart`, `story_card.dart`, `photo_fan.dart`, `density_control.dart`, `filter_button.dart`, and the tokens in `album_theme.dart`. The live preview sits behind sign-in and couldn't be rendered for this rev.
+- Mugatu's concept note `/workspace/timeline-concepts/river-v2/CONCEPT.md` (box-only path, not in the repo) and the round 4 keepers R1–R8 (`MANIFEST.md`). Both use the exploration name for Concept A. That name is retired, and none of its wording carries into the product.
+- Rev 1.4: the R1–R8 PNGs and contact sheet in `/workspace/stitch-audit/` (box-only path, not in the repo), measured at 2× (1280pt desktop, 390pt phone). Erlich's gap list (Stitch vs the live preview at `/family-thread`). These files on `client/ft-family-thread` at `9e22776`: `thread_band.dart`, `thread_view.dart`, `story_card.dart`, `photo_fan.dart`, `density_control.dart`, `filter_button.dart`, and the tokens in `album_theme.dart`. The live preview sits behind sign-in and couldn't be rendered for this rev.
 - Draft PR #249 (https://github.com/wmfmorgan/mortang-tell-me-a-story/pull/249), body and string literals only. It is a prototype marked "do not merge". It was built from the written note without Stitch, at the draft path `/timeline-river`.
 
 ## Scope (from rev 4, not extended)
@@ -192,7 +192,7 @@ Adopts the Stitch card sizes from R2, R3, R5 and R6. **Rows no longer share one 
 | Browse | focused year: **story card** | side column, clamped to **280–360** (single-side: the full column) | card height + 16 above and below. A 360 card with one chip row is about 460 tall. | see "Browse story card" below |
 | Read | unfocused story: **compact card** | side column, clamped to **280–400** (single-side: the full column) | card height + 12 above and below. A 400 card is about 320 tall. | see "Read compact card" below |
 | Read | non-matching story | hollow dot + title | **44** | as Browse |
-| Read | focused story: **expanded card** | alternating mode: **centred on the thread area, over the band**, thread area − 48, clamped to **320–560** ([Q7](#20-open-ui-questions)). Single-side: the full column. | card height + 32 above (room for the chip in alternating mode) and 32 below | see "Read expanded card" below |
+| Read | focused story: **expanded card** | thread area − 48, clamped to **320–560** ([Q7](#20-open-ui-questions)). Thread area **944 or wider**: alternating mode, **centred on the thread area, over the band**. Thread area **720–943**: the single-side full column, 72 from the spine side and 16 from the edge. Thread area under 720 (single-side mode): the full column (rev 1.5). | card height + 32 above (room for the chip in alternating mode) and 32 below | see "Read expanded card" below |
 | Browse, Read | decade landmark | — | **56** | its own spacer row before the first beat of each decade. Newsreader **italic 28pt**, **albumInkDim** (R2, R4). Alternating: on the side opposite the next beat's content; single-side: in the content column. Never takes focus, skipped by snapping, ↑/↓ and the scrubber. Decorative and hidden from screen readers, as before. |
 
 **Browse story card** (R2; phone R5)
@@ -211,7 +211,9 @@ Adopts the Stitch card sizes from R2, R3, R5 and R6. **Rows no longer share one 
 - Container: fill **albumPaleRose**, 1px **albumTerracotta**, radius 12, padding **24** (single-side: 16). The stitch ring goes around it ([§18](#18-delight-pass)).
 - Photo area at the top: one photo, the fan, or the quote, at full size ([§7.1](#71-full-size-photos-rev-14)).
 - Then 16 gap and the date line: Source Sans 3 12pt weight 600, letter spacing 1, uppercase, albumInkDim. The uppercase is visual only, and screen readers get the normal date text. Then the **title** in Newsreader **28pt weight 600**, up to 3 lines (single-side: 24pt). Then the **first 3 lines of the story** in Literata italic 15pt, line height 1.5, albumInk, ending in an ellipsis. Then chips (up to 2 rows), a divider, and a footer: the photo count on the left and **Open story →** on the right as a **filled stadium button**, 44 tall, padding 20, fill albumTerracotta, label Source Sans 3 14pt weight 600 **albumParchment** (5.2:1) with a 16pt arrow icon.
-- **Height cap:** the card is never taller than the thread area minus 48. If it would be, the photo area shrinks first (down to a 160-tall front print or cover), then the excerpt drops to 2 lines. If it's still too tall (very short windows or large text), the card's top sits 24 below the top of the thread area instead of being centred, so the title and Open story stay reachable.
+- **No height cap (rev 1.5; Bill, 2026-12-12 8:00 AM CT; PR #307):** the expanded Read card has **no height cap** at any thread area width. The row grows to the card's natural height and the thread scrolls. The photo area is limited only by the 45% of the thread area height cap in [§7.1](#71-full-size-photos-rev-14). The excerpt stays at its first 3 lines. There is no photo shrink to a 160 minimum, no 2-line excerpt fallback and no pin-24 step. If the card (with its stitch ring) is taller than the thread area, it **aligns its top** so the focus ring's top edge stays visible, and the rest is reached by scrolling the thread.
+- **Quote card (rev 1.5):** a no-photo expanded card's quote art keeps its **intrinsic height** (the quote mark plus the italic line, up to 2 lines; about 56 tall at 512 wide). It is never stretched to the 45% photo cap.
+- **Tap target (rev 1.5, as shipped in #307):** the padded tap target is always on, and the real pointer hit area is at least 44 (about 126×48 as measured on #307).
 
 **Text reflow rules (all rows):**
 - Line limits are counted in lines, so at 200% text rows grow taller and keep the same number of lines. Rows have minimum heights (above) and no maximum.
@@ -224,7 +226,7 @@ Adopts the Stitch card sizes from R2, R3, R5 and R6. **Rows no longer share one 
 **Visual checks (§2.4):**
 - Browse at 1280 next to **R2**: the focused card is upright (photo on top, text below), about 360 wide with a 4:3 photo across the full card, a pale rose fill and a terracotta border; unfocused rows are 64 medallions with titles; rows are not all the same height.
 - Read at 1280 next to **R3**: the expanded card is about 560 wide, centred over the band, with the chip above it; compact cards are about 400 wide with a 2:1 photo strip and no Open story link.
-- Browse at 390 next to **R5** and Read at 390 next to **R6**: cards fill the column from 72 to 16 short of the right edge; the expanded card is fully visible with Open story reachable.
+- Browse at 390 next to **R5** and Read at 390 next to **R6**: cards fill the column from 72 to 16 short of the right edge; the expanded card is fully visible with Open story reachable (if the card is taller than the thread area, its top and ring are visible and the thread scrolls to the rest).
 - Large-text check: 200% text at 390 Read, with the focused card still showing its title and Open story.
 
 ### 2.5 Overview mosaic (rev 1.4)
@@ -292,7 +294,7 @@ The scope sets three fixed stops with nothing in between. The page is one screen
 
 Rows now have different heights, and the focused row is the tallest ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). These rules keep snapping, centring and the anchoring rule in [§3](#3-density-model) working.
 
-1. **Focus line:** unchanged. It's the vertical centre of the thread area. A settled focused row has its centre on the focus line, except an expanded card that is taller than the thread area minus 48, which top-aligns 24 below the thread area's top ([§2.4](#24-rows-cards-and-variable-heights-rev-14)).
+1. **Focus line:** unchanged. It's the vertical centre of the thread area. A settled focused row has its centre on the focus line, except an expanded Read card that is taller than the thread area, which aligns its top so the focus ring's top edge stays visible (rev 1.5, [§2.4](#24-rows-cards-and-variable-heights-rev-14)).
 2. **Sizes freeze while the thread moves.** During a drag, a fling, a scrubber drag or glide, or a keyboard or jump scroll, no row changes height. The row that was focused stays expanded as you scroll past it. That way the content under your finger never jumps.
 3. **Picking the beat when scrolling stops:** if the focus line is inside the expanded row, that beat stays focused and re-centres. Otherwise the matching beat whose row centre is nearest the focus line is picked, using the row positions on screen at that moment.
 4. **Settle:** the picked row snaps to the focus line. If focus changed, the old row collapses and the new row expands **in the same 200ms ease-out**. The new focused row is **pinned**: its centre ends exactly on the focus line, rows above it move up and rows below it move down. Nothing moves after that. Reduced motion: one cut to the final layout.
@@ -331,7 +333,7 @@ Rows now have different heights, and the focused row is the tallest ([§2.4](#24
 
 ## 6.1 Dial scrubber (rev 1.1)
 
-Built from Bill's reference screenshot (`/workspace/family-thread/refs/bill-scrubber-reference.png`; rev 1.2 matched against the image itself): a vertical cream pill with full decade labels, small dots between decades, the focused decade in a filled brown chip with white text, matching decades in green and the rest in grey. This section replaces the look and motion in [§6](#6-time-scrubber-and-jump-to-year). Scope is the scrubber only. The thread, density, filters, Jump to year and every other section are unchanged. No schema change and no new data. Code today: `lib/features/family_thread/time_scrubber.dart` (S1a, PR #275 at `9e22776`).
+Built from Bill's reference screenshot (`/workspace/family-thread/refs/bill-scrubber-reference.png`, a box-only path, not in the repo; rev 1.2 matched against the image itself): a vertical cream pill with full decade labels, small dots between decades, the focused decade in a filled brown chip with white text, matching decades in green and the rest in grey. This section replaces the look and motion in [§6](#6-time-scrubber-and-jump-to-year). Scope is the scrubber only. The thread, density, filters, Jump to year and every other section are unchanged. No schema change and no new data. Code today: `lib/features/family_thread/time_scrubber.dart` (S1a, PR #275 at `9e22776`).
 
 ### 6.1a Decades on the dial
 
@@ -465,12 +467,14 @@ Adopts the print sizes from R3, R6 and R7. The rev 1.0 rules in 7a–7d (crop, r
 | Browse story card | lead photo only, full-bleed 4:3 cover (7a) | card width × ¾ (360 card → 360×270) |
 | Read compact card | lead photo only, full-bleed **2:1** strip ([Q4](#20-open-ui-questions)) | card width × ½ (400 card → 400×200) |
 | Read expanded card, 1 photo | 4:3 cover inside the card padding, centred, radius 8 | width = the content width (card − 2 × padding), but no taller than 45% of the thread area's height. When the height limit applies, the width shrinks to keep 4:3. |
-| Read expanded card, 2+ photos | **the fan** (7b) | front print width **W** = the smallest of: content width − 48, **400**, and (45% of the thread area height) × 4⁄3. Height = ¾ W. Minimum W is 200. At 1280 Read: W = 400 (400×300). At 390: W = 222 (222×167), matching R6. |
+| Read expanded card, 2+ photos | **the fan** (7b) | front print width **W** = the smallest of: content width − 48, **400**, and (45% of the thread area height) × 4⁄3. Height = ¾ W, so the fan always keeps **4:3**. Minimum W is 200, where the front print is **200×150**; there is no separate 160-tall minimum. The available content width beats the floor: if the content width can't hold the fan at W = 200 (a narrow column, e.g. about 320 wide), W drops below 200 so the fan fits within the content width, still 4:3, and never overflows or clips (rev 1.5). At 1280 Read: W = 400 (400×300). At 390: W = 222 (222×167), matching R6. |
 | Unfocused Browse rows, Overview | medallions and mosaics (7d, [§2.5](#25-overview-mosaic-rev-14)) | 64 / 96 / 112 (single-side 80 / 96) |
+
+**Quote card in the expanded Read card (rev 1.5):** the quote art keeps its intrinsic height (the quote mark plus the italic line, up to 2 lines; about 56 tall at 512 wide) and is never stretched to the 45% cap.
 
 **Fan at full size** (7b, scaled):
 - All three prints are the same size, W × ¾W. The back prints are at −6° and +5°, offset sideways by **12 or 4% of W, whichever is larger**, and up by **6 or 2% of W, whichever is larger** (at W = 400: 16 and 8).
-- At least 8 of each back print shows on two edges at every size (unchanged rule).
+- The back-print rule is **at least 8 visible on two edges** for each back print, at every size (unchanged rule). The back-print offset is tuned to meet it. The 6 is the mat width, not a substitute for the 8 visible (rev 1.5).
 - Mats are **6** albumParchment (it was 4 at the old 96pt size) plus a 1px albumPillBorder outline. No shadow and no glow.
 - The fan's box is W + 48 wide and ¾W + 48 tall, centred in the card's content width. The back prints may reach into that 24 margin but never cross the card's border. Nothing is clipped.
 - The "+n" chip (7b, unchanged style: albumParchment, albumInk 13pt semibold, radius 8) sits 8 in from the front print's inner bottom-right corner. Text only, with no photo icon and no "photos" word (R3 and R6 slips, [§15](#15-mockup-corrections)).
@@ -791,14 +795,14 @@ Project `13933817203770823979`. These are reference renders only. **This doc is 
 | R7 | Photo card variants (one, fan, none, medallions) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/ebdb6d71a4de489eb01f9bac920e1209 |
 | R8 | Phone filter drawer | https://stitch.withgoogle.com/projects/13933817203770823979/screens/58a794a0d1904f0d89855daa56de8962 |
 
-Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, reference only). Its source is `/workspace/stitch-audit/R1-R8-contact.jpg`.
+Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, reference only). Its source is `/workspace/stitch-audit/R1-R8-contact.jpg` (box-only path, not in the repo).
 
 ### Stitch cleanup (rev 1.4)
 
 **Done on 2026-11-25, about 5:15 PM CT, with the Stitch CLI's `update_project`. Canvas layout and labels only, nothing generated or deleted:**
 - R1–R8 weren't on the project canvas before. The project's screen list showed 36 exploration screens and no R screens, although each R screen could be opened by its id. All eight are now placed on the canvas in one row above the exploration screens, in order R1 to R8, at y = −2400 (x = 0, 1400, 2800, 4200, 5600, 6110, 6620, 8020). Desktop screens are 1280 wide, phone screens 390. They're labelled "Family Thread R{n} — {what it shows} (reference; UX doc rev 1.4 is authoritative)". The project's screen list now returns 44 screens, including all eight R screens.
 - All 36 exploration screens (concepts A–E) keep their places and are relabelled "RETIRED (exploration, not built) — {original title}".
-- A backup of the canvas from before the change is kept at `/workspace/family-thread/stitch-cleanup/backup-get_project-before.json`, so it can be restored exactly.
+- A backup of the canvas from before the change is kept at `/workspace/family-thread/stitch-cleanup/backup-get_project-before.json` (box-only path, not in the repo), so it can be restored exactly.
 
 **Not done, and what's needed:**
 - **The R screens' own titles** still use the exploration name ("Timeline — Concept A: … (…)"). The Stitch tools can change a canvas label but not a screen's title. Renaming them needs a person in the Stitch web app, or leaving them as they are. They aren't UI copy ([§15](#15-mockup-corrections) item 7).
@@ -807,6 +811,13 @@ Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, refere
 
 ## Changelog
 
+- **rev 1.5 LOCKED (2026-12-12):** delta to sync the doc with Bill's ruling of 2026-12-12 at 8:00 AM CT (relayed by Erlich), shipped in PR #307 (merged 2026-12-12 at 9:32 AM CT at `1c28fc9`).
+  - [§2.4](#24-rows-cards-and-variable-heights-rev-14): the expanded Read card **Height cap** bullet is replaced by **No height cap**. The card has no height cap at any thread width; the row grows to its natural height and the thread scrolls. The photo is capped at 45% of the thread area height ([§7.1](#71-full-size-photos-rev-14)). The min-160 photo shrink, the 2-line excerpt fallback and the pin-24 step are removed. A card taller than the thread area aligns its top so the focus ring's top edge stays visible. Added the quote-card intrinsic-height rule and the padded tap target (≥ 44 real hit area). The expanded card width cell now states the #307 placement: centred at a thread area of 944 or wider; 720–943 uses the single-side full column, 72 from the spine side and 16 from the edge. The §2.4 phone visual check notes the taller-than-thread case.
+  - [§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14) item 1: the "taller than the thread area minus 48, top-aligns 24 below" exception is replaced by the top-align rule above.
+  - [§7.1](#71-full-size-photos-rev-14): Mugatu's rulings on the PR #315 spec tensions. (1) The fan keeps 4:3; at the W = 200 floor the front print is 200×150, with no separate 160-tall minimum. (2) The back-print rule is "at least 8 visible on two edges", and the offset is tuned to meet it; 6 is the mat width. (3) The available content width beats the floor: in a narrower column the fan scales below W = 200 to fit, keeps 4:3, and never overflows or clips. Added the quote-card intrinsic-height note.
+  - Doc nits from PR #277: CQ-277-01, the contact sheet in the status block is now a real relative link (`assets/family-thread/R1-R8-contact.jpg`). CQ-277-02, the box-local `/workspace/...` paths (Sources, §6.1, Stitch screens, Stitch cleanup) are labelled as box-only, not in the repo.
+  - **Open follow-up:** before #315, the PhotoFan was undersized (about 127×83 against §7.1's 400×300) and left-aligned. This predates #307. PR #315 (T4 full-size Read photo fan) is the fix in flight.
+  - No other sections changed. No new token, and Stitch R1–R8 are unchanged.
 - **rev 1.4 LOCKED (2026-11-25, 5:31 PM CT):** Bill approved rev 1.4 as written at 5:29 PM CT, via Erlich. Q3 to Q8 are closed as (a). Only the status lines and §20 changed.
 - **rev 1.4 DRAFT (2026-11-25, 5:30 PM CT), awaiting Bill's approval. Baseline: locked rev 1.3.** A full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan, relayed by Erlich, so the shipped page matches R1–R8. It closes Erlich's seven gaps:
   1. The wavy band with a dashed spine ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)).
