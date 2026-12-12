@@ -553,7 +553,6 @@ void main() {
     );
     await tester.ensureVisible(openStory);
     expectOpenStoryButtonSelfHitTarget(tester);
-    expectOpenStoryButtonSelfHitTarget(tester);
   });
 
   testWidgets('read at 660 uses full column not a centred 560 card', (
