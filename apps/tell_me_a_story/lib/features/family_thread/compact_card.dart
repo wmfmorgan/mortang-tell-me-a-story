@@ -17,9 +17,6 @@ import 'thread_photo.dart';
 import 'thread_photo_cache.dart';
 import 'thread_row_metrics.dart';
 
-/// Logical display width for the strip; [ThreadPhoto] multiplies by device pixel ratio.
-const _stripDecodePx = 400;
-
 /// Unfocused Read card. UX §2.4 compact card.
 class CompactCard extends StatelessWidget {
   const CompactCard({
@@ -63,7 +60,7 @@ class CompactCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ?_lead(),
+            ?_lead(width),
             _CompactBody(story: story, ink: ink, width: width),
           ],
         ),
@@ -71,7 +68,7 @@ class CompactCard extends StatelessWidget {
     );
   }
 
-  Widget? _lead() {
+  Widget? _lead(double width) {
     final line = QuoteCard.firstLine(story.body);
     final gateway = photos;
     final store = cache;
@@ -85,6 +82,7 @@ class CompactCard extends StatelessWidget {
       cache: store,
       distance: distance,
       line: line,
+      width: width,
     );
   }
 }
@@ -96,6 +94,7 @@ class _CompactStrip extends StatelessWidget {
     required this.cache,
     required this.distance,
     required this.line,
+    required this.width,
   });
 
   final Story story;
@@ -103,6 +102,7 @@ class _CompactStrip extends StatelessWidget {
   final ThreadPhotoCache cache;
   final int distance;
   final String line;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +118,7 @@ class _CompactStrip extends StatelessWidget {
             cache: cache,
             path: story.photoPaths.first,
             editVersion: threadPhotoVersion(story, 0),
-            displayPx: _stripDecodePx,
+            displayPx: width.round(),
             fallback: (_) => ColoredBox(
               color: albumParchment,
               child: line.isEmpty ? null : CompactQuote(line: line),

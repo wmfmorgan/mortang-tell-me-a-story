@@ -83,7 +83,7 @@ class StoryCard extends StatelessWidget {
       singleSide: phone,
     );
     final radius = BorderRadius.circular(albumCardRadius);
-    final art = ExcludeSemantics(child: _browseArt());
+    final art = ExcludeSemantics(child: _browseArt(width));
     return CardSlot(
       width: width,
       child: Container(
@@ -102,14 +102,20 @@ class StoryCard extends StatelessWidget {
     );
   }
 
-  Widget _browseArt() {
+  Widget _browseArt(double width) {
     final line = QuoteCard.firstLine(story.body);
     final gateway = photos;
     final store = cache;
     if (story.photoPaths.isEmpty || gateway == null || store == null) {
       return _quoteArt(line);
     }
-    return PhotoCover(story: story, photos: gateway, cache: store, line: line);
+    return PhotoCover(
+      story: story,
+      photos: gateway,
+      cache: store,
+      line: line,
+      maxWidth: width,
+    );
   }
 
   Widget _quoteArt(String line) {

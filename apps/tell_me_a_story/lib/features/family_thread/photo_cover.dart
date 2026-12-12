@@ -11,9 +11,6 @@ import 'thread_photo.dart';
 import 'thread_photo_cache.dart';
 import 'thread_row_metrics.dart';
 
-/// Decode width for the 4:3 cover. A read row is 124pt; 480 covers a 3x screen.
-const _coverDecodePx = 480;
-
 class PhotoCover extends StatelessWidget {
   const PhotoCover({
     super.key,
@@ -23,7 +20,7 @@ class PhotoCover extends StatelessWidget {
     required this.line,
     this.onQuote,
     this.layoutHeight,
-    this.maxWidth,
+    required this.maxWidth,
   });
 
   final Story story;
@@ -32,12 +29,38 @@ class PhotoCover extends StatelessWidget {
   final String line;
   final ValueChanged<bool>? onQuote;
   final double? layoutHeight;
-  final double? maxWidth;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
     final alt = FamilyThreadCopy.photoAlt(story.title ?? '');
-    final print = ClipRRect(
+    return Semantics(
+      label: alt.isEmpty ? null : alt,
+      excludeSemantics: true,
+      child: _frame(),
+    );
+  }
+
+  Widget _frame() {
+    final height = layoutHeight;
+    if (height == null) {
+      return AspectRatio(
+        aspectRatio: threadPhotoAspect,
+        child: _print(maxWidth),
+      );
+    }
+    final width = math.min(maxWidth, height * threadPhotoAspect);
+    return SizedBox(
+      height: height,
+      width: maxWidth,
+      child: Center(
+        child: SizedBox(width: width, height: height, child: _print(width)),
+      ),
+    );
+  }
+
+  Widget _print(double width) {
+    return ClipRRect(
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(albumCardRadius),
       ),
@@ -46,31 +69,9 @@ class PhotoCover extends StatelessWidget {
         cache: cache,
         path: story.photoPaths.first,
         editVersion: threadPhotoVersion(story, 0),
-        displayPx: _coverDecodePx,
+        displayPx: width.round(),
         fallback: (_) => _CoverQuote(line: line, onQuote: onQuote),
       ),
-    );
-    Widget child;
-    final height = layoutHeight;
-    if (height == null) {
-      child = AspectRatio(aspectRatio: threadPhotoAspect, child: print);
-    } else {
-      final width = math.min(
-        maxWidth ?? height * threadPhotoAspect,
-        height * threadPhotoAspect,
-      );
-      child = SizedBox(
-        height: height,
-        width: maxWidth,
-        child: Center(
-          child: SizedBox(width: width, height: height, child: print),
-        ),
-      );
-    }
-    return Semantics(
-      label: alt.isEmpty ? null : alt,
-      excludeSemantics: true,
-      child: child,
     );
   }
 }

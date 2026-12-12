@@ -124,7 +124,17 @@ class _ExpandedBodyState extends State<_ExpandedBody> {
             layoutHeight: _photoCapHeight,
             maxWidth: widget.contentWidth,
           )
-        : PhotoFan(story: story, photos: gateway, cache: store);
+        : Center(
+            child: PhotoFan(
+              story: story,
+              photos: gateway,
+              cache: store,
+              width: fanFrontWidth(
+                contentWidth: widget.contentWidth,
+                areaHeight: card.areaHeight,
+              ),
+            ),
+          );
     return KeyedSubtree(key: const Key('expanded-photo'), child: child);
   }
 
