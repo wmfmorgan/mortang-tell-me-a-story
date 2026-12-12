@@ -14,6 +14,7 @@ import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 
 import '../../support/quiet_gateways.dart';
+import 'open_story_expectations.dart';
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -82,12 +83,7 @@ void main() {
       greaterThan(tester.getSize(find.byType(StoryCard)).height),
     );
 
-    final open = tester.getSize(find.byKey(const Key('open-story')));
-    expect(open.height, greaterThanOrEqualTo(44));
-    expect(open.width, greaterThanOrEqualTo(44));
-    final target = tester.getSize(find.byKey(const Key('open-story-ring')));
-    expect(target.height, greaterThanOrEqualTo(48));
-    expect(target.width, greaterThanOrEqualTo(48));
+    expectOpenStoryTarget(tester);
   });
 
   testWidgets('landmark row clears the focused ring by at least 8', (

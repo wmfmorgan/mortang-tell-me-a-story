@@ -29,12 +29,14 @@ class ExpandedCard extends StatelessWidget {
   static double widthFor({
     required double column,
     required bool singleSide,
-    required bool spansMax,
+    required double threadWidth,
   }) {
     if (singleSide) {
       return cardWidth(column, max: threadExpandedCardMax, singleSide: true);
     }
-    if (spansMax) return threadExpandedCardMax;
+    if (threadWidth > 0) {
+      return threadExpandedReadCardWidth(threadWidth);
+    }
     return cardWidth(column, max: threadExpandedCardMax, singleSide: false);
   }
 

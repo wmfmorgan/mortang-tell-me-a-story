@@ -117,7 +117,7 @@ class _StoryCardState extends State<StoryCard> {
       width: ExpandedCard.widthFor(
         column: columnWidth,
         singleSide: phone,
-        spansMax: threadExpandedSpansMax(threadWidth),
+        threadWidth: threadWidth,
       ),
       singleSide: phone,
       areaHeight: areaHeight,
@@ -574,6 +574,7 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
             backgroundColor: filled ? albumTerracotta : null,
             foregroundColor: filled ? albumParchment : albumTerracotta,
             minimumSize: const Size(44, 44),
+            visualDensity: VisualDensity.standard,
             tapTargetSize: MaterialTapTargetSize.padded,
             padding: EdgeInsets.symmetric(horizontal: filled ? 20 : 8),
             shape: filled ? const StadiumBorder() : null,

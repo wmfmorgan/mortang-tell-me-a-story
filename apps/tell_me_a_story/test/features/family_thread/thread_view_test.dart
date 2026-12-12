@@ -5,9 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
+import 'package:tell_me_a_story/data/families_api.dart';
+import 'package:tell_me_a_story/data/family_selection.dart';
 import 'package:tell_me_a_story/data/family_thread_density.dart';
+import 'package:tell_me_a_story/data/family_thread_open_state.dart';
+import 'package:tell_me_a_story/data/family_thread_open_state_store.dart';
 import 'package:tell_me_a_story/data/photos_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
+import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
@@ -19,10 +24,12 @@ import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
 
+import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  tearDown(FamilySelection.clear);
 
   testWidgets('opens at Browse centred on newest story', (tester) async {
     await tester.pumpWidget(
@@ -378,11 +385,29 @@ void main() {
     },
   );
 
-  testWidgets('focused expanded read card is about 560 wide at 1280', (
+  testWidgets('focused read card is about 560 wide at 1280 with sidebar open', (
     tester,
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 900));
+    await tester.pumpWidget(
+      _pageHost([
+        _story('older', 1984, 'Older'),
+        _story('mid', 1996, 'Picnic', body: 'Rain', photo: 'a.jpg'),
+      ], focusStoryId: 'mid'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('filter-panel')), findsOneWidget);
+    final width = tester.getSize(_expandedCardOf('Picnic')).width;
+    expect(width, closeTo(560, 2));
+    expect(_isCentred(tester, 'Picnic'), isTrue);
+  });
+
+  testWidgets('read at 800 uses a full-column expanded card not a side slot', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 900));
     await tester.pumpWidget(
       _host(
         [
@@ -393,12 +418,15 @@ void main() {
         density: FamilyThreadDensity.read,
         photos: _Photos.new,
         photoCache: ThreadPhotoCache(),
-        viewport: const Size(1280, 900),
+        viewport: const Size(800, 900),
+        windowWidth: 800,
       ),
     );
     await tester.pumpAndSettle();
+    final column = 800 - threadContentLead - threadPhoneTail;
     final width = tester.getSize(_expandedCardOf('Picnic')).width;
-    expect(width, closeTo(560, 2));
+    expect(width, closeTo(column, 2));
+    expect(_isCentred(tester, 'Picnic'), isTrue);
   });
 
   testWidgets('200% text at 390 read clears landmarks and neighbors', (
@@ -1242,6 +1270,8 @@ Widget _host(
   ThreadPhotoCache? photoCache,
   VoidCallback? onOpen,
   Size? viewport,
+  double windowWidth = 0,
+  bool sidebarOpen = false,
 }) {
   return MaterialApp(
     theme: albumTheme(),
@@ -1264,9 +1294,49 @@ Widget _host(
         photos: photos,
         photoCache: photoCache,
         onOpen: onOpen,
+        windowWidth: windowWidth,
+        sidebarOpen: sidebarOpen,
       ),
     ),
   );
+}
+
+Widget _pageHost(List<Story> stories, {String? focusStoryId}) {
+  final id = focusStoryId ?? stories.last.id;
+  return MaterialApp(
+    theme: albumTheme(),
+    home: FamilyThreadPage(
+      storiesApi: ThreadStories(stories, origin: stories.last),
+      photosApi: _Photos(),
+      familiesApi: TestFamilies([
+        MemberFamily(id: 'fam-1', name: 'Ada', createdAt: DateTime.utc(2020)),
+      ]),
+      openStateStore: _ReadOpenStore(
+        FamilyThreadOpenState(density: FamilyThreadDensity.read, storyId: id),
+      ),
+      currentUserId: () => 'user-1',
+      live: FakeTimelineLive(),
+    ),
+  );
+}
+
+class _ReadOpenStore extends FamilyThreadOpenStateStore {
+  _ReadOpenStore(this.state);
+
+  final FamilyThreadOpenState state;
+
+  @override
+  Future<FamilyThreadOpenState?> read({required String familyId}) async =>
+      state;
+
+  @override
+  Future<void> write({
+    required String familyId,
+    required FamilyThreadOpenState state,
+  }) async {}
+
+  @override
+  Future<void> remove({required String familyId}) async {}
 }
 
 List<Story> _readPair() {

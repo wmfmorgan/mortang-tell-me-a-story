@@ -105,6 +105,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   var _familyName = FamilyThreadCopy.fallbackFamily;
   List<MemberFamily> _families = const [];
   List<Story> _stories = const [];
+  double _windowWidth = 0;
+  var _sidebarOpen = false;
 
   StoriesGateway get _storiesApi =>
       widget.storiesApi ?? (_ownedStories ??= StoriesApi());
@@ -321,8 +323,10 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   }
 
   Widget _frame(BoxConstraints constraints) {
+    _windowWidth = constraints.maxWidth;
     final wide = constraints.maxWidth >= threadPhoneBreakpoint;
     final sidebar = constraints.maxWidth >= _sidebarBreakpoint;
+    _sidebarOpen = sidebar && _panelOpen;
     final drawer = !sidebar && _drawerOpen;
     // Only the LayoutBuilder knows the width, so the reset is scheduled from build.
     _scheduleDrawerReset(sidebar);
@@ -520,6 +524,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       onClearFilter: () => _setFilter(ThreadFilter.cleared),
       photos: _photos,
       photoCache: _photoCache,
+      windowWidth: _windowWidth,
+      sidebarOpen: _sidebarOpen,
     );
   }
 
