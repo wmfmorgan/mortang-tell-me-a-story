@@ -1,0 +1,12 @@
+# Paths on main that already contain TextPainter or a class extending a Render* base.
+# One path per line. A # starts a comment.
+# Adding a path needs an architecture ruling stated in the PR body.
+apps/tell_me_a_story/lib/core/theme/album_header.dart
+apps/tell_me_a_story/lib/features/all_stories/all_stories_page.dart
+apps/tell_me_a_story/lib/features/people/add_person_modal.dart
+apps/tell_me_a_story/lib/features/people/edit_person_dialog.dart
+apps/tell_me_a_story/lib/features/timeline/callout_widgets.dart
+apps/tell_me_a_story/lib/features/timeline/center_on_dot.dart
+apps/tell_me_a_story/lib/features/timeline/days_attached_callout.dart
+apps/tell_me_a_story/lib/features/timeline/days_card_probe.dart
+apps/tell_me_a_story/lib/features/timeline/hang_parent_callout.dart
