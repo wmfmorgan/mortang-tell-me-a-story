@@ -460,14 +460,14 @@ From R7. The lead photo is the **first attached** photo (A4).
 
 ### 7.1 Full-size photos (rev 1.4)
 
-Adopts the print sizes from R3, R6 and R7. The rev 1.0 rules in 7a–7d (crop, rotation, mats, the "+n" chip, the fallbacks and alt text) still apply. Only the sizes change, from the 96×72 prints in today's build to these.
+Adopts the print sizes from R3, R6 and R7. The rev 1.0 rules in 7a–7d (crop, rotation, mats, the "+n" chip, the fallbacks and alt text) still apply. Only the sizes change, from the about 127×83 prints in the pre-#315 build to these.
 
 | Where | Photo treatment | Size |
 |---|---|---|
 | Browse story card | lead photo only, full-bleed 4:3 cover (7a) | card width × ¾ (360 card → 360×270) |
 | Read compact card | lead photo only, full-bleed **2:1** strip ([Q4](#20-open-ui-questions)) | card width × ½ (400 card → 400×200) |
 | Read expanded card, 1 photo | 4:3 cover inside the card padding, centred, radius 8 | width = the content width (card − 2 × padding), but no taller than 45% of the thread area's height. When the height limit applies, the width shrinks to keep 4:3. |
-| Read expanded card, 2+ photos | **the fan** (7b) | front print width **W** = the smallest of: content width − 48, **400**, and (45% of the thread area height) × 4⁄3. Height = ¾ W, so the fan always keeps **4:3**. Minimum W is 200, where the front print is **200×150**; there is no separate 160-tall minimum. The available content width beats the floor: if the content width can't hold the fan at W = 200 (a narrow column, e.g. about 320 wide), W drops below 200 so the fan fits within the content width, still 4:3, and never overflows or clips (rev 1.5). At 1280 Read: W = 400 (400×300). At 390: W = 222 (222×167), matching R6. |
+| Read expanded card, 2+ photos | **the fan** (7b) | front print width **W** = the smallest of: content width − 48, **400**, and (45% of the thread area height) × 4⁄3. Height = ¾ W, so the fan always keeps **4:3**. Minimum W is 200, where the front print is **200×150**; there is no separate 160-tall minimum. The available content width beats the floor: if the content width can't hold the fan at W = 200 (a narrow column under 248 wide), W drops below 200 so the fan fits within the content width, still 4:3, and never overflows or clips (rev 1.5). At 1280 Read: W = 400 (400×300). At 390: W = 222 (222×167), matching R6. |
 | Unfocused Browse rows, Overview | medallions and mosaics (7d, [§2.5](#25-overview-mosaic-rev-14)) | 64 / 96 / 112 (single-side 80 / 96) |
 
 **Quote card in the expanded Read card (rev 1.5):** the quote art keeps its intrinsic height (the quote mark plus the italic line, up to 2 lines; about 56 tall at 512 wide) and is never stretched to the 45% cap.
@@ -777,7 +777,7 @@ These are not UX decisions. Each one is a UX requirement whose mechanism Gilfoyl
 - **Rev 1.4, wave band painting:** the band and dashed spine should be drawn as one shape for the visible range (plus a margin), with dashes laid out along the path length. Don't rebuild them on every scroll frame, and don't draw one band piece per row. The wave's offset must be a pure function of distance from the oldest beat ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)), so a row inserted far away doesn't reshape the band on screen. There are no shadows, blurs or transparency layers, so no offscreen compositing is needed.
 - **Rev 1.4, density pill:** the build can use a custom widget or a themed platform segmented control, but it must have no check mark, no Material grey or tonal fill and no ripple that leaves a grey wash. Semantics stay one radio group with three radios (FT-02 to FT-05).
 - **Rev 1.4, Filters pill:** exposes button semantics with an expanded or collapsed state tied to the sidebar or drawer. Its accessible name contains the visible text "Filters" or "Filters · {k}" (WCAG 2.5.3).
-- **Rev 1.4, photo decode size:** photos decode at their displayed size × device pixel ratio for the §7.1 sizes. Today's fan decodes at 96. Off-screen photos still don't download early (R-02).
+- **Rev 1.4, photo decode size:** photos decode at their displayed size × device pixel ratio for the §7.1 sizes. In the pre-#315 build, the fan decoded at about 127 (displayed about 127×83). Off-screen photos still don't download early (R-02).
 - **Rev 1.4, visual checks:** golden or screenshot tests at 1280 and 390 make the [§21](#21-visual-acceptance-checks-rev-14) pairs cheap to produce. The test seam is Big Head's choice.
 
 ## Stitch screens
@@ -816,7 +816,7 @@ Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, refere
   - [§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14) item 1: the "taller than the thread area minus 48, top-aligns 24 below" exception is replaced by the top-align rule above.
   - [§7.1](#71-full-size-photos-rev-14): Mugatu's rulings on the PR #315 spec tensions. (1) The fan keeps 4:3; at the W = 200 floor the front print is 200×150, with no separate 160-tall minimum. (2) The back-print rule is "at least 8 visible on two edges", and the offset is tuned to meet it; 6 is the mat width. (3) The available content width beats the floor: in a narrower column the fan scales below W = 200 to fit, keeps 4:3, and never overflows or clips. Added the quote-card intrinsic-height note.
   - Doc nits from PR #277: CQ-277-01, the contact sheet in the status block is now a real relative link (`assets/family-thread/R1-R8-contact.jpg`). CQ-277-02, the box-local `/workspace/...` paths (Sources, §6.1, Stitch screens, Stitch cleanup) are labelled as box-only, not in the repo.
-  - **Open follow-up:** before #315, the PhotoFan was undersized (about 127×83 against §7.1's 400×300) and left-aligned. This predates #307. PR #315 (T4 full-size Read photo fan) is the fix in flight.
+  - **Fixed by #315 (full-size fan):** before #315, the PhotoFan was undersized (about 127×83 against §7.1's 400×300) and left-aligned. This predates #307.
   - No other sections changed. No new token, and Stitch R1–R8 are unchanged.
 - **rev 1.4 LOCKED (2026-11-25, 5:31 PM CT):** Bill approved rev 1.4 as written at 5:29 PM CT, via Erlich. Q3 to Q8 are closed as (a). Only the status lines and §20 changed.
 - **rev 1.4 DRAFT (2026-11-25, 5:30 PM CT), awaiting Bill's approval. Baseline: locked rev 1.3.** A full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan, relayed by Erlich, so the shipped page matches R1–R8. It closes Erlich's seven gaps:
