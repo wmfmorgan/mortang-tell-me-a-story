@@ -34,7 +34,6 @@ import 'thread_rows.dart';
 
 const threadPhoneBreakpoint = 600.0;
 
-/// Phone lead 18 plus the 28 lane puts the spine centre 32 from the left.
 const _phoneLeadWidth = 18.0;
 
 /// Single-side content column: 72 from the left, 16 short of the right.
@@ -434,8 +433,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   double _threadHeight = 0;
   List<({double top, double bottom})> _slices = const [];
+  List<double> _tangents = const [];
   var _firstBeat = 0;
   var _lastBeat = 0;
+  var _oldestBeat = 0;
+  var _liveSync = false;
+  var _liveSynced = false;
 
   Widget _list(double height, double width) {
     if (_rows.rows.isEmpty) return const SizedBox.shrink();
@@ -869,22 +872,66 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   void _prepareBand() {
     final pitches = <double>[];
+    final nominal = <double>[0];
+    final live = <double>[0];
+    var nCursor = 0.0;
+    var lCursor = 0.0;
     var first = -1;
     var last = 0;
     for (var i = 0; i < _rows.rows.length; i++) {
       final row = _rows.rows[i];
-      pitches.add(_nominalPitch(row));
-      final beat = switch (row) {
-        ThreadBeatRow() => true,
-        ThreadLandmarkRow() => false,
-      };
-      if (!beat) continue;
+      final pitch = _nominalPitch(row);
+      final height = _liveHeight(i, pitch);
+      pitches.add(pitch);
+      nCursor += pitch;
+      lCursor += height;
+      nominal.add(nCursor);
+      live.add(lCursor);
+      if (row is! ThreadBeatRow) continue;
       if (first < 0) first = i;
       last = i;
     }
     _firstBeat = first < 0 ? 0 : first;
     _lastBeat = last;
-    _slices = threadBandSlices(pitches, _firstBeat);
+    _oldestBeat = _oldestBeatIndex();
+    _slices = threadBandSlices(pitches, _oldestBeat);
+    _tangents = threadAxisTangents(nominal, live);
+    _scheduleLiveSync();
+  }
+
+  int _oldestBeatIndex() {
+    var index = 0;
+    var best = 1 << 62;
+    for (var i = 0; i < _rows.rows.length; i++) {
+      final row = _rows.rows[i];
+      if (row is! ThreadBeatRow) continue;
+      final key = _beatSortKey(row.beat);
+      if (key >= best) continue;
+      best = key;
+      index = i;
+    }
+    return index;
+  }
+
+  double _liveHeight(int index, double nominal) {
+    final context = _built[index];
+    if (context == null || !context.mounted) return nominal;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || box.size.height <= 0) {
+      return nominal;
+    }
+    return box.size.height;
+  }
+
+  void _scheduleLiveSync() {
+    if (_liveSynced || _liveSync) return;
+    _liveSync = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _liveSync = false;
+      if (!mounted || _liveSynced) return;
+      _liveSynced = true;
+      setState(() {});
+    });
   }
 
   double _nominalPitch(ThreadRow row) {
@@ -906,14 +953,20 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   Widget _band(int rowIndex, {required bool phone}) {
     final slice = _slices[rowIndex];
     final draws = rowIndex >= _firstBeat && rowIndex <= _lastBeat;
+    final start = rowIndex < _tangents.length ? _tangents[rowIndex] : 1.0;
+    final end = rowIndex + 1 < _tangents.length
+        ? _tangents[rowIndex + 1]
+        : start;
     return ThreadBand(
       laneWidth: phone ? threadBandLaneSingle : threadBandLane,
       singleSide: phone,
       axisTop: slice.top,
       axisBottom: slice.bottom,
+      tangentStart: start,
+      tangentEnd: end,
       roundStart: draws && rowIndex == _firstBeat,
       roundEnd: draws && rowIndex == _lastBeat,
-      knot: draws && rowIndex == _firstBeat,
+      knot: draws && rowIndex == _oldestBeat,
       draws: draws,
     );
   }

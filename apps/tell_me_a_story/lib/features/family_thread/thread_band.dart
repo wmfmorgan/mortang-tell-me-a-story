@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/theme/album_theme.dart';
 
+// Nominal axis pitches. Deliberately not the laid-out extents.
 const threadPitchLandmark = 56.0;
 const threadPitchNonMatching = 44.0;
 const threadPitchOverview = 104.0;
@@ -21,8 +22,47 @@ const threadSpineWidth = 2.0;
 const threadKnotDiameter = 8.0;
 const threadKnotDrop = 8.0;
 const threadBandEnd = 24.0;
-const threadSliceBleed = 2.0;
 const threadDashUnit = 10.0;
+
+double Function(double at) threadAxisMap(
+  List<double> nominal,
+  List<double> live,
+) {
+  final slope = threadAxisTangents(nominal, live);
+  return (double at) {
+    var index = 0;
+    while (index < nominal.length - 2 && at > nominal[index + 1]) {
+      index++;
+    }
+    final span = nominal[index + 1] - nominal[index];
+    final t = span == 0 ? 0.0 : (at - nominal[index]) / span;
+    return _hermite(
+      t,
+      live[index],
+      live[index + 1],
+      slope[index] * span,
+      slope[index + 1] * span,
+    );
+  };
+}
+
+List<double> threadAxisTangents(List<double> nominal, List<double> live) {
+  final count = nominal.length - 1;
+  if (count <= 0) return const [1];
+  final secant = List<double>.generate(count, (index) {
+    final span = nominal[index + 1] - nominal[index];
+    if (span == 0) return 1.0;
+    return (live[index + 1] - live[index]) / span;
+  });
+  return List<double>.generate(nominal.length, (knot) {
+    if (knot == 0) return secant.first;
+    if (knot == count) return secant.last;
+    final left = secant[knot - 1];
+    final right = secant[knot];
+    if (left == 0 || right == 0 || left.sign != right.sign) return 0.0;
+    return 2 * left * right / (left + right);
+  });
+}
 
 double threadWaveOffset(double y, {required bool singleSide}) {
   final amplitude = singleSide
@@ -34,7 +74,7 @@ double threadWaveOffset(double y, {required bool singleSide}) {
 
 List<({double top, double bottom})> threadBandSlices(
   List<double> pitches,
-  int firstBeat,
+  int originBeat,
 ) {
   final tops = List<double>.filled(pitches.length, 0);
   var cursor = 0.0;
@@ -42,11 +82,20 @@ List<({double top, double bottom})> threadBandSlices(
     tops[i] = cursor;
     cursor += pitches[i];
   }
-  final origin = tops[firstBeat] + pitches[firstBeat] / 2;
+  final origin = tops[originBeat] + pitches[originBeat] / 2;
   return [
     for (var i = 0; i < pitches.length; i++)
       (top: tops[i] - origin, bottom: tops[i] + pitches[i] - origin),
   ];
+}
+
+double _hermite(double t, double y0, double y1, double m0, double m1) {
+  final t2 = t * t;
+  final t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * y0 +
+      (t3 - 2 * t2 + t) * m0 +
+      (-2 * t3 + 3 * t2) * y1 +
+      (t3 - t2) * m1;
 }
 
 class ThreadBand extends StatelessWidget {
@@ -56,6 +105,8 @@ class ThreadBand extends StatelessWidget {
     required this.singleSide,
     required this.axisTop,
     required this.axisBottom,
+    required this.tangentStart,
+    required this.tangentEnd,
     required this.roundStart,
     required this.roundEnd,
     required this.knot,
@@ -66,6 +117,8 @@ class ThreadBand extends StatelessWidget {
   final bool singleSide;
   final double axisTop;
   final double axisBottom;
+  final double tangentStart;
+  final double tangentEnd;
   final bool roundStart;
   final bool roundEnd;
   final bool knot;
@@ -75,11 +128,9 @@ class ThreadBand extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: RepaintBoundary(
-        child: ClipRect(
-          child: CustomPaint(
-            painter: ThreadBandPainter(this),
-            child: SizedBox(width: laneWidth),
-          ),
+        child: CustomPaint(
+          painter: ThreadBandPainter(this),
+          child: SizedBox(width: laneWidth),
         ),
       ),
     );
@@ -91,17 +142,8 @@ class ThreadBandPainter extends CustomPainter {
 
   final ThreadBand band;
 
-  double get laneWidth => band.laneWidth;
-  bool get singleSide => band.singleSide;
-  double get axisTop => band.axisTop;
-  double get axisBottom => band.axisBottom;
-  bool get roundStart => band.roundStart;
-  bool get roundEnd => band.roundEnd;
-  bool get knot => band.knot;
-  bool get draws => band.draws;
-
   double get strokeWidth =>
-      singleSide ? threadBandStrokeSingle : threadBandStroke;
+      band.singleSide ? threadBandStrokeSingle : threadBandStroke;
 
   Paint _stroke(Color color, double width) {
     return Paint()
@@ -115,117 +157,127 @@ class ThreadBandPainter extends CustomPainter {
 
   Paint get spinePaint => _stroke(albumTerracotta, threadSpineWidth);
 
-  double nominalAt(double pixel, double height) {
-    final span = axisBottom - axisTop;
-    if (height == 0) return axisTop;
-    return axisTop + (pixel / height) * span;
-  }
-
   double xAt(double pixel, double height) {
-    return laneWidth / 2 +
-        threadWaveOffset(nominalAt(pixel, height), singleSide: singleSide);
+    return _atLiveY(pixel, height).dx;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!draws || size.isEmpty) return;
-    canvas.drawPath(centerline(size), bandPaint);
-    for (final cap in capCenters(size)) {
-      canvas.drawCircle(cap, strokeWidth / 2, Paint()..color = sageTint);
-    }
+    if (!band.draws || size.isEmpty) return;
+    final body = centerline(size);
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.drawPath(body, bandPaint);
     canvas.drawPath(dashedSpine(size), spinePaint);
+    canvas.restore();
+    _drawCaps(canvas, size);
     final knotAt = knotCenter(size);
     if (knotAt == null) return;
     canvas.drawCircle(
       knotAt,
-      knotDiameter / 2,
+      threadKnotDiameter / 2,
       Paint()..color = albumTerracotta,
     );
   }
 
-  double get knotDiameter => threadKnotDiameter;
+  Path centerline(Size size) => _body(size);
 
-  Path centerline(Size size) {
-    final extent = _strokeExtent(size.height);
-    return _pathThrough(size, extent.start, extent.end);
-  }
-
-  Path spineLine(Size size) {
-    final extent = _dashExtent(size.height);
-    if (extent.end <= extent.start) return Path();
-    return _pathThrough(size, extent.start, extent.end);
-  }
-
-  Path dashedSpine(Size size) => _dashes(spineLine(size));
+  Path dashedSpine(Size size) => _dashes(centerline(size));
 
   List<Offset> capCenters(Size size) {
-    if (!draws || size.isEmpty) return const [];
-    final extent = _strokeExtent(size.height);
+    if (!band.draws || size.isEmpty) return const [];
+    final centre = size.height / 2;
     return [
-      if (roundStart) Offset(xAt(extent.start, size.height), extent.start),
-      if (roundEnd) Offset(xAt(extent.end, size.height), extent.end),
+      if (band.roundStart) _atLiveY(centre - threadBandEnd, size.height),
+      if (band.roundEnd) _atLiveY(centre + threadBandEnd, size.height),
     ];
   }
 
   Offset? knotCenter(Size size) {
-    if (!knot || !draws || size.isEmpty) return null;
-    final y = size.height / 2 - threadBandEnd + threadKnotDrop;
-    return Offset(xAt(y, size.height), y);
+    if (!band.knot || !band.draws || size.isEmpty) return null;
+    return _atLiveY(threadKnotDrop, size.height);
   }
 
   @override
   bool shouldRepaint(ThreadBandPainter old) {
-    return laneWidth != old.laneWidth ||
-        singleSide != old.singleSide ||
-        axisTop != old.axisTop ||
-        axisBottom != old.axisBottom ||
-        roundStart != old.roundStart ||
-        roundEnd != old.roundEnd ||
-        knot != old.knot ||
-        draws != old.draws;
+    final next = band;
+    final prev = old.band;
+    return next.laneWidth != prev.laneWidth ||
+        next.singleSide != prev.singleSide ||
+        next.axisTop != prev.axisTop ||
+        next.axisBottom != prev.axisBottom ||
+        next.tangentStart != prev.tangentStart ||
+        next.tangentEnd != prev.tangentEnd ||
+        next.roundStart != prev.roundStart ||
+        next.roundEnd != prev.roundEnd ||
+        next.knot != prev.knot ||
+        next.draws != prev.draws;
   }
 
-  ({double start, double end}) _strokeExtent(double height) {
-    final centre = height / 2;
-    final start = roundStart ? centre - threadBandEnd : -threadSliceBleed;
-    final end = roundEnd ? centre + threadBandEnd : height + threadSliceBleed;
-    return (start: start, end: end);
+  void _drawCaps(Canvas canvas, Size size) {
+    final fill = Paint()..color = sageTint;
+    for (final cap in capCenters(size)) {
+      canvas.drawCircle(cap, strokeWidth / 2, fill);
+    }
   }
 
-  ({double start, double end}) _dashExtent(double height) {
-    final stroke = _strokeExtent(height);
-    final start = math.max(0.0, stroke.start);
-    final end = math.min(height, stroke.end);
-    if (end < start) return (start: start, end: start);
-    return (start: start, end: end);
-  }
-
-  Path _pathThrough(Size size, double start, double end) {
-    final pixels = _pixels(start, end, size.height);
+  Path _body(Size size) {
+    final pitch = band.axisBottom - band.axisTop;
+    final steps = math.max(1, (size.height / 2).ceil());
     final path = Path();
-    for (var i = 0; i < pixels.length; i++) {
-      final x = xAt(pixels[i], size.height);
+    for (var i = 0; i <= steps; i++) {
+      final t = i / steps;
+      final y = _rowY(t, size.height, pitch);
+      final x = _xForNominal(band.axisTop + pitch * t);
       if (i == 0) {
-        path.moveTo(x, pixels[i]);
+        path.moveTo(x, y);
       } else {
-        path.lineTo(x, pixels[i]);
+        path.lineTo(x, y);
       }
     }
     return path;
   }
 
-  List<double> _pixels(double start, double end, double height) {
-    final steps = math.max(1, ((end - start) / 2).ceil());
-    final raw = <double>[
-      for (var i = 0; i <= steps; i++) start + (end - start) * i / steps,
-      if (start < 0 && end > 0) 0,
-      if (start < height && end > height) height,
-    ]..sort();
-    final pixels = <double>[];
-    for (final value in raw) {
-      if (pixels.isEmpty || value - pixels.last > 0.01) pixels.add(value);
+  double _rowY(double t, double height, double pitch) {
+    return _hermite(
+      t,
+      0,
+      height,
+      band.tangentStart * pitch,
+      band.tangentEnd * pitch,
+    );
+  }
+
+  Offset _atLiveY(double y, double height) {
+    final pitch = band.axisBottom - band.axisTop;
+    final nominal = _nominalForLive(y, height, pitch);
+    return Offset(_xForNominal(nominal), y);
+  }
+
+  double _xForNominal(double nominal) {
+    return band.laneWidth / 2 +
+        threadWaveOffset(nominal, singleSide: band.singleSide);
+  }
+
+  double _nominalForLive(double y, double height, double pitch) {
+    if (y <= 0 || y >= height) {
+      final atEnd = y >= height;
+      final slope = atEnd ? band.tangentEnd : band.tangentStart;
+      final safe = slope == 0 ? 1.0 : slope;
+      final origin = atEnd ? band.axisBottom : band.axisTop;
+      final base = atEnd ? height : 0.0;
+      return origin + (y - base) / safe;
     }
-    return pixels;
+    var low = 0.0;
+    var high = 1.0;
+    for (var step = 0; step < 16; step++) {
+      final mid = (low + high) / 2;
+      if (_rowY(mid, height, pitch) < y)
+        low = mid;
+      else
+        high = mid;
+    }
+    return band.axisTop + pitch * (low + high) / 2;
   }
 
   Path _dashes(Path line) {
