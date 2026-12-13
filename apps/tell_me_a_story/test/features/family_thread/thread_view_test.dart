@@ -65,7 +65,9 @@ void main() {
     expect(find.text('S1999'), findsOneWidget);
   });
 
-  testWidgets('band uses sageTint and a 2px terracotta spine', (tester) async {
+  testWidgets('band uses sageTint and a 2px dashed terracotta spine', (
+    tester,
+  ) async {
     await tester.pumpWidget(_host([_story('one', 1980, 'One')]));
     await tester.pumpAndSettle();
 
@@ -73,23 +75,21 @@ void main() {
       of: find.byKey(const ValueKey('y1980')),
       matching: find.byType(ThreadBand),
     );
-    expect(tester.getSize(band).width, 24);
+    expect(tester.getSize(band).width, 76);
+    final paint = tester.widget<CustomPaint>(
+      find.descendant(of: band, matching: find.byType(CustomPaint)),
+    );
+    final painter = paint.painter! as ThreadBandPainter;
+    expect(painter.bandPaint.color.toARGB32(), sageTint.toARGB32());
+    expect(painter.bandPaint.shader, isNull);
+    expect(painter.bandPaint.maskFilter, isNull);
+    expect(painter.spinePaint.color.toARGB32(), albumTerracotta.toARGB32());
+    expect(painter.spinePaint.strokeWidth, 2);
+    expect(painter.spinePaint.strokeCap, StrokeCap.butt);
     expect(
-      find.descendant(
-        of: band,
-        matching: find.byWidgetPredicate(
-          (widget) => widget is ColoredBox && widget.color == sageTint,
-        ),
-      ),
-      findsOneWidget,
+      find.descendant(of: band, matching: find.byType(Opacity)),
+      findsNothing,
     );
-    final spine = find.descendant(
-      of: band,
-      matching: find.byWidgetPredicate(
-        (widget) => widget is ColoredBox && widget.color == albumTerracotta,
-      ),
-    );
-    expect(tester.getSize(spine).width, 2);
   });
 
   testWidgets('list semantics label is Family Thread, N stories', (

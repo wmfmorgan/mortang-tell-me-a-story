@@ -33,16 +33,15 @@ import 'thread_row_metrics.dart'
 import 'thread_rows.dart';
 
 const threadPhoneBreakpoint = 600.0;
-const _phoneBandWidth = 16.0;
-const _wideBandWidth = 24.0;
-const _wideBandInset = (threadBandLane - _wideBandWidth) / 2;
-const _phoneLeadWidth = 32.0;
+
+/// Phone lead 18 plus the 28 lane puts the spine centre 32 from the left.
+const _phoneLeadWidth = 18.0;
 
 /// Single-side content column: 72 from the left, 16 short of the right.
 const _phoneContentStart = threadContentLead;
 const _phoneContentEnd = threadPhoneTail;
 const _phoneContentInset =
-    _phoneContentStart - _phoneLeadWidth - _phoneBandWidth;
+    _phoneContentStart - _phoneLeadWidth - threadBandLaneSingle;
 const _fadeDuration = Duration(milliseconds: 150);
 const _settleDuration = Duration(milliseconds: 200);
 
@@ -434,10 +433,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   double _threadHeight = 0;
+  List<({double top, double bottom})> _slices = const [];
+  var _firstBeat = 0;
+  var _lastBeat = 0;
 
   Widget _list(double height, double width) {
     if (_rows.rows.isEmpty) return const SizedBox.shrink();
     _threadHeight = height;
+    _prepareBand();
     final phone = _rowPhone(width);
     final anchor = _rows.rowOfBeat(_anchorIndex);
     return Semantics(
@@ -864,13 +867,54 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return row is ThreadBeatRow && _sideRanks[row.beatIndex].isEven;
   }
 
+  void _prepareBand() {
+    final pitches = <double>[];
+    var first = -1;
+    var last = 0;
+    for (var i = 0; i < _rows.rows.length; i++) {
+      final row = _rows.rows[i];
+      pitches.add(_nominalPitch(row));
+      final beat = switch (row) {
+        ThreadBeatRow() => true,
+        ThreadLandmarkRow() => false,
+      };
+      if (!beat) continue;
+      if (first < 0) first = i;
+      last = i;
+    }
+    _firstBeat = first < 0 ? 0 : first;
+    _lastBeat = last;
+    _slices = threadBandSlices(pitches, _firstBeat);
+  }
+
+  double _nominalPitch(ThreadRow row) {
+    return switch (row) {
+      ThreadLandmarkRow() => threadPitchLandmark,
+      ThreadBeatRow(:final matches) => _beatPitch(matches),
+    };
+  }
+
+  double _beatPitch(bool matches) {
+    if (!matches) return threadPitchNonMatching;
+    return switch (widget.density) {
+      FamilyThreadDensity.overview => threadPitchOverview,
+      FamilyThreadDensity.browse => threadPitchBrowse,
+      FamilyThreadDensity.read => threadPitchRead,
+    };
+  }
+
   Widget _band(int rowIndex, {required bool phone}) {
-    final last = _rows.rows.length - 1;
+    final slice = _slices[rowIndex];
+    final draws = rowIndex >= _firstBeat && rowIndex <= _lastBeat;
     return ThreadBand(
-      bandWidth: phone ? _phoneBandWidth : _wideBandWidth,
-      roundTop: rowIndex == 0,
-      roundBottom: rowIndex == last,
-      knot: rowIndex == 0,
+      laneWidth: phone ? threadBandLaneSingle : threadBandLane,
+      singleSide: phone,
+      axisTop: slice.top,
+      axisBottom: slice.bottom,
+      roundStart: draws && rowIndex == _firstBeat,
+      roundEnd: draws && rowIndex == _lastBeat,
+      knot: draws && rowIndex == _firstBeat,
+      draws: draws,
     );
   }
 
@@ -1246,10 +1290,7 @@ class _BeatRow extends StatelessWidget {
           const SizedBox(width: threadOuterMargin),
           Expanded(child: _wideSlot(onLeft, Alignment.centerRight)),
           const SizedBox(width: threadSideGap),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: _wideBandInset),
-            child: band,
-          ),
+          band,
           const SizedBox(width: threadSideGap),
           Expanded(child: _wideSlot(!onLeft, Alignment.centerLeft)),
           const SizedBox(width: threadOuterMargin),
