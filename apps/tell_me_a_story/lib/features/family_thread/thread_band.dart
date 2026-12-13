@@ -272,10 +272,9 @@ class ThreadBandPainter extends CustomPainter {
     var high = 1.0;
     for (var step = 0; step < 16; step++) {
       final mid = (low + high) / 2;
-      if (_rowY(mid, height, pitch) < y)
-        low = mid;
-      else
-        high = mid;
+      final below = _rowY(mid, height, pitch) < y;
+      low = below ? mid : low;
+      high = below ? high : mid;
     }
     return band.axisTop + pitch * (low + high) / 2;
   }
