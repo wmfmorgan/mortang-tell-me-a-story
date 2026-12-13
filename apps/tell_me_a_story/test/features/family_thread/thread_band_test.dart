@@ -68,10 +68,10 @@ void main() {
     _expectSpan(tester, const ValueKey('s1984'), 320);
 
     await tester.pumpWidget(
-      _host(
-        [_story('s1990', 1990, 'Kept'), _story('s2000', 2000, 'Other')],
-        filter: const ThreadFilter(search: 'Kept'),
-      ),
+      _host([
+        _story('s1990', 1990, 'Kept'),
+        _story('s2000', 2000, 'Other'),
+      ], filter: const ThreadFilter(search: 'Kept')),
     );
     await tester.pumpAndSettle();
     _expectSpan(tester, const ValueKey('y1990'), 96);
