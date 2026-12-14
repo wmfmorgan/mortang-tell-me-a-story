@@ -126,19 +126,11 @@ class ThreadBandRepaint extends ChangeNotifier {
   double? _live(int index) {
     if (index < 0 || index >= keys.length) return null;
     final context = keys[index].currentContext;
-    if (context == null || !context.mounted) return null;
-    try {
-      final box = context.findRenderObject();
-      if (box is RenderBox &&
-          box.attached &&
-          box.hasSize &&
-          box.size.height > 0) {
-        return box.size.height;
-      }
-    } on FlutterError {
-      return null;
-    }
-    return null;
+    if (context is! Element || !context.mounted) return null;
+    final box = context.renderObject;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    if (box.size.height <= 0) return null;
+    return box.size.height;
   }
 }
 
