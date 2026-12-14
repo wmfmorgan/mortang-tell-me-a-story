@@ -181,6 +181,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _fade.dispose();
     _settle.dispose();
     _scroll.dispose();
+    _bandRepaint.dispose();
     super.dispose();
   }
 
@@ -434,12 +435,10 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   double _threadHeight = 0;
   List<({double top, double bottom})> _slices = const [];
-  List<double> _tangents = const [];
+  final _bandRepaint = ThreadBandRepaint();
   var _firstBeat = 0;
   var _lastBeat = 0;
   var _oldestBeat = 0;
-  var _liveSync = false;
-  var _liveSynced = false;
 
   Widget _list(double height, double width) {
     if (_rows.rows.isEmpty) return const SizedBox.shrink();
@@ -455,8 +454,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         onPointerDown: _pressDown,
         onPointerUp: _pressUp,
         onPointerCancel: _pressCancel,
-        child: NotificationListener<ScrollNotification>(
-          onNotification: _onScroll,
+        child: NotificationListener<Notification>(
+          onNotification: _onNotice,
           child: _ThreadScroll(
             controller: _scroll,
             center: _centerKey,
@@ -473,6 +472,15 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         ),
       ),
     );
+  }
+
+  bool _onNotice(Notification notification) {
+    if (notification is SizeChangedLayoutNotification) {
+      _bandRepaint.ping();
+      return false;
+    }
+    if (notification is ScrollNotification) return _onScroll(notification);
+    return false;
   }
 
   bool _rowPhone(double threadWidth) {
@@ -849,7 +857,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       child: Builder(
         builder: (context) {
           _built[rowIndex] = context;
-          return child;
+          return SizeChangedLayoutNotifier(child: child);
         },
       ),
     );
@@ -873,21 +881,11 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   void _prepareBand() {
     final pitches = <double>[];
-    final nominal = <double>[0];
-    final live = <double>[0];
-    var nCursor = 0.0;
-    var lCursor = 0.0;
     var first = -1;
     var last = 0;
     for (var i = 0; i < _rows.rows.length; i++) {
       final row = _rows.rows[i];
-      final pitch = _nominalPitch(row);
-      final height = _liveHeight(i, pitch);
-      pitches.add(pitch);
-      nCursor += pitch;
-      lCursor += height;
-      nominal.add(nCursor);
-      live.add(lCursor);
+      pitches.add(_nominalPitch(row));
       if (row is! ThreadBeatRow) continue;
       if (first < 0) first = i;
       last = i;
@@ -896,8 +894,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _lastBeat = last;
     _oldestBeat = _oldestBeatIndex();
     _slices = threadBandSlices(pitches, _oldestBeat);
-    _tangents = threadAxisTangents(nominal, live);
-    _scheduleLiveSync();
+    _bandRepaint.pitches = pitches;
+    _bandRepaint.keys = [for (final row in _rows.rows) _rowKey(_rowId(row))];
   }
 
   int _oldestBeatIndex() {
@@ -912,27 +910,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       index = i;
     }
     return index;
-  }
-
-  double _liveHeight(int index, double nominal) {
-    final context = _built[index];
-    if (context == null || !context.mounted) return nominal;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || box.size.height <= 0) {
-      return nominal;
-    }
-    return box.size.height;
-  }
-
-  void _scheduleLiveSync() {
-    if (_liveSynced || _liveSync) return;
-    _liveSync = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _liveSync = false;
-      if (!mounted || _liveSynced) return;
-      _liveSynced = true;
-      setState(() {});
-    });
   }
 
   double _nominalPitch(ThreadRow row) {
@@ -954,21 +931,17 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   Widget _band(int rowIndex, {required bool phone}) {
     final slice = _slices[rowIndex];
     final draws = rowIndex >= _firstBeat && rowIndex <= _lastBeat;
-    final start = rowIndex < _tangents.length ? _tangents[rowIndex] : 1.0;
-    final end = rowIndex + 1 < _tangents.length
-        ? _tangents[rowIndex + 1]
-        : start;
     return ThreadBand(
       laneWidth: phone ? threadBandLaneSingle : threadBandLane,
       singleSide: phone,
       axisTop: slice.top,
       axisBottom: slice.bottom,
-      tangentStart: start,
-      tangentEnd: end,
       roundStart: draws && rowIndex == _firstBeat,
       roundEnd: draws && rowIndex == _lastBeat,
       knot: draws && rowIndex == _oldestBeat,
       draws: draws,
+      row: rowIndex,
+      heights: _bandRepaint,
     );
   }
 
@@ -1285,6 +1258,7 @@ class _CentredReadRow extends StatelessWidget {
         Expanded(
           child: Stack(
             alignment: Alignment.center,
+            clipBehavior: Clip.none,
             children: [
               Positioned(top: 0, bottom: 0, child: band),
               tile,

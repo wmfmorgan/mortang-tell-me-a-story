@@ -101,6 +101,11 @@ class _RenderThreadSettleSize extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    final settling = _from != null && _animation.value < 1;
+    if (!settling) {
+      super.paint(context, offset);
+      return;
+    }
     context.pushClipRect(needsCompositing, offset, Offset.zero & size, (
       PaintingContext ctx,
       Offset off,

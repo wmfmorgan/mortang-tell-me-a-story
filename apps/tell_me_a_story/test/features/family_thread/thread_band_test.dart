@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,7 +176,7 @@ void main() {
     final size = tester.getSize(first);
     final painter = _painter(tester, first);
     final cap = painter.capCenters(size).single;
-    expect(cap.dy, closeTo(size.height / 2 - 24, 0.01));
+    expect(cap.dy, closeTo(-(painter.strokeWidth / 2), 0.5));
   });
 
   testWidgets('spine dashes are 2 wide with a period near 10 along the path', (
@@ -190,6 +191,59 @@ void main() {
       focus: 1984,
     );
     _expectDash(tester, const ValueKey('s1996'), nearTen: true);
+  });
+
+  testWidgets('a size change keeps every seam under 1 degree in one frame', (
+    tester,
+  ) async {
+    await _pumpYears(tester, [1990, 1992, 1994], FamilyThreadDensity.browse);
+    await tester.pumpWidget(
+      _host([
+        _story('s1990', 1990, 'Y1990'),
+        _story('s1992', 1992, 'Y1992'),
+        _story('s1994', 1994, 'Y1994'),
+      ], textScaler: const TextScaler.linear(2)),
+    );
+    _expectBend(tester, const ValueKey('y1990'), const ValueKey('y1992'));
+    _expectBend(tester, const ValueKey('y1992'), const ValueKey('y1994'));
+    _expectBend(
+      tester,
+      const ValueKey('landmark-1990'),
+      const ValueKey('y1990'),
+    );
+  });
+
+  testWidgets('the clipped seam keeps the full stroke width', (tester) async {
+    await _pumpYears(tester, [1990, 1992], FamilyThreadDensity.browse);
+    final band = _band(const ValueKey('y1992'));
+    final size = tester.getSize(band);
+    final painter = _painter(tester, band);
+    final span = await _paintedSpan(tester, painter, size);
+    expect(span, greaterThan(painter.strokeWidth - 4));
+  });
+
+  testWidgets('the first dash on the oldest beat starts at the knot', (
+    tester,
+  ) async {
+    await _pumpYears(tester, [1990, 1994], FamilyThreadDensity.browse);
+    final band = _band(const ValueKey('y1990'));
+    final size = tester.getSize(band);
+    final painter = _painter(tester, band);
+    final knot = painter.knotCenter(size)!;
+    final start = painter
+        .dashedSpine(size)
+        .computeMetrics()
+        .first
+        .getTangentForOffset(0)!
+        .position;
+    expect(start.dy, closeTo(knot.dy, 1.5));
+    expect(start.dx, closeTo(knot.dx, 1.5));
+  });
+
+  testWidgets('a seam dash gap matches one dash gap', (tester) async {
+    await _pumpYears(tester, [1990, 1992, 1994], FamilyThreadDensity.browse);
+    _expectDashSeam(tester, const ValueKey('y1990'), const ValueKey('y1992'));
+    _expectDashSeam(tester, const ValueKey('y1992'), const ValueKey('y1994'));
   });
 
   testWidgets('knot sits on the spine 8 below the top of the first beat', (
@@ -381,6 +435,137 @@ double _nearestBase(ThreadBandPainter painter, Size size) {
     if (gap < nearest) nearest = gap;
   }
   return nearest;
+}
+
+void _expectBend(
+  WidgetTester tester,
+  ValueKey<String> upper,
+  ValueKey<String> lower,
+) {
+  final aboveBand = _band(upper);
+  final belowBand = _band(lower);
+  final above = _painter(
+    tester,
+    aboveBand,
+  ).centerline(tester.getSize(aboveBand));
+  final below = _painter(
+    tester,
+    belowBand,
+  ).centerline(tester.getSize(belowBand));
+  final aboveMetric = above.computeMetrics().single;
+  final belowMetric = below.computeMetrics().single;
+  final end = aboveMetric.getTangentForOffset(
+    math.max(0, aboveMetric.length - 1),
+  )!;
+  final start = belowMetric.getTangentForOffset(
+    math.min(1, belowMetric.length),
+  )!;
+  var turn = (end.angle - start.angle).abs() * 180 / math.pi;
+  if (turn > 180) {
+    turn = 360 - turn;
+  }
+  expect(turn, lessThan(1), reason: '$upper to $lower');
+}
+
+Future<int> _paintedSpan(
+  WidgetTester tester,
+  ThreadBandPainter painter,
+  Size size,
+) async {
+  final span = await tester.runAsync(() async {
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    painter.paint(canvas, size);
+    final picture = recorder.endRecording();
+    final width = math.max(1, size.width.ceil());
+    final height = math.max(1, size.height.ceil());
+    final image = await picture.toImage(width, height);
+    final bytes = await image.toByteData();
+    image.dispose();
+    picture.dispose();
+    if (bytes == null) {
+      return 0;
+    }
+    final y = height > 2 ? 1 : 0;
+    var minX = width;
+    var maxX = -1;
+    for (var x = 0; x < width; x++) {
+      final alpha = bytes.getUint8((y * width + x) * 4 + 3);
+      if (alpha < 128) {
+        continue;
+      }
+      if (x < minX) {
+        minX = x;
+      }
+      if (x > maxX) {
+        maxX = x;
+      }
+    }
+    if (maxX < minX) {
+      return 0;
+    }
+    return maxX - minX + 1;
+  });
+  return span ?? 0;
+}
+
+void _expectDashSeam(
+  WidgetTester tester,
+  ValueKey<String> upper,
+  ValueKey<String> lower,
+) {
+  final aboveBand = _band(upper);
+  final belowBand = _band(lower);
+  final aboveSize = tester.getSize(aboveBand);
+  final belowSize = tester.getSize(belowBand);
+  final above = _painter(tester, aboveBand);
+  final below = _painter(tester, belowBand);
+  final aboveLine = above.centerline(aboveSize);
+  final belowLine = below.centerline(belowSize);
+  final aboveArc = aboveLine.computeMetrics().single.length;
+  final belowArc = belowLine.computeMetrics().single.length;
+  final tail =
+      aboveArc -
+      _distanceOf(
+        aboveLine.computeMetrics().single,
+        _pathEnd(above.dashedSpine(aboveSize)),
+      );
+  final head = _distanceOf(
+    belowLine.computeMetrics().single,
+    _pathStart(below.dashedSpine(belowSize)),
+  );
+  final period = aboveArc / math.max(1, (aboveArc / threadDashUnit).round());
+  expect(tail + head, closeTo(period / 2, 1.5), reason: '$upper to $lower');
+  expect(belowArc, greaterThan(0));
+}
+
+Offset _pathStart(Path path) {
+  return path.computeMetrics().first.getTangentForOffset(0)!.position;
+}
+
+Offset _pathEnd(Path path) {
+  final last = path.computeMetrics().last;
+  final end = math.max(0.0, last.length - 0.01);
+  return last.getTangentForOffset(end)!.position;
+}
+
+double _distanceOf(PathMetric metric, Offset point) {
+  var best = 0.0;
+  var nearest = double.infinity;
+  final last = math.max(0.0, metric.length);
+  for (var distance = 0.0; distance <= last; distance += 0.5) {
+    final tangent = metric.getTangentForOffset(math.min(distance, last));
+    if (tangent == null) {
+      continue;
+    }
+    final gap = (tangent.position - point).distance;
+    if (gap >= nearest) {
+      continue;
+    }
+    nearest = gap;
+    best = distance;
+  }
+  return best;
 }
 
 void _expectSeamTurn(double Function(double at) map, double seam) {
