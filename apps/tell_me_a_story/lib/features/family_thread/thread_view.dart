@@ -34,6 +34,7 @@ import 'thread_rows.dart';
 
 const threadPhoneBreakpoint = 600.0;
 
+/// 18 plus the 28 lane puts the spine centre at 32.
 const _phoneLeadWidth = 18.0;
 
 /// Single-side content column: 72 from the left, 16 short of the right.
@@ -901,13 +902,13 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   int _oldestBeatIndex() {
     var index = 0;
-    var best = 1 << 62;
+    var best = double.infinity;
     for (var i = 0; i < _rows.rows.length; i++) {
       final row = _rows.rows[i];
       if (row is! ThreadBeatRow) continue;
       final key = _beatSortKey(row.beat);
       if (key >= best) continue;
-      best = key;
+      best = key.toDouble();
       index = i;
     }
     return index;
