@@ -852,13 +852,15 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         band: band,
       ),
     };
-    return KeyedSubtree(
-      key: _rowKey(_rowId(row)),
-      child: Builder(
-        builder: (context) {
-          _built[rowIndex] = context;
-          return SizeChangedLayoutNotifier(child: child);
-        },
+    return SizeChangedLayoutNotifier(
+      child: KeyedSubtree(
+        key: _rowKey(_rowId(row)),
+        child: Builder(
+          builder: (context) {
+            _built[rowIndex] = context;
+            return child;
+          },
+        ),
       ),
     );
   }
