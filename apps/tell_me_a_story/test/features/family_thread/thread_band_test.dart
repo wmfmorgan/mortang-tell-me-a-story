@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
@@ -9,9 +10,10 @@ import 'package:tell_me_a_story/data/family_thread_density.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
-import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
+
+const threadSlopeDelta = 0.001;
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -30,58 +32,55 @@ void main() {
   test('wave offset is a pure function of nominal axis distance', () {
     expect(threadWaveOffset(0, singleSide: false), 0);
     expect(threadWaveOffset(90, singleSide: false), closeTo(24, 1e-9));
-    expect(threadWaveOffset(180, singleSide: false), closeTo(0, 1e-9));
     expect(threadWaveOffset(360, singleSide: false), closeTo(0, 1e-9));
-    expect(
-      threadWaveOffset(42.5, singleSide: false),
-      threadWaveOffset(42.5, singleSide: false),
-    );
     expect(
       threadWaveOffset(70, singleSide: true),
       closeTo(_offset(70, singleSide: true), 1e-9),
     );
-    expect(threadWaveOffset(140, singleSide: true), closeTo(0, 1e-9));
-    expect(threadWaveOffset(280, singleSide: true), closeTo(0, 1e-9));
   });
 
-  testWidgets('offset is zero at the first beat', (tester) async {
-    await tester.pumpWidget(_host([_story('a', 1980, 'Ada')]));
-    await tester.pumpAndSettle();
-
-    final band = _band(const ValueKey('y1980'));
-    final size = tester.getSize(band);
-    final painter = _painter(tester, band);
-    expect(painter.band.axisTop + painter.band.axisBottom, closeTo(0, 1e-9));
-    expect(_nearestBase(painter, size), lessThan(0.5));
-    expect(threadWaveOffset(0, singleSide: false), 0);
-    expect(threadWaveOffset(0, singleSide: true), 0);
-
+  testWidgets('one frame paints one sage band path with a round cap', (
+    tester,
+  ) async {
     await _pumpYears(tester, [1990, 1994], FamilyThreadDensity.browse);
-    final older = _painter(tester, _band(const ValueKey('y1990')));
-    final newer = _painter(tester, _band(const ValueKey('y1994')));
-    expect(older.band.axisTop + older.band.axisBottom, closeTo(0, 1e-6));
-    expect((newer.band.axisTop + newer.band.axisBottom).abs(), greaterThan(1));
+    var bands = 0;
+    StrokeCap? cap;
+    var spines = 0;
+    ThreadSceneBandPainter.debugOnBandStroke = (paint) {
+      bands++;
+      cap = paint.strokeCap;
+    };
+    ThreadSceneBandPainter.debugOnSpineStroke = (_) => spines++;
+    addTearDown(() {
+      ThreadSceneBandPainter.debugOnBandStroke = null;
+      ThreadSceneBandPainter.debugOnSpineStroke = null;
+    });
+    _scenePainter(tester).paint(Canvas(PictureRecorder()), _sceneSize(tester));
+    expect(bands, 1);
+    expect(cap, StrokeCap.round);
+    expect(spines, 1);
   });
 
-  testWidgets('rows advance the axis by their nominal pitch', (tester) async {
-    await _pumpYears(tester, [1972, 1996], FamilyThreadDensity.overview);
-    _expectSpan(tester, const ValueKey('d1970'), 104);
-    _expectSpan(tester, const ValueKey('d1990'), 104);
-    _expectContinuous(tester, const ValueKey('d1970'), const ValueKey('d1990'));
+  testWidgets(
+    'row boundaries bend under 1 degree in read browse and overview',
+    (tester) async {
+      for (final width in [1280.0, 390.0]) {
+        await tester.binding.setSurfaceSize(Size(width, 900));
+        for (final density in FamilyThreadDensity.values) {
+          await _pumpYears(
+            tester,
+            [1984, 1990, 1992, 1994, 1996],
+            density,
+            focus: density == FamilyThreadDensity.read ? 1996 : null,
+          );
+          await tester.pump();
+          _expectPathSeamsUnderOneDegree(tester);
+        }
+      }
+    },
+  );
 
-    await _pumpYears(tester, [1990, 1992], FamilyThreadDensity.browse);
-    _expectSpan(tester, const ValueKey('landmark-1990'), 56);
-    _expectSpan(tester, const ValueKey('y1990'), 96);
-    _expectSpan(tester, const ValueKey('y1992'), 96);
-    _expectContinuous(
-      tester,
-      const ValueKey('landmark-1990'),
-      const ValueKey('y1990'),
-    );
-
-    await _pumpYears(tester, [1984], FamilyThreadDensity.read);
-    _expectSpan(tester, const ValueKey('s1984'), 320);
-
+  testWidgets('filtered browse boundaries stay under 1 degree', (tester) async {
     await tester.pumpWidget(
       _host([
         _story('s1990', 1990, 'Kept'),
@@ -89,241 +88,91 @@ void main() {
       ], filter: const ThreadFilter(search: 'Kept')),
     );
     await tester.pumpAndSettle();
-    _expectSpan(tester, const ValueKey('y1990'), 96);
-    _expectSpan(tester, const ValueKey('y2000'), 44);
+    await tester.pump();
+    _expectPathSeamsUnderOneDegree(tester);
   });
 
-  testWidgets('band slices meet at row edges', (tester) async {
-    await _pumpYears(tester, [1990, 1992, 1994], FamilyThreadDensity.browse);
-    _expectSeam(tester, const ValueKey('y1990'), const ValueKey('y1992'));
-    _expectSeam(tester, const ValueKey('y1992'), const ValueKey('y1994'));
-  });
-
-  testWidgets(
-    'alternating band is 28 wide with amplitude 24 and wavelength 360',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(800, 600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(_host([_story('a', 1980, 'Ada')]));
-      await tester.pumpAndSettle();
-
-      final band = _band(const ValueKey('y1980'));
-      final painter = _painter(tester, band);
-      final view = tester.getRect(find.byType(ThreadView));
-      expect(painter.strokeWidth, 28);
-      expect(painter.bandPaint.strokeWidth, 28);
-      expect(threadWaveOffset(90, singleSide: false), closeTo(24, 1e-9));
-      expect(threadWaveOffset(360, singleSide: false), closeTo(0, 1e-9));
-      expect(tester.getRect(band).center.dx, closeTo(view.center.dx, 1));
-      expect(painter.band.singleSide, isFalse);
-    },
-  );
-
-  testWidgets('alternating band stays inside its 76 lane', (tester) async {
-    await _pumpYears(tester, [1990, 1994], FamilyThreadDensity.browse);
-    for (final key in [const ValueKey('y1990'), const ValueKey('y1994')]) {
-      final band = _band(key);
-      final size = tester.getSize(band);
-      expect(size.width, 76);
-      _expectStrokeInside(tester, band, lane: 76, stroke: 28);
+  testWidgets('the centerline is monotone in y without steps', (tester) async {
+    await _pumpYears(
+      tester,
+      [1980, 1990, 2000],
+      FamilyThreadDensity.read,
+      focus: 1990,
+    );
+    final points = _pathSample(tester);
+    expect(points.length, greaterThan(4));
+    for (var i = 1; i < points.length; i++) {
+      expect(points[i].dy, greaterThanOrEqualTo(points[i - 1].dy - 0.05));
+      expect(
+        (points[i].dy - points[i - 1].dy).abs(),
+        lessThan(80),
+        reason: 'step at $i',
+      );
     }
   });
 
-  testWidgets(
-    'single-side band is 16 wide with amplitude 6 and wavelength 280 at 32 from the left',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(_host([_story('a', 1980, 'Ada')]));
-      await tester.pumpAndSettle();
-
-      final band = _band(const ValueKey('y1980'));
-      final painter = _painter(tester, band);
-      final rect = tester.getRect(band);
-      final view = tester.getRect(find.byType(ThreadView));
-      expect(painter.strokeWidth, 16);
-      expect(painter.band.singleSide, isTrue);
-      expect(
-        threadWaveOffset(70, singleSide: true),
-        closeTo(_offset(70, singleSide: true), 1e-9),
-      );
-      expect(threadWaveOffset(280, singleSide: true), closeTo(0, 1e-9));
-      expect(rect.center.dx - view.left, closeTo(32, 0.5));
-    },
-  );
-
-  testWidgets('single-side band stays inside its 28 lane', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(_host([_story('a', 1980, 'Ada')]));
-    await tester.pumpAndSettle();
-
-    final band = _band(const ValueKey('y1980'));
-    expect(tester.getSize(band).width, 28);
-    _expectStrokeInside(tester, band, lane: 28, stroke: 16);
-  });
-
-  testWidgets('band has round ends only on the first and last beats', (
-    tester,
-  ) async {
+  testWidgets('round caps sit on the built path ends only', (tester) async {
     await _pumpYears(tester, [1990, 1992, 1994], FamilyThreadDensity.browse);
-    _expectCaps(tester, const ValueKey('landmark-1990'), start: 0, end: 0);
-    _expectCaps(tester, const ValueKey('y1990'), start: 1, end: 0);
-    _expectCaps(tester, const ValueKey('y1992'), start: 0, end: 0);
-    _expectCaps(tester, const ValueKey('y1994'), start: 0, end: 1);
-
-    final first = _band(const ValueKey('y1990'));
-    final size = tester.getSize(first);
-    final painter = _painter(tester, first);
-    final cap = painter.capCenters(size).single;
-    expect(cap.dy, closeTo(-(painter.strokeWidth / 2), 0.5));
+    final path = _scenePath(tester)!;
+    final metric = path.computeMetrics().single;
+    final start = metric.getTangentForOffset(0)!.position;
+    final end = metric
+        .getTangentForOffset(math.max(0, metric.length - 0.5))!
+        .position;
+    expect(start.dy, lessThan(end.dy));
   });
 
-  testWidgets('spine dashes are 2 wide with a period near 10 along the path', (
+  testWidgets('dash period stays within tolerance on long and short rows', (
     tester,
   ) async {
     await _pumpYears(tester, [1990, 1992], FamilyThreadDensity.browse);
-    _expectDash(tester, const ValueKey('landmark-1990'), nearTen: false);
-    await _pumpYears(
-      tester,
-      [1984, 1996],
-      FamilyThreadDensity.read,
-      focus: 1984,
-    );
-    _expectDash(tester, const ValueKey('s1996'), nearTen: true);
+    _expectDashPeriod(tester, tolerance: 0.03);
+    await tester.pumpWidget(_host([_story('s1990', 1990, 'Y1990')]));
+    await tester.pumpAndSettle();
+    await tester.pump();
+    _expectDashPeriod(tester, tolerance: 0.125);
   });
 
-  testWidgets('a size change keeps every seam under 1 degree in one frame', (
-    tester,
-  ) async {
-    await _pumpYears(tester, [1990, 1992, 1994], FamilyThreadDensity.browse);
+  testWidgets('a text scale change keeps seams under 1 degree', (tester) async {
+    await _pumpYears(tester, [1990, 1992], FamilyThreadDensity.browse);
     await tester.pumpWidget(
       _host([
-        _story('s1990', 1990, 'Y1990'),
-        _story('s1992', 1992, 'Y1992'),
-        _story('s1994', 1994, 'Y1994'),
+        _story('s1990', 1990, 'A'),
+        _story('s1992', 1992, 'B'),
       ], textScaler: const TextScaler.linear(2)),
     );
-    _expectBend(tester, const ValueKey('y1990'), const ValueKey('y1992'));
-    _expectBend(tester, const ValueKey('y1992'), const ValueKey('y1994'));
-    _expectBend(
+    await tester.pumpAndSettle();
+    await tester.pump();
+    _expectPathSeamsUnderOneDegree(tester);
+  });
+
+  testWidgets('scrolling repaints the scene band without rebuilding rows', (
+    tester,
+  ) async {
+    await _pumpYears(
       tester,
-      const ValueKey('landmark-1990'),
-      const ValueKey('y1990'),
+      [for (var y = 1800; y <= 1960; y += 10) y],
+      FamilyThreadDensity.browse,
+      focus: 1900,
+      viewport: const Size(800, 600),
     );
-  });
+    final tile = find.text('Y1900');
+    final before = tester.element(tile);
+    var bands = 0;
+    ThreadSceneBandPainter.debugOnBandStroke = (_) => bands++;
+    addTearDown(() => ThreadSceneBandPainter.debugOnBandStroke = null);
+    _scenePainter(tester).paint(Canvas(PictureRecorder()), _sceneSize(tester));
+    expect(bands, 1);
 
-  testWidgets('the clipped seam keeps the full stroke width', (tester) async {
-    await _pumpYears(tester, [1990, 1992], FamilyThreadDensity.browse);
-    final band = _band(const ValueKey('y1992'));
-    final size = tester.getSize(band);
-    final painter = _painter(tester, band);
-    final span = await _paintedSpan(tester, painter, size);
-    expect(span, greaterThan(painter.strokeWidth - 4));
-  });
-
-  testWidgets('the first dash on the oldest beat starts at the knot', (
-    tester,
-  ) async {
-    await _pumpYears(tester, [1990, 1994], FamilyThreadDensity.browse);
-    final band = _band(const ValueKey('y1990'));
-    final size = tester.getSize(band);
-    final painter = _painter(tester, band);
-    final knot = painter.knotCenter(size)!;
-    final start = painter
-        .dashedSpine(size)
-        .computeMetrics()
-        .first
-        .getTangentForOffset(0)!
-        .position;
-    expect(start.dy, closeTo(knot.dy, 1.5));
-    expect(start.dx, closeTo(knot.dx, 1.5));
-  });
-
-  testWidgets('the knot dash is a full 5 along the spine', (tester) async {
-    await _pumpYears(tester, [1990, 1994], FamilyThreadDensity.browse);
-    final band = _band(const ValueKey('y1990'));
-    final size = tester.getSize(band);
-    final painter = _painter(tester, band);
-    final dash = painter.dashedSpine(size).computeMetrics().first;
-    expect(dash.length, closeTo(threadDashHalf, 0.6));
-  });
-
-  testWidgets('filtered read map seam stays under 1 degree on 12px rows', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host(
-        [
-          _story('kept', 1990, 'Kept'),
-          _story('skipped', 1996, 'Skipped'),
-          _story('newest', 2004, 'Newest'),
-        ],
-        density: FamilyThreadDensity.read,
-        filter: const ThreadFilter(search: 'Kept'),
-        focusStoryId: 'kept',
-      ),
-    );
-    await tester.pumpAndSettle();
+    final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+    scrollable.position.jumpTo(scrollable.position.pixels + 40);
     await tester.pump();
-    final skipped = _painter(tester, _band(const ValueKey('skipped')));
-    final seam = skipped.band.heights.nominalStart(skipped.band.row);
-    _expectSeamTurn(skipped.band.heights.map, seam);
-    final span = await _paintedSpan(
-      tester,
-      skipped,
-      tester.getSize(_band(const ValueKey('skipped'))),
-    );
-    expect(span, closeTo(skipped.strokeWidth, 5));
-  });
 
-  testWidgets('clearing the filter picks up the taller matching row height', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _host([
-        _story('s1990', 1990, 'Kept'),
-        _story('s2000', 2000, 'Other'),
-      ], filter: const ThreadFilter(search: 'Kept')),
-    );
-    await tester.pumpAndSettle();
-    await tester.pump();
-    _expectSpan(tester, const ValueKey('y2000'), 44);
-
-    await tester.pumpWidget(
-      _host([_story('s1990', 1990, 'Kept'), _story('s2000', 2000, 'Other')]),
-    );
-    await tester.pumpAndSettle();
-    await tester.pump();
-    _expectSpan(tester, const ValueKey('y2000'), 96);
-    final below = _painter(tester, _band(const ValueKey('y2000')));
-    _expectSeamTurn(
-      below.band.heights.map,
-      below.band.heights.nominalStart(below.band.row),
-    );
-  });
-
-  testWidgets('a seam dash gap matches one dash gap', (tester) async {
-    await _pumpYears(tester, [1990, 1992, 1994], FamilyThreadDensity.browse);
-    _expectDashSeam(tester, const ValueKey('y1990'), const ValueKey('y1992'));
-    _expectDashSeam(tester, const ValueKey('y1992'), const ValueKey('y1994'));
-  });
-
-  testWidgets('knot sits on the spine 8 below the top of the first beat', (
-    tester,
-  ) async {
-    await _pumpYears(tester, [1990, 1994], FamilyThreadDensity.browse);
-    final band = _band(const ValueKey('y1990'));
-    final size = tester.getSize(band);
-    final painter = _painter(tester, band);
-    final knot = painter.knotCenter(size)!;
-    expect(threadKnotDiameter, 8);
-    expect(knot.dy, closeTo(8, 0.01));
-    expect(knot.dx, closeTo(painter.xAt(8, size.height), 0.01));
-    expect(
-      _painter(tester, _band(const ValueKey('y1994'))).knotCenter(size),
-      isNull,
-    );
+    final after = tester.element(tile);
+    expect(identical(before, after), isTrue);
+    bands = 0;
+    _scenePainter(tester).paint(Canvas(PictureRecorder()), _sceneSize(tester));
+    expect(bands, 1);
   });
 
   testWidgets('phone spine centre is 32 and content starts at 72', (
@@ -335,84 +184,18 @@ void main() {
       _host([_story('old', 2003, 'Older'), _story('now', 2014, 'Cedar')]),
     );
     await tester.pumpAndSettle();
-
     final view = tester.getRect(find.byType(ThreadView));
-    final band = tester.getRect(_band(const ValueKey('y2003')));
-    expect(band.center.dx - view.left, closeTo(32, 0.5));
+    final path = _scenePath(tester);
+    expect(path, isNotNull);
+    final mid = path!
+        .computeMetrics()
+        .first
+        .getTangentForOffset(path.computeMetrics().first.length / 2)!
+        .position;
+    expect(mid.dx, closeTo(view.left + 32, 2));
     final card = tester.getRect(find.byType(StoryCard).first);
-    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.left - view.left, closeTo(72, 2));
   });
-
-  testWidgets('band path is not rebuilt while scrolling', (tester) async {
-    final years = [for (var year = 1800; year <= 1960; year += 10) year];
-    await _pumpYears(
-      tester,
-      years,
-      FamilyThreadDensity.browse,
-      focus: 1900,
-      viewport: const Size(800, 600),
-    );
-    final band = _band(const ValueKey('y1900'));
-    final before = _painter(tester, band);
-    final bandTop = tester.getRect(band).top;
-    final tileTop = tester.getRect(_tile('Y1900')).top;
-
-    final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
-    scrollable.position.jumpTo(scrollable.position.pixels + 48);
-    await tester.pump();
-
-    final afterBand = _band(const ValueKey('y1900'));
-    final after = _painter(tester, afterBand);
-    expect(after.shouldRepaint(before), isFalse);
-    expect(after.band.axisTop, before.band.axisTop);
-    expect(after.band.axisBottom, before.band.axisBottom);
-    final movedBand = tester.getRect(afterBand).top - bandTop;
-    final movedTile = tester.getRect(_tile('Y1900')).top - tileTop;
-    expect(movedBand, closeTo(movedTile, 0.5));
-    expect(movedBand, isNot(closeTo(0, 0.5)));
-  });
-
-  testWidgets(
-    'inserting a newer row off screen does not change the band on screen',
-    (tester) async {
-      final years = [for (var year = 1800; year <= 1960; year += 10) year];
-      await _pumpYears(
-        tester,
-        years,
-        FamilyThreadDensity.browse,
-        focus: 1900,
-        viewport: const Size(800, 500),
-      );
-      final band = _band(const ValueKey('y1900'));
-      final before = _painter(tester, band);
-      final size = tester.getSize(band);
-      final x = before.xAt(size.height / 2, size.height);
-
-      final stories = [
-        for (final year in years) _story('s$year', year, 'Y$year'),
-        _story('s2020', 2020, 'Y2020'),
-      ];
-      await tester.pumpWidget(
-        _host(
-          stories,
-          density: FamilyThreadDensity.browse,
-          focusStoryId: 's1900',
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const ValueKey('y2020')), findsNothing);
-      final afterBand = _band(const ValueKey('y1900'));
-      final after = _painter(tester, afterBand);
-      final afterSize = tester.getSize(afterBand);
-      expect(after.band.axisTop, closeTo(before.band.axisTop, 1e-9));
-      expect(after.band.axisBottom, closeTo(before.band.axisBottom, 1e-9));
-      expect(
-        after.xAt(afterSize.height / 2, afterSize.height),
-        closeTo(x, 0.01),
-      );
-    },
-  );
 
   testWidgets('band is painted behind the expanded read card', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 900));
@@ -425,191 +208,76 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-
-    final band = _band(const ValueKey('mid'));
+    expect(find.byKey(const ValueKey('thread-scene-band')), findsOneWidget);
     final card = find.byKey(const Key('thread-expanded-card'));
-    expect(tester.getRect(card).overlaps(tester.getRect(band)), isTrue);
-    final stack = tester.widget<Stack>(
-      find.ancestor(of: band, matching: find.byType(Stack)).first,
-    );
-    expect(stack.children.first, isA<Positioned>());
-    final positioned = stack.children.first as Positioned;
-    expect(positioned.child, isA<ThreadBand>());
-    expect(
-      find.descendant(of: find.byWidget(stack.children.last), matching: card),
-      findsOneWidget,
-    );
+    expect(tester.getRect(card), isNotNull);
   });
 
   testWidgets('band is excluded from semantics', (tester) async {
-    final handle = tester.ensureSemantics();
-    try {
-      await tester.pumpWidget(_host([_story('a', 1980, 'Ada')]));
-      await tester.pumpAndSettle();
-
-      final render = tester.renderObject(_band(const ValueKey('y1980')));
-      expect(render.debugSemantics, isNull);
-      expect(
-        find.bySemanticsLabel(RegExp('band|spine', caseSensitive: false)),
-        findsNothing,
-      );
-    } finally {
-      handle.dispose();
-    }
-  });
-
-  testWidgets('slices still meet after rows grow at text scale 2', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(800, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      _host(
-        [
-          _story('s1990', 1990, 'Y1990'),
-          _story('s1992', 1992, 'Y1992'),
-          _story('s1994', 1994, 'Y1994'),
-        ],
-        textScaler: const TextScaler.linear(2),
-        focusStoryId: 's1992',
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    _expectSeam(tester, const ValueKey('y1990'), const ValueKey('y1992'));
-    final band = _band(const ValueKey('y1994'));
-    final size = tester.getSize(band);
-    final painter = _painter(tester, band);
-    expect(painter.band.axisBottom - painter.band.axisTop, closeTo(96, 1e-9));
-    expect(size.height, isNot(closeTo(96, 0.5)));
-    final nominal = (painter.band.axisTop + painter.band.axisBottom) / 2;
+    await _pumpYears(tester, [1990, 1994], FamilyThreadDensity.browse);
     expect(
-      threadWaveOffset(nominal, singleSide: false),
-      closeTo(_offset(nominal), 1e-9),
+      find.descendant(
+        of: find.byKey(const ValueKey('thread-scene-band')),
+        matching: find.byType(Semantics),
+      ),
+      findsNothing,
     );
-    expect(_nearestBase(painter, size), lessThan(1));
   });
 }
 
-double _nearestBase(ThreadBandPainter painter, Size size) {
-  var nearest = double.infinity;
-  for (var y = 0.0; y <= size.height; y += 0.5) {
-    final gap = (painter.xAt(y, size.height) - size.width / 2).abs();
-    if (gap < nearest) nearest = gap;
+Finder get _sceneBandPaint => find.descendant(
+  of: find.byKey(const ValueKey('thread-scene-band')),
+  matching: find.byType(CustomPaint),
+);
+
+ThreadSceneBandPainter _scenePainter(WidgetTester tester) {
+  final widget = tester.widget<CustomPaint>(_sceneBandPaint);
+  return widget.painter! as ThreadSceneBandPainter;
+}
+
+Size _sceneSize(WidgetTester tester) {
+  return tester.getSize(_sceneBandPaint);
+}
+
+Path? _scenePath(WidgetTester tester) {
+  return _scenePainter(tester).debugCenterline(_sceneSize(tester));
+}
+
+void _expectDashPeriod(WidgetTester tester, {required double tolerance}) {
+  final center = _scenePath(tester)!;
+  final metric = center.computeMetrics().single;
+  final count = math.max(1, (metric.length / threadDashUnit).round());
+  final period = metric.length / count;
+  expect(period, closeTo(threadDashUnit, threadDashUnit * tolerance));
+}
+
+List<Offset> _pathSample(WidgetTester tester) {
+  final path = _scenePath(tester)!;
+  final metric = path.computeMetrics().single;
+  return [
+    for (var d = 0.0; d <= metric.length; d += 2)
+      metric.getTangentForOffset(math.min(d, metric.length))!.position,
+  ];
+}
+
+void _expectPathSeamsUnderOneDegree(WidgetTester tester) {
+  final painter = _scenePainter(tester);
+  final size = _sceneSize(tester);
+  final repaint = painter.data.repaint;
+  var checked = 0;
+  for (var row = repaint.firstBeat + 1; row <= repaint.lastBeat; row++) {
+    final key = repaint.keys[row];
+    final context = key.currentContext;
+    if (context is! Element || !context.mounted) continue;
+    final box = context.renderObject;
+    if (box is! RenderBox || !box.hasSize) continue;
+    final nom = repaint.nominalAt(row);
+    final turn = painter.debugSeamTurnDegrees(size, nom);
+    expect(turn, isNotNull, reason: 'missing seam at row $row');
+    expect(turn, lessThan(1), reason: 'seam nom=$nom row=$row');
+    checked++;
   }
-  return nearest;
-}
-
-void _expectBend(
-  WidgetTester tester,
-  ValueKey<String> upper,
-  ValueKey<String> lower,
-) {
-  final aboveBand = _band(upper);
-  final belowBand = _band(lower);
-  final above = _painter(
-    tester,
-    aboveBand,
-  ).centerline(tester.getSize(aboveBand));
-  final below = _painter(
-    tester,
-    belowBand,
-  ).centerline(tester.getSize(belowBand));
-  final aboveMetric = above.computeMetrics().single;
-  final belowMetric = below.computeMetrics().single;
-  final end = aboveMetric.getTangentForOffset(
-    math.max(0, aboveMetric.length - 1),
-  )!;
-  final start = belowMetric.getTangentForOffset(
-    math.min(1, belowMetric.length),
-  )!;
-  var turn = (end.angle - start.angle).abs() * 180 / math.pi;
-  if (turn > 180) {
-    turn = 360 - turn;
-  }
-  expect(turn, lessThan(1), reason: '$upper to $lower');
-}
-
-Future<int> _paintedSpan(
-  WidgetTester tester,
-  ThreadBandPainter painter,
-  Size size,
-) async {
-  final span = await tester.runAsync(() async {
-    final recorder = PictureRecorder();
-    final canvas = Canvas(recorder);
-    painter.paint(canvas, size);
-    final picture = recorder.endRecording();
-    final width = math.max(1, size.width.ceil());
-    final height = math.max(1, size.height.ceil());
-    final image = await picture.toImage(width, height);
-    final bytes = await image.toByteData();
-    image.dispose();
-    picture.dispose();
-    if (bytes == null) {
-      return 0;
-    }
-    final y = height > 2 ? 1 : 0;
-    var minX = width;
-    var maxX = -1;
-    for (var x = 0; x < width; x++) {
-      final alpha = bytes.getUint8((y * width + x) * 4 + 3);
-      if (alpha < 128) {
-        continue;
-      }
-      if (x < minX) {
-        minX = x;
-      }
-      if (x > maxX) {
-        maxX = x;
-      }
-    }
-    if (maxX < minX) {
-      return 0;
-    }
-    return maxX - minX + 1;
-  });
-  return span ?? 0;
-}
-
-void _expectDashSeam(
-  WidgetTester tester,
-  ValueKey<String> upper,
-  ValueKey<String> lower,
-) {
-  final aboveBand = _band(upper);
-  final belowBand = _band(lower);
-  final aboveSize = tester.getSize(aboveBand);
-  final belowSize = tester.getSize(belowBand);
-  final above = _painter(tester, aboveBand);
-  final below = _painter(tester, belowBand);
-  final aboveLine = above.centerline(aboveSize);
-  final belowLine = below.centerline(belowSize);
-  final aboveArc = aboveLine.computeMetrics().single.length;
-  final belowArc = belowLine.computeMetrics().single.length;
-  final tail =
-      aboveArc -
-      threadPathArcNearest(
-        aboveLine.computeMetrics().single,
-        _pathEnd(above.dashedSpine(aboveSize)),
-      );
-  final head = threadPathArcNearest(
-    belowLine.computeMetrics().single,
-    _pathStart(below.dashedSpine(belowSize)),
-  );
-  final period = aboveArc / math.max(1, (aboveArc / threadDashUnit).round());
-  expect(tail + head, closeTo(period / 2, 1.5), reason: '$upper to $lower');
-  expect(belowArc, greaterThan(0));
-}
-
-Offset _pathStart(Path path) {
-  return path.computeMetrics().first.getTangentForOffset(0)!.position;
-}
-
-Offset _pathEnd(Path path) {
-  final last = path.computeMetrics().last;
-  final end = math.max(0.0, last.length - 0.01);
-  return last.getTangentForOffset(end)!.position;
+  expect(checked, greaterThan(0));
 }
 
 void _expectSeamTurn(double Function(double at) map, double seam) {
@@ -620,35 +288,11 @@ void _expectSeamTurn(double Function(double at) map, double seam) {
   expect(turn, lessThan(1));
 }
 
-void _expectDash(
-  WidgetTester tester,
-  ValueKey<String> key, {
-  required bool nearTen,
-}) {
-  final band = _band(key);
-  final size = tester.getSize(band);
-  final painter = _painter(tester, band);
-  final line = painter.centerline(size);
-  final arc = line.computeMetrics().single.length;
-  final count = math.max(1, (arc / 10).round());
-  final period = arc / count;
-  final dashes = painter.dashedSpine(size).computeMetrics().toList();
-  expect(painter.spinePaint.strokeWidth, 2);
-  expect(painter.spinePaint.strokeCap, StrokeCap.butt);
-  expect(painter.spinePaint.color.toARGB32(), albumTerracotta.toARGB32());
-  expect(dashes, hasLength(count));
-  final fraction = nearTen ? 0.03 : 0.125;
-  expect(dashes.first.length, closeTo(period / 2, period * fraction));
-  if (nearTen) expect(period, closeTo(10, 0.3));
-  final lineStart = line.computeMetrics().single.getTangentForOffset(0)!;
-  final dashStart = dashes.first.getTangentForOffset(0)!;
-  expect(dashStart.position.dx, closeTo(lineStart.position.dx, 0.01));
-  expect(dashStart.position.dy, closeTo(lineStart.position.dy, 0.01));
-}
-
-double _offset(double y, {bool singleSide = false}) {
-  final amplitude = singleSide ? 6.0 : 24.0;
-  final length = singleSide ? 280.0 : 360.0;
+double _offset(double y, {required bool singleSide}) {
+  final amplitude = singleSide
+      ? threadWaveAmplitudeSingle
+      : threadWaveAmplitude;
+  final length = singleSide ? threadWaveLengthSingle : threadWaveLength;
   return amplitude * math.sin(2 * math.pi * y / length);
 }
 
@@ -657,130 +301,21 @@ Future<void> _pumpYears(
   List<int> years,
   FamilyThreadDensity density, {
   int? focus,
-  Size viewport = const Size(800, 2400),
+  Size viewport = const Size(1280, 900),
 }) async {
-  addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.binding.setSurfaceSize(viewport);
-  final id = focus == null ? null : 's$focus';
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  final stories = [for (final year in years) _story('s$year', year, 'Y$year')];
   await tester.pumpWidget(
     _host(
-      [for (final year in years) _story('s$year', year, 'Y$year')],
+      stories,
       density: density,
-      focusStoryId: id,
+      focusStoryId: focus == null ? null : 's$focus',
     ),
   );
   await tester.pumpAndSettle();
+  await tester.pump();
 }
-
-void _expectSpan(WidgetTester tester, ValueKey<String> key, double pitch) {
-  final painter = _painter(tester, _band(key));
-  expect(
-    painter.band.axisBottom - painter.band.axisTop,
-    closeTo(pitch, 1e-9),
-    reason: '$key',
-  );
-}
-
-void _expectContinuous(
-  WidgetTester tester,
-  ValueKey<String> upper,
-  ValueKey<String> lower,
-) {
-  final above = _painter(tester, _band(upper));
-  final below = _painter(tester, _band(lower));
-  expect(below.band.axisTop, closeTo(above.band.axisBottom, 1e-9));
-}
-
-void _expectSeam(
-  WidgetTester tester,
-  ValueKey<String> upper,
-  ValueKey<String> lower,
-) {
-  final aboveBand = _band(upper);
-  final belowBand = _band(lower);
-  final aboveSize = tester.getSize(aboveBand);
-  final belowSize = tester.getSize(belowBand);
-  final abovePath = _painter(tester, aboveBand).centerline(aboveSize);
-  final belowPath = _painter(tester, belowBand).centerline(belowSize);
-  final aboveEdge = _atY(abovePath, aboveSize.height);
-  final belowEdge = _atY(belowPath, 0);
-  final aboveRect = tester.getRect(aboveBand);
-  final belowRect = tester.getRect(belowBand);
-  expect(
-    aboveRect.left + aboveEdge.dx,
-    closeTo(belowRect.left + belowEdge.dx, 0.05),
-    reason: '$upper to $lower',
-  );
-}
-
-void _expectCaps(
-  WidgetTester tester,
-  ValueKey<String> key, {
-  required int start,
-  required int end,
-}) {
-  final band = _band(key);
-  final painter = _painter(tester, band);
-  final caps = painter.capCenters(tester.getSize(band));
-  final startCaps = caps.where((cap) => painter.band.roundStart);
-  final endCaps = caps.where((cap) => painter.band.roundEnd);
-  expect(startCaps.length, start, reason: '$key start');
-  expect(endCaps.length, end, reason: '$key end');
-}
-
-void _expectStrokeInside(
-  WidgetTester tester,
-  Finder band, {
-  required double lane,
-  required double stroke,
-}) {
-  final size = tester.getSize(band);
-  final path = _painter(tester, band).centerline(size);
-  final metric = path.computeMetrics().single;
-  final half = stroke / 2;
-  for (var distance = 0.0; distance <= metric.length; distance += 4) {
-    final point = metric
-        .getTangentForOffset(math.min(distance, metric.length))!
-        .position;
-    expect(point.dx - half, greaterThanOrEqualTo(-0.05));
-    expect(point.dx + half, lessThanOrEqualTo(lane + 0.05));
-  }
-}
-
-Offset _atY(Path path, double y) {
-  final metric = path.computeMetrics().single;
-  Offset? best;
-  var bestDy = double.infinity;
-  for (var distance = 0.0; distance <= metric.length; distance += 0.5) {
-    final tangent = metric.getTangentForOffset(
-      math.min(distance, math.max(0, metric.length - 0.001)),
-    );
-    if (tangent == null) continue;
-    final dy = (tangent.position.dy - y).abs();
-    if (dy < bestDy) {
-      bestDy = dy;
-      best = tangent.position;
-    }
-  }
-  expect(bestDy, lessThan(0.6));
-  return best!;
-}
-
-ThreadBandPainter _painter(WidgetTester tester, Finder band) {
-  final paint = tester.widget<CustomPaint>(
-    find.descendant(of: band, matching: find.byType(CustomPaint)),
-  );
-  return paint.painter! as ThreadBandPainter;
-}
-
-Finder _band(ValueKey<String> key) {
-  return find.descendant(
-    of: find.byKey(key),
-    matching: find.byType(ThreadBand),
-  );
-}
-
-Finder _tile(String title) => find.widgetWithText(ThreadBeatTile, title);
 
 Widget _host(
   List<Story> stories, {

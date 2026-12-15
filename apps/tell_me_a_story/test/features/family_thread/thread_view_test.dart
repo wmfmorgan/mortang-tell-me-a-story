@@ -15,7 +15,6 @@ import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
-import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_centre_sliver.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo.dart';
@@ -71,25 +70,14 @@ void main() {
     await tester.pumpWidget(_host([_story('one', 1980, 'One')]));
     await tester.pumpAndSettle();
 
-    final band = find.descendant(
+    final lane = find.descendant(
       of: find.byKey(const ValueKey('y1980')),
-      matching: find.byType(ThreadBand),
+      matching: find.byWidgetPredicate(
+        (w) => w is SizedBox && w.width == 76 && w.child == null,
+      ),
     );
-    expect(tester.getSize(band).width, 76);
-    final paint = tester.widget<CustomPaint>(
-      find.descendant(of: band, matching: find.byType(CustomPaint)),
-    );
-    final painter = paint.painter! as ThreadBandPainter;
-    expect(painter.bandPaint.color.toARGB32(), sageTint.toARGB32());
-    expect(painter.bandPaint.shader, isNull);
-    expect(painter.bandPaint.maskFilter, isNull);
-    expect(painter.spinePaint.color.toARGB32(), albumTerracotta.toARGB32());
-    expect(painter.spinePaint.strokeWidth, 2);
-    expect(painter.spinePaint.strokeCap, StrokeCap.butt);
-    expect(
-      find.descendant(of: band, matching: find.byType(Opacity)),
-      findsNothing,
-    );
+    expect(tester.getSize(lane).width, 76);
+    expect(find.byKey(const ValueKey('thread-scene-band')), findsOneWidget);
   });
 
   testWidgets('list semantics label is Family Thread, N stories', (
@@ -1451,14 +1439,16 @@ void _expectAlternatingFromOldest(WidgetTester tester) {
 
 void _expectBeatSide(WidgetTester tester, int year, {required bool onLeft}) {
   final tile = tester.getRect(_inRow(year, find.byType(ThreadBeatTile)));
-  final spine = tester.getRect(_inRow(year, find.byType(ThreadBand))).center.dx;
+  final view = tester.getRect(find.byType(ThreadView));
+  final spine = view.center.dx;
   expect(tile.center.dx < spine, onLeft, reason: '$year');
 }
 
 void _expectInnerEdge(WidgetTester tester, int year, {required bool onLeft}) {
   final medal = tester.getRect(_inRow(year, find.byType(YearMedallion)));
   final tile = tester.getRect(_inRow(year, find.byType(ThreadBeatTile)));
-  final spine = tester.getRect(_inRow(year, find.byType(ThreadBand))).center.dx;
+  final view = tester.getRect(find.byType(ThreadView));
+  final spine = view.center.dx;
   final gap = onLeft ? spine - medal.right : medal.left - spine;
   expect(gap, closeTo(62, 1), reason: '$year');
   expect(tile.width, closeTo(394, 1), reason: '$year');
