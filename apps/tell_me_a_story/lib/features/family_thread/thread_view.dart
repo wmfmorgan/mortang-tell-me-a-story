@@ -875,7 +875,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return NotificationListener<SizeChangedLayoutNotification>(
       onNotification: (notification) {
         _bandRepaint.touch();
-        WidgetsBinding.instance.addPostFrameCallback((_) => _repaintSceneBand());
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _repaintSceneBand(),
+        );
         return false;
       },
       child: SizeChangedLayoutNotifier(
