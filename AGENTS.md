@@ -63,7 +63,7 @@ Run from the repo root unless the command names another directory. Paste the out
 - `make test` runs `flutter test` in `apps/tell_me_a_story`. `make db-test` runs `supabase test db`.
 - The README Tests block is `supabase db reset`, then `supabase test db`, then `cd apps/tell_me_a_story && flutter test`. Local Supabase has to be up for the database commands.
 - `e2e/check_flows.sh` fails when `apps/tell_me_a_story/integration_test/flows.md` and the `testWidgets` names in `apps/tell_me_a_story/integration_test/e2e_test.dart` disagree. The manifest lists flows C1 through C9.
-- The analyze ceiling is `ANALYZE_CEILING: 27` in `.github/workflows/ci.yml`. Lower it when you fix issues. Never raise it. Do not add `// ignore:` or `// ignore_for_file:` to pass a gate.
+- The analyze ceiling is `27` in `scripts/tools/analyze_ceiling` (read by `make ci` and the `flutter` job). Lower it when you fix issues. Never raise it. Do not add `// ignore:` or `// ignore_for_file:` to pass a gate.
 - `docs/design-doc/ci.md` is the CI lock. It names the same four jobs.
 
 ## Review gates
