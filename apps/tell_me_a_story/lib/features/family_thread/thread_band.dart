@@ -162,6 +162,11 @@ class ThreadBandRepaint extends ChangeNotifier {
     return _pitches[index];
   }
 
+  double rowHeight(int index) {
+    final h = index < _keys.length ? _readRowHeight(_keys[index]) : null;
+    return (h != null && h > 0) ? h : heightAt(index);
+  }
+
   double nominalAt(int rowIndex) {
     if (rowIndex < 0 || rowIndex >= _nominalStarts.length) return 0;
     return _nominalStarts[rowIndex];
@@ -249,7 +254,10 @@ class ThreadSceneBandPainter extends CustomPainter {
     final line = _centerline(stackBox, size);
     if (line == null) return;
 
-    debugPaintCount++;
+    assert(() {
+      debugPaintCount++;
+      return true;
+    }());
     final path = line.path;
     final bandPaint = Paint()
       ..color = sageTint
@@ -298,7 +306,7 @@ class ThreadSceneBandPainter extends CustomPainter {
       if (top == null) continue;
       if (builtFirst < 0) builtFirst = i;
       builtLast = i;
-      final bottom = top + _readRowHeight(stackBox, i);
+      final bottom = top + repaint.rowHeight(i);
       if (bottom >= 0 && top <= size.height) {
         if (visFirst < 0) visFirst = i;
         visLast = i;
@@ -371,7 +379,7 @@ class ThreadSceneBandPainter extends CustomPainter {
     final top = _rowTop(stackBox, repaint.oldestBeat);
     if (top == null) return 0;
     final knotY = top + threadKnotDrop;
-    final rowH = _readRowHeight(stackBox, repaint.oldestBeat);
+    final rowH = repaint.rowHeight(repaint.oldestBeat);
     final oldestPitch = repaint.pitches[repaint.oldestBeat];
     final knotNominal =
         repaint.nominalAt(repaint.oldestBeat) +
@@ -383,27 +391,29 @@ class ThreadSceneBandPainter extends CustomPainter {
           singleSide: data.singleSide,
         );
     final metric = path.computeMetrics().first;
-    final (arcMin, arcMax) = _arcSpanForRow(metric, top, top + rowH);
-    return _arcNearest(metric, Offset(knotX, knotY), arcMin, arcMax);
-  }
-
-  (double, double) _arcSpanForRow(
-    PathMetric metric,
-    double top,
-    double bottom,
-  ) {
-    double? min;
-    double? max;
-    final length = metric.length;
-    for (var d = 0.0; d <= length; d += threadSampleStep) {
-      final tangent = metric.getTangentForOffset(math.min(d, length));
-      if (tangent == null) continue;
-      final y = tangent.position.dy;
-      if (y < top - threadSampleStep || y > bottom + threadSampleStep) continue;
-      min = min == null ? d : math.min(min, d);
-      max = d;
+    final len = metric.length;
+    double y(double d) => metric.getTangentForOffset(d)!.position.dy;
+    double loHi(double t, bool ge) {
+      if (ge ? y(0) >= t : y(len) <= t) return ge ? 0 : len;
+      if (ge ? y(len) < t : y(0) > t) return ge ? len : 0;
+      var a = 0.0, b = len;
+      while (b - a > threadArcSearchStep) {
+        final m = (a + b) / 2;
+        if (ge ? y(m) < t : y(m) > t) {
+          a = m;
+        } else {
+          b = m;
+        }
+      }
+      return ge ? b : a;
     }
-    return (min ?? 0, max ?? length);
+
+    return _arcNearest(
+      metric,
+      Offset(knotX, knotY),
+      loHi(top, true),
+      loHi(top + rowH, false),
+    );
   }
 
   Offset? _knotOnPath(Path path, double knotArc) {
@@ -438,16 +448,6 @@ class ThreadSceneBandPainter extends CustomPainter {
     final box = context.renderObject;
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero, ancestor: stackBox).dy;
-  }
-
-  double _readRowHeight(RenderBox stackBox, int index) {
-    if (index < 0 || index >= data.repaint.keys.length) return 0;
-    final context = data.repaint.keys[index].currentContext;
-    if (context is Element && context.mounted) {
-      final box = context.renderObject;
-      if (box is RenderBox && box.hasSize) return box.size.height;
-    }
-    return data.repaint.heightAt(index);
   }
 
   Path _dashedSpine(Path line, double knotArc) {

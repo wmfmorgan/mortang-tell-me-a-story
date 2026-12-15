@@ -186,8 +186,15 @@ void main() {
     final view = tester.getRect(find.byType(ThreadView));
     final path = _scenePath(tester);
     expect(path, isNotNull);
-    final painter = _scenePainter(tester);
-    expect(painter.data.spineCenterX, closeTo(view.left + 32, 2));
+    final metric = path!.computeMetrics().single;
+    var sumX = 0.0;
+    var count = 0;
+    for (var d = 0.0; d < metric.length && d < threadWaveLengthSingle; d += 2) {
+      sumX += metric.getTangentForOffset(d)!.position.dx;
+      count++;
+    }
+    expect(count, greaterThan(0));
+    expect(sumX / count, closeTo(view.left + 32, 2));
     final card = tester.getRect(find.byType(StoryCard).first);
     expect(card.left - view.left, closeTo(72, 2));
   });
@@ -267,55 +274,10 @@ void _expectPathSeamsUnderOneDegree(WidgetTester tester) {
     final box = context.renderObject;
     if (box is! RenderBox || !box.hasSize) continue;
     final nom = repaint.nominalAt(row);
-    final turn = _seamTurnFromCenterline(tester, nom);
-    expect(turn, isNotNull, reason: 'missing seam at row $row');
-    expect(turn, lessThan(1), reason: 'seam nom=$nom row=$row');
+    _expectSeamTurn(repaint.map, nom);
     checked++;
   }
   expect(checked, greaterThan(0));
-}
-
-double? _seamTurnFromCenterline(WidgetTester tester, double nominalAt) {
-  final path = _scenePath(tester);
-  if (path == null) return null;
-  const delta = threadSlopeDelta;
-  final painter = _scenePainter(tester);
-  final size = _sceneSize(tester);
-  final stackBox = painter.data.stackKey.currentContext?.findRenderObject();
-  if (stackBox is! RenderBox || size.isEmpty) return null;
-  final repaint = painter.data.repaint;
-  int? anchorRow;
-  for (var row = repaint.firstBeat; row <= repaint.lastBeat; row++) {
-    final context = repaint.keys[row].currentContext;
-    if (context is! Element || !context.mounted) continue;
-    final box = context.renderObject;
-    if (box is! RenderBox || !box.hasSize) continue;
-    anchorRow = row;
-    break;
-  }
-  if (anchorRow == null) return null;
-  final rowBox =
-      repaint.keys[anchorRow].currentContext!.findRenderObject()! as RenderBox;
-  final top = rowBox.localToGlobal(Offset.zero, ancestor: stackBox).dy;
-  final sAnchor = repaint.map(repaint.nominalAt(anchorRow));
-
-  Offset axisPoint(double nom) {
-    final wave = threadWaveOffset(
-      nom - repaint.originNominal,
-      singleSide: painter.data.singleSide,
-    );
-    final y = top + repaint.map(nom) - sAnchor;
-    return Offset(painter.data.spineCenterX + wave, y);
-  }
-
-  final before = axisPoint(nominalAt - delta);
-  final at = axisPoint(nominalAt);
-  final after = axisPoint(nominalAt + delta);
-  final left = math.atan2(at.dy - before.dy, at.dx - before.dx);
-  final right = math.atan2(after.dy - at.dy, after.dx - at.dx);
-  var turn = ((right - left).abs()) * 180 / math.pi;
-  if (turn > 180) turn = 360 - turn;
-  return turn;
 }
 
 void _expectSeamTurn(double Function(double at) map, double seam) {
