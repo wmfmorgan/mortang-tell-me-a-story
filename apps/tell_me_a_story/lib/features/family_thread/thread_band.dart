@@ -1,8 +1,6 @@
 import 'dart:math' as math;
-import 'dart:ui' show PathMetric;
 
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../core/theme/album_theme.dart';
