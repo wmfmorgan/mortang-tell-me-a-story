@@ -34,7 +34,7 @@ import 'thread_rows.dart';
 
 const threadPhoneBreakpoint = 600.0;
 
-/// 18 plus the 28 lane puts the spine centre at 32.
+/// Lead plus half the 28px band lane puts the spine centre at 32.
 const _phoneLeadWidth = 18.0;
 
 /// Single-side content column: 72 from the left, 16 short of the right.
@@ -181,6 +181,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _fade.dispose();
     _settle.dispose();
     _scroll.dispose();
+    _bandRepaint.dispose();
     super.dispose();
   }
 
@@ -416,14 +417,15 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   final _sceneStackKey = GlobalKey();
-  final _sceneBandKey = GlobalKey();
 
   Widget _scene() {
     return LayoutBuilder(
       builder: (context, constraints) {
         _noteWidth(constraints.maxWidth);
         final phone = _rowPhone(constraints.maxWidth);
-        final spineCenter = phone ? 32.0 : constraints.maxWidth / 2;
+        final spineCenter = phone
+            ? _phoneLeadWidth + threadBandLaneSingle / 2
+            : constraints.maxWidth / 2;
         return Stack(
           key: _sceneStackKey,
           children: [
@@ -432,7 +434,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
                 child: RepaintBoundary(
                   key: const ValueKey('thread-scene-band'),
                   child: CustomPaint(
-                    key: _sceneBandKey,
                     painter: ThreadSceneBandPainter(
                       ThreadBandPaintData(
                         repaint: _bandRepaint,
@@ -459,9 +460,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   double _threadHeight = 0;
   final _bandRepaint = ThreadBandRepaint();
-  var _firstBeat = 0;
-  var _lastBeat = 0;
-  var _oldestBeat = 0;
 
   Widget _list(double height, double width) {
     if (_rows.rows.isEmpty) return const SizedBox.shrink();
@@ -477,8 +475,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         onPointerDown: _pressDown,
         onPointerUp: _pressUp,
         onPointerCancel: _pressCancel,
-        child: NotificationListener<Notification>(
-          onNotification: _onNotice,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
           child: _ThreadScroll(
             controller: _scroll,
             center: _centerKey,
@@ -495,11 +493,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         ),
       ),
     );
-  }
-
-  bool _onNotice(Notification notification) {
-    if (notification is ScrollNotification) return _onScroll(notification);
-    return false;
   }
 
   bool _rowPhone(double threadWidth) {
@@ -854,30 +847,27 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     required double columnWidth,
   }) {
     final row = _rows.rows[rowIndex];
-    final lane = _bandLaneSpacer(phone);
+    final band = _band(phone);
     final child = switch (row) {
       ThreadLandmarkRow(:final decadeStart) => _LandmarkRow(
         key: ValueKey('landmark-$decadeStart'),
         decade: decadeStart,
         phone: phone,
         contentOnLeft: _contentOnLeft(rowIndex),
-        lane: lane,
+        band: band,
       ),
       ThreadBeatRow(:final beat, :final beatIndex) => _beatRow(
         beat,
         beatIndex,
         phone: phone,
         columnWidth: columnWidth,
-        lane: lane,
+        band: band,
       ),
     };
     final rowId = _rowId(row);
     return NotificationListener<SizeChangedLayoutNotification>(
       onNotification: (notification) {
         _bandRepaint.touch();
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _repaintSceneBand(),
-        );
         return false;
       },
       child: SizeChangedLayoutNotifier(
@@ -910,11 +900,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return row is ThreadBeatRow && _sideRanks[row.beatIndex].isEven;
   }
 
-  void _repaintSceneBand() {
-    final box = _sceneBandKey.currentContext?.findRenderObject();
-    if (box is RenderCustomPaint) box.markNeedsPaint();
-  }
-
   void _prepareBand() {
     final pitches = <double>[];
     var first = -1;
@@ -926,20 +911,17 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       if (first < 0) first = i;
       last = i;
     }
-    _firstBeat = first < 0 ? 0 : first;
-    _lastBeat = last;
-    _oldestBeat = _oldestBeatIndex();
     _bandRepaint.prepare(
       pitches: pitches,
       rowIds: [for (final row in _rows.rows) _rowId(row)],
       keys: [for (final row in _rows.rows) _rowKey(_rowId(row))],
-      firstBeat: _firstBeat,
-      lastBeat: _lastBeat,
-      oldestBeat: _oldestBeat,
+      firstBeat: first < 0 ? 0 : first,
+      lastBeat: last,
+      oldestBeat: _oldestBeatIndex(),
     );
   }
 
-  Widget _bandLaneSpacer(bool phone) {
+  Widget _band(bool phone) {
     return SizedBox(width: phone ? threadBandLaneSingle : threadBandLane);
   }
 
@@ -978,7 +960,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     int beatIndex, {
     required bool phone,
     required double columnWidth,
-    required Widget lane,
+    required Widget band,
   }) {
     final side = _pinnedSideIndex(beat, beatIndex);
     final tile = _tile(
@@ -989,8 +971,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       bandOnLeft: !_tileOnLeft(side, phone: phone),
     );
     final row = _centreRead(beat, beatIndex, phone: phone)
-        ? _CentredReadRow(tile: tile, lane: lane)
-        : _BeatRow(phone: phone, index: side, tile: tile, lane: lane);
+        ? _CentredReadRow(tile: tile, band: band)
+        : _BeatRow(phone: phone, index: side, tile: tile, band: band);
     return KeyedSubtree(
       key: ValueKey(_beatId(beat)),
       child: ThreadSettleSize(
@@ -1274,10 +1256,10 @@ int _beatSortKey(ThreadBeat beat) {
 }
 
 class _CentredReadRow extends StatelessWidget {
-  const _CentredReadRow({required this.tile, required this.lane});
+  const _CentredReadRow({required this.tile, required this.band});
 
   final Widget tile;
-  final Widget lane;
+  final Widget band;
 
   @override
   Widget build(BuildContext context) {
@@ -1287,7 +1269,7 @@ class _CentredReadRow extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Positioned(top: 0, bottom: 0, child: lane),
+              Positioned(top: 0, bottom: 0, child: band),
               tile,
             ],
           ),
@@ -1302,13 +1284,13 @@ class _BeatRow extends StatelessWidget {
     required this.phone,
     required this.index,
     required this.tile,
-    required this.lane,
+    required this.band,
   });
 
   final bool phone;
   final int index;
   final Widget tile;
-  final Widget lane;
+  final Widget band;
 
   @override
   Widget build(BuildContext context) {
@@ -1321,7 +1303,7 @@ class _BeatRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(width: _phoneLeadWidth),
-          lane,
+          band,
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(
@@ -1345,7 +1327,7 @@ class _BeatRow extends StatelessWidget {
           const SizedBox(width: threadOuterMargin),
           Expanded(child: _wideSlot(onLeft, Alignment.centerRight)),
           const SizedBox(width: threadSideGap),
-          lane,
+          band,
           const SizedBox(width: threadSideGap),
           Expanded(child: _wideSlot(!onLeft, Alignment.centerLeft)),
           const SizedBox(width: threadOuterMargin),
@@ -1366,13 +1348,13 @@ class _LandmarkRow extends StatelessWidget {
     required this.decade,
     required this.phone,
     required this.contentOnLeft,
-    required this.lane,
+    required this.band,
   });
 
   final int decade;
   final bool phone;
   final bool contentOnLeft;
-  final Widget lane;
+  final Widget band;
 
   @override
   Widget build(BuildContext context) {
@@ -1392,7 +1374,7 @@ class _LandmarkRow extends StatelessWidget {
       height: threadLandmarkRowExtent,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [leading, lane, trailing],
+        children: [leading, band, trailing],
       ),
     );
   }

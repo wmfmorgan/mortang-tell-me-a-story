@@ -98,4 +98,14 @@ class _RenderThreadSettleSize extends RenderProxyBox {
     if (from == null || t >= 1) return natural;
     return from + (natural - from) * t;
   }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    context.pushClipRect(needsCompositing, offset, Offset.zero & size, (
+      PaintingContext ctx,
+      Offset off,
+    ) {
+      super.paint(ctx, off);
+    });
+  }
 }

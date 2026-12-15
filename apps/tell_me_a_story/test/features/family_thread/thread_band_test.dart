@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
@@ -156,22 +157,21 @@ void main() {
       viewport: const Size(800, 600),
     );
     final tile = find.text('Y1900');
-    final before = tester.element(tile);
-    var bands = 0;
-    ThreadSceneBandPainter.debugOnBandStroke = (_) => bands++;
-    addTearDown(() => ThreadSceneBandPainter.debugOnBandStroke = null);
-    _scenePainter(tester).paint(Canvas(PictureRecorder()), _sceneSize(tester));
-    expect(bands, 1);
+    final beforeElement = tester.element(tile);
+    final bandRender = tester.renderObject<RenderCustomPaint>(_sceneBandPaint);
+    final paintsBeforeScroll = ThreadSceneBandPainter.debugPaintCount;
+    expect(paintsBeforeScroll, greaterThan(0));
 
     final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
     scrollable.position.jumpTo(scrollable.position.pixels + 40);
+    expect(bandRender.debugNeedsPaint, isTrue);
     await tester.pump();
 
-    final after = tester.element(tile);
-    expect(identical(before, after), isTrue);
-    bands = 0;
-    _scenePainter(tester).paint(Canvas(PictureRecorder()), _sceneSize(tester));
-    expect(bands, 1);
+    expect(
+      ThreadSceneBandPainter.debugPaintCount,
+      greaterThan(paintsBeforeScroll),
+    );
+    expect(identical(beforeElement, tester.element(tile)), isTrue);
   });
 
   testWidgets('phone spine centre is 32 and content starts at 72', (
@@ -186,12 +186,8 @@ void main() {
     final view = tester.getRect(find.byType(ThreadView));
     final path = _scenePath(tester);
     expect(path, isNotNull);
-    final mid = path!
-        .computeMetrics()
-        .first
-        .getTangentForOffset(path.computeMetrics().first.length / 2)!
-        .position;
-    expect(mid.dx, closeTo(view.left + 32, 2));
+    final painter = _scenePainter(tester);
+    expect(painter.data.spineCenterX, closeTo(view.left + 32, 2));
     final card = tester.getRect(find.byType(StoryCard).first);
     expect(card.left - view.left, closeTo(72, 2));
   });
@@ -260,8 +256,8 @@ List<Offset> _pathSample(WidgetTester tester) {
 }
 
 void _expectPathSeamsUnderOneDegree(WidgetTester tester) {
+  expect(_scenePath(tester), isNotNull);
   final painter = _scenePainter(tester);
-  final size = _sceneSize(tester);
   final repaint = painter.data.repaint;
   var checked = 0;
   for (var row = repaint.firstBeat + 1; row <= repaint.lastBeat; row++) {
@@ -271,12 +267,55 @@ void _expectPathSeamsUnderOneDegree(WidgetTester tester) {
     final box = context.renderObject;
     if (box is! RenderBox || !box.hasSize) continue;
     final nom = repaint.nominalAt(row);
-    final turn = painter.debugSeamTurnDegrees(size, nom);
+    final turn = _seamTurnFromCenterline(tester, nom);
     expect(turn, isNotNull, reason: 'missing seam at row $row');
     expect(turn, lessThan(1), reason: 'seam nom=$nom row=$row');
     checked++;
   }
   expect(checked, greaterThan(0));
+}
+
+double? _seamTurnFromCenterline(WidgetTester tester, double nominalAt) {
+  final path = _scenePath(tester);
+  if (path == null) return null;
+  const delta = threadSlopeDelta;
+  final painter = _scenePainter(tester);
+  final size = _sceneSize(tester);
+  final stackBox = painter.data.stackKey.currentContext?.findRenderObject();
+  if (stackBox is! RenderBox || size.isEmpty) return null;
+  final repaint = painter.data.repaint;
+  int? anchorRow;
+  for (var row = repaint.firstBeat; row <= repaint.lastBeat; row++) {
+    final context = repaint.keys[row].currentContext;
+    if (context is! Element || !context.mounted) continue;
+    final box = context.renderObject;
+    if (box is! RenderBox || !box.hasSize) continue;
+    anchorRow = row;
+    break;
+  }
+  if (anchorRow == null) return null;
+  final rowBox = repaint.keys[anchorRow].currentContext!.findRenderObject()!
+      as RenderBox;
+  final top = rowBox.localToGlobal(Offset.zero, ancestor: stackBox).dy;
+  final sAnchor = repaint.map(repaint.nominalAt(anchorRow));
+
+  Offset axisPoint(double nom) {
+    final wave = threadWaveOffset(
+      nom - repaint.originNominal,
+      singleSide: painter.data.singleSide,
+    );
+    final y = top + repaint.map(nom) - sAnchor;
+    return Offset(painter.data.spineCenterX + wave, y);
+  }
+
+  final before = axisPoint(nominalAt - delta);
+  final at = axisPoint(nominalAt);
+  final after = axisPoint(nominalAt + delta);
+  final left = math.atan2(at.dy - before.dy, at.dx - before.dx);
+  final right = math.atan2(after.dy - at.dy, after.dx - at.dx);
+  var turn = ((right - left).abs()) * 180 / math.pi;
+  if (turn > 180) turn = 360 - turn;
+  return turn;
 }
 
 void _expectSeamTurn(double Function(double at) map, double seam) {

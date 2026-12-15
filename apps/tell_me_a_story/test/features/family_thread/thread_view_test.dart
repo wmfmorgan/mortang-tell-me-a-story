@@ -15,6 +15,7 @@ import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_centre_sliver.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo.dart';
@@ -67,17 +68,39 @@ void main() {
   testWidgets('band uses sageTint and a 2px dashed terracotta spine', (
     tester,
   ) async {
+    Color? bandColor;
+    Color? spineColor;
+    double? spineWidth;
+    StrokeCap? spineCap;
+    ThreadSceneBandPainter.debugOnBandStroke = (paint) {
+      bandColor = paint.color;
+    };
+    ThreadSceneBandPainter.debugOnSpineStroke = (paint) {
+      spineColor = paint.color;
+      spineWidth = paint.strokeWidth;
+      spineCap = paint.strokeCap;
+    };
+    addTearDown(() {
+      ThreadSceneBandPainter.debugOnBandStroke = null;
+      ThreadSceneBandPainter.debugOnSpineStroke = null;
+    });
+
     await tester.pumpWidget(_host([_story('one', 1980, 'One')]));
     await tester.pumpAndSettle();
 
-    final lane = find.descendant(
-      of: find.byKey(const ValueKey('y1980')),
-      matching: find.byWidgetPredicate(
-        (w) => w is SizedBox && w.width == 76 && w.child == null,
-      ),
-    );
-    expect(tester.getSize(lane).width, 76);
     expect(find.byKey(const ValueKey('thread-scene-band')), findsOneWidget);
+    final band = bandColor;
+    final spine = spineColor;
+    expect(band, isNotNull);
+    expect(band!.r, closeTo(sageTint.r, 1e-6));
+    expect(band.g, closeTo(sageTint.g, 1e-6));
+    expect(band.b, closeTo(sageTint.b, 1e-6));
+    expect(spine, isNotNull);
+    expect(spine!.r, closeTo(albumTerracotta.r, 1e-6));
+    expect(spine.g, closeTo(albumTerracotta.g, 1e-6));
+    expect(spine.b, closeTo(albumTerracotta.b, 1e-6));
+    expect(spineWidth, threadSpineWidth);
+    expect(spineCap, StrokeCap.butt);
   });
 
   testWidgets('list semantics label is Family Thread, N stories', (
