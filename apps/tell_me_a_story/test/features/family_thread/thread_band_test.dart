@@ -240,6 +240,69 @@ void main() {
     expect(start.dx, closeTo(knot.dx, 1.5));
   });
 
+  testWidgets('the knot dash is a full 5 along the spine', (tester) async {
+    await _pumpYears(tester, [1990, 1994], FamilyThreadDensity.browse);
+    final band = _band(const ValueKey('y1990'));
+    final size = tester.getSize(band);
+    final painter = _painter(tester, band);
+    final dash = painter.dashedSpine(size).computeMetrics().first;
+    expect(dash.length, closeTo(threadDashHalf, 0.6));
+  });
+
+  testWidgets('filtered read map seam stays under 1 degree on 12px rows', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        [
+          _story('kept', 1990, 'Kept'),
+          _story('skipped', 1996, 'Skipped'),
+          _story('newest', 2004, 'Newest'),
+        ],
+        density: FamilyThreadDensity.read,
+        filter: const ThreadFilter(search: 'Kept'),
+        focusStoryId: 'kept',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+    final skipped = _painter(tester, _band(const ValueKey('skipped')));
+    final seam = skipped.band.heights.nominalStart(skipped.band.row);
+    _expectSeamTurn(skipped.band.heights.map, seam);
+    final span = await _paintedSpan(
+      tester,
+      skipped,
+      tester.getSize(_band(const ValueKey('skipped'))),
+    );
+    expect(span, closeTo(skipped.strokeWidth, 5));
+  });
+
+  testWidgets('clearing the filter picks up the taller matching row height', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host([
+        _story('s1990', 1990, 'Kept'),
+        _story('s2000', 2000, 'Other'),
+      ], filter: const ThreadFilter(search: 'Kept')),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+    _expectSpan(tester, const ValueKey('y2000'), 44);
+
+    await tester.pumpWidget(
+      _host([_story('s1990', 1990, 'Kept'), _story('s2000', 2000, 'Other')]),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+    _expectSpan(tester, const ValueKey('y2000'), 96);
+    final below = _painter(tester, _band(const ValueKey('y2000')));
+    _expectSeamTurn(
+      below.band.heights.map,
+      below.band.heights.nominalStart(below.band.row),
+    );
+  });
+
   testWidgets('a seam dash gap matches one dash gap', (tester) async {
     await _pumpYears(tester, [1990, 1992, 1994], FamilyThreadDensity.browse);
     _expectDashSeam(tester, const ValueKey('y1990'), const ValueKey('y1992'));
@@ -526,11 +589,11 @@ void _expectDashSeam(
   final belowArc = belowLine.computeMetrics().single.length;
   final tail =
       aboveArc -
-      _distanceOf(
+      threadPathArcNearest(
         aboveLine.computeMetrics().single,
         _pathEnd(above.dashedSpine(aboveSize)),
       );
-  final head = _distanceOf(
+  final head = threadPathArcNearest(
     belowLine.computeMetrics().single,
     _pathStart(below.dashedSpine(belowSize)),
   );
@@ -549,27 +612,8 @@ Offset _pathEnd(Path path) {
   return last.getTangentForOffset(end)!.position;
 }
 
-double _distanceOf(PathMetric metric, Offset point) {
-  var best = 0.0;
-  var nearest = double.infinity;
-  final last = math.max(0.0, metric.length);
-  for (var distance = 0.0; distance <= last; distance += 0.5) {
-    final tangent = metric.getTangentForOffset(math.min(distance, last));
-    if (tangent == null) {
-      continue;
-    }
-    final gap = (tangent.position - point).distance;
-    if (gap >= nearest) {
-      continue;
-    }
-    nearest = gap;
-    best = distance;
-  }
-  return best;
-}
-
 void _expectSeamTurn(double Function(double at) map, double seam) {
-  const step = 0.001;
+  const step = threadSlopeDelta;
   final left = (map(seam) - map(seam - step)) / step;
   final right = (map(seam + step) - map(seam)) / step;
   final turn = (math.atan(right) - math.atan(left)).abs() * 180 / math.pi;

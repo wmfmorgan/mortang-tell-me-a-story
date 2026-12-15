@@ -439,6 +439,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _firstBeat = 0;
   var _lastBeat = 0;
   var _oldestBeat = 0;
+  var _bandSyncQueued = false;
 
   Widget _list(double height, double width) {
     if (_rows.rows.isEmpty) return const SizedBox.shrink();
@@ -476,7 +477,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   bool _onNotice(Notification notification) {
     if (notification is SizeChangedLayoutNotification) {
-      _bandRepaint.ping();
+      _queueBandSync();
       return false;
     }
     if (notification is ScrollNotification) return _onScroll(notification);
@@ -896,8 +897,22 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _lastBeat = last;
     _oldestBeat = _oldestBeatIndex();
     _slices = threadBandSlices(pitches, _oldestBeat);
-    _bandRepaint.pitches = pitches;
-    _bandRepaint.keys = [for (final row in _rows.rows) _rowKey(_rowId(row))];
+    _bandRepaint.prepare(
+      pitches: pitches,
+      rowIds: [for (final row in _rows.rows) _rowId(row)],
+      keys: [for (final row in _rows.rows) _rowKey(_rowId(row))],
+    );
+    _queueBandSync();
+  }
+
+  void _queueBandSync() {
+    if (_bandSyncQueued) return;
+    _bandSyncQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bandSyncQueued = false;
+      if (!mounted) return;
+      _bandRepaint.syncFromLayout();
+    });
   }
 
   int _oldestBeatIndex() {
