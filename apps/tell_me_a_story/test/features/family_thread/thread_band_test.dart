@@ -294,8 +294,8 @@ double? _seamTurnFromCenterline(WidgetTester tester, double nominalAt) {
     break;
   }
   if (anchorRow == null) return null;
-  final rowBox = repaint.keys[anchorRow].currentContext!.findRenderObject()!
-      as RenderBox;
+  final rowBox =
+      repaint.keys[anchorRow].currentContext!.findRenderObject()! as RenderBox;
   final top = rowBox.localToGlobal(Offset.zero, ancestor: stackBox).dy;
   final sAnchor = repaint.map(repaint.nominalAt(anchorRow));
 

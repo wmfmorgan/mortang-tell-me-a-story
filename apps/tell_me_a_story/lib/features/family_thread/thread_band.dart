@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 
-import 'package:flutter/foundation.dart' show ChangeNotifier, listEquals, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, listEquals, visibleForTesting;
 import 'package:flutter/widgets.dart';
 
 import '../../core/theme/album_theme.dart';
@@ -213,7 +214,7 @@ class ThreadBandPaintData {
 
 class ThreadSceneBandPainter extends CustomPainter {
   ThreadSceneBandPainter(this.data)
-      : super(repaint: Listenable.merge([data.scroll, data.repaint]));
+    : super(repaint: Listenable.merge([data.scroll, data.repaint]));
 
   @visibleForTesting
   static void Function(Paint paint)? debugOnBandStroke;
@@ -372,9 +373,11 @@ class ThreadSceneBandPainter extends CustomPainter {
     final knotY = top + threadKnotDrop;
     final rowH = _readRowHeight(stackBox, repaint.oldestBeat);
     final oldestPitch = repaint.pitches[repaint.oldestBeat];
-    final knotNominal = repaint.nominalAt(repaint.oldestBeat) +
+    final knotNominal =
+        repaint.nominalAt(repaint.oldestBeat) +
         oldestPitch * (rowH == 0 ? 0 : threadKnotDrop / rowH);
-    final knotX = data.spineCenterX +
+    final knotX =
+        data.spineCenterX +
         threadWaveOffset(
           knotNominal - repaint.originNominal,
           singleSide: data.singleSide,
@@ -384,7 +387,11 @@ class ThreadSceneBandPainter extends CustomPainter {
     return _arcNearest(metric, Offset(knotX, knotY), arcMin, arcMax);
   }
 
-  (double, double) _arcSpanForRow(PathMetric metric, double top, double bottom) {
+  (double, double) _arcSpanForRow(
+    PathMetric metric,
+    double top,
+    double bottom,
+  ) {
     double? min;
     double? max;
     final length = metric.length;
