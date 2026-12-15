@@ -171,15 +171,15 @@ Read the skill at `.cursor/skills/<name>/SKILL.md` before the work in that row.
 | Before you declare the work done, or before you open the PR | `prove-it-works` |
 
 ### 4. Pre-PR checklist
-Run these commands. They are the commands in the four jobs of `.github/workflows/ci.yml`. Run `make ci` from the repo root before every push and paste its full output in the PR body or comment; no paste means not done. Rerun after every review-fix push. Then run the other jobs' commands that apply to the files you touched.
+Run these commands. They are the commands in the four jobs of `.github/workflows/ci.yml`. Run `make ci` from the repo root before every push and paste the `ci_flutter:` summary line, plus the last ~80 lines of output on any failure, plus the CI run link; no paste means not done. Rerun after every review-fix push. Then run the other jobs' commands that apply to the files you touched.
 
-1. Run `make ci` from the repo root (the full `flutter` job except checkout and Flutter install).
+1. Run `make ci` from the repo root (the full `flutter` job except checkout and Flutter install). The test count does not drop; compare the summary's passed total (`+P` in the `ci_flutter:` line) against the base branch.
 2. From the repo root, run `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts` and `deno test --allow-env --allow-read=supabase/functions supabase/functions`.
 3. With local Supabase up, run `make db-test`. The README Tests block runs `supabase db reset`, then `supabase test db`, then Flutter tests.
 4. Run `bash e2e/check_flows.sh`. It must exit 0. The CI `e2e` job also runs `flutter drive`. In **Gates**, write exactly `e2e: check_flows passed locally. flutter drive runs in the CI e2e job.`
 5. Paste `git diff --stat origin/<base>...HEAD` and a clean `git status`, where `<base>` is the PR's base branch.
 6. Under **Skills**, name every skill from the table above that applied. Write `None` only when no row applies.
-Check: The PR body has a **Gates** section with the full raw output of `make ci` when the PR touches the Flutter client or shared flutter CI scripts, plus raw output for each other applicable command above, or the exact end-to-end line from step 4, including after every review-fix push. **Skills** names the skills that applied, or `None`.
+Check: The PR body has a **Gates** section with the `ci_flutter:` summary line (and the last ~80 lines on failure, plus the CI run link) when the PR touches the Flutter client or shared flutter CI scripts, plus raw output for each other applicable command above, or the exact end-to-end line from step 4, including after every review-fix push. **Skills** names the skills that applied, or `None`.
 
 ### 5. Stop-and-report
 Stop work on the blocked file. Keep doing unblocked work in the same milestone. The 380-line cap is a whole-PR stop: do not keep building other files once the cap is exceeded. Put the block below under **Stop-and-report** in the PR body. Always open that PR as a draft. Stop-and-report always goes in a draft PR body. Use the same block when a Notion spec and a repo plan disagree, and do not pick a winner.

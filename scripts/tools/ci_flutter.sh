@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the flutter CI job steps (see .github/workflows/ci.yml). Single source for analyze ceiling: scripts/tools/analyze_ceiling.
+# Source of truth for the flutter CI job steps; .github/workflows/ci.yml calls this script.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -15,6 +15,14 @@ if [ -z "$ANALYZE_CEILING" ]; then
   echo "ci_flutter: empty analyze ceiling in ${ceiling_file}" >&2
   exit 1
 fi
+[[ $ANALYZE_CEILING =~ ^[0-9]+$ ]] || {
+  echo "ci_flutter: ceiling not an integer" >&2
+  exit 1
+}
+
+tmp_root="${RUNNER_TEMP:-$(mktemp -d)}"
+out="${tmp_root}/analyze.txt"
+test_out="${tmp_root}/flutter_test.txt"
 
 bash "${repo_root}/scripts/tools/check_overbuild.sh"
 
@@ -23,7 +31,6 @@ cd "$app_dir"
 flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed .
 
-out="${RUNNER_TEMP:-/tmp}/analyze.txt"
 set +e
 flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee "$out"
 rc=${PIPESTATUS[0]}
@@ -51,4 +58,14 @@ if [ "$rc" -ne 0 ]; then
   exit 1
 fi
 
-flutter test
+flutter test 2>&1 | tee "$test_out"
+
+test_line=$(grep -E '^[0-9]{2}:[0-9]{2} \+[0-9]+' "$test_out" | tail -n 1 || true)
+p=$(printf '%s' "$test_line" | grep -Eo '\+[0-9]+' | head -n 1 | tr -d '+' || true)
+s=$(printf '%s' "$test_line" | grep -Eo '~[0-9]+' | head -n 1 | tr -d '~' || true)
+f=$(printf '%s' "$test_line" | grep -Eo '\-[0-9]+' | head -n 1 | tr -d '-' || true)
+p=${p:-0}
+s=${s:-0}
+f=${f:-0}
+
+echo "ci_flutter: overbuild OK | format OK | analyze ${count}/${ANALYZE_CEILING} | tests +${p} ~${s} -${f} | exit 0"
