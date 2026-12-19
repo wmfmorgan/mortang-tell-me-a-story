@@ -263,10 +263,11 @@ class _HollowBeat extends StatelessWidget {
       filter: filter,
     );
     final title = story.title?.trim() ?? '';
-    final child = switch (beat) {
-      YearBeat() => _NonMatchYear(title: title, bandOnLeft: bandOnLeft),
-      DecadeBeat() || StoryBeat() => const Center(child: HollowDot()),
+    final label = switch (beat) {
+      DecadeBeat(:final decadeStart) => '${decadeStart}s',
+      YearBeat() || StoryBeat() => title,
     };
+    final child = _NonMatchRow(label: label, bandOnLeft: bandOnLeft);
     return Semantics(
       label: FamilyThreadCopy.nonMatch(
         story.title ?? '',
@@ -278,10 +279,10 @@ class _HollowBeat extends StatelessWidget {
   }
 }
 
-class _NonMatchYear extends StatelessWidget {
-  const _NonMatchYear({required this.title, required this.bandOnLeft});
+class _NonMatchRow extends StatelessWidget {
+  const _NonMatchRow({required this.label, required this.bandOnLeft});
 
-  final String title;
+  final String label;
   final bool bandOnLeft;
 
   @override
@@ -297,7 +298,7 @@ class _NonMatchYear extends StatelessWidget {
 
   Widget _label() {
     return Text(
-      title,
+      label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textAlign: bandOnLeft ? TextAlign.start : TextAlign.end,

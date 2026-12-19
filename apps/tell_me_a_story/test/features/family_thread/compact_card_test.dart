@@ -232,6 +232,10 @@ Finder _parchmentOf(String? storyId) {
 Widget _thread({required double width}) {
   return MaterialApp(
     theme: albumTheme(),
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(size: Size(width, 900)),
+      child: child!,
+    ),
     home: Scaffold(
       body: SizedBox(
         width: width,

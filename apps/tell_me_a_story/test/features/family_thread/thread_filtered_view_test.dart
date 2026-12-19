@@ -153,6 +153,41 @@ void main() {
     },
   );
 
+  testWidgets(
+    'filtered overview non-matching decade is 44 tall with band-side dot',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final stories = [
+        _story('eight', 1984, 'Eighties'),
+        _story('nine', 1994, 'Matched', person: 'ada'),
+      ];
+
+      for (final width in [390.0, 600.0]) {
+        await tester.binding.setSurfaceSize(Size(width, 900));
+        await tester.pumpWidget(
+          _host(
+            stories,
+            filter: _ada,
+            density: FamilyThreadDensity.overview,
+            window: Size(width, 900),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final row = find.ancestor(
+          of: find.text('1980s'),
+          matching: find.byType(ThreadBeatTile),
+        );
+        expect(tester.getSize(row).height, greaterThanOrEqualTo(44));
+        final dot = tester.getRect(
+          find.descendant(of: row, matching: find.byType(HollowDot)),
+        );
+        final label = tester.getRect(find.text('1980s'));
+        expect(label.left - dot.right, closeTo(12, 1));
+      }
+    },
+  );
+
   testWidgets('overview decade label reads 1990s · 2 of 5 stories', (
     tester,
   ) async {
@@ -182,6 +217,7 @@ Widget _host(
   FamilyThreadDensity density = FamilyThreadDensity.browse,
   ValueChanged<String>? onFocusChanged,
   bool wireClear = true,
+  Size? window,
 }) {
   return _Harness(
     stories: stories,
@@ -189,6 +225,7 @@ Widget _host(
     density: density,
     onFocusChanged: onFocusChanged,
     wireClear: wireClear,
+    window: window,
   );
 }
 
@@ -199,6 +236,7 @@ class _Harness extends StatefulWidget {
     required this.density,
     this.onFocusChanged,
     this.wireClear = true,
+    this.window,
   });
 
   final List<Story> stories;
@@ -206,6 +244,7 @@ class _Harness extends StatefulWidget {
   final FamilyThreadDensity density;
   final ValueChanged<String>? onFocusChanged;
   final bool wireClear;
+  final Size? window;
 
   @override
   State<_Harness> createState() => _HarnessState();
@@ -225,6 +264,14 @@ class _HarnessState extends State<_Harness> {
   Widget build(BuildContext context) {
     return MaterialApp(
       theme: albumTheme(),
+      builder: (context, child) {
+        final window = widget.window;
+        if (window == null) return child!;
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(size: window),
+          child: child!,
+        );
+      },
       home: Scaffold(
         body: Stack(
           children: [

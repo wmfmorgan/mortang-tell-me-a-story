@@ -94,8 +94,12 @@ double threadSideColumn(double width) {
   return (width - threadBandLane) / 2 - threadSideGap - threadOuterMargin;
 }
 
-double threadSingleSideColumn(double width) {
-  final tail = width >= threadColumnWideMin ? threadWideTail : threadPhoneTail;
+double threadSingleSideTail({required bool wide}) {
+  return wide ? threadWideTail : threadPhoneTail;
+}
+
+double threadSingleSideColumn(double width, {bool? wide}) {
+  final tail = threadSingleSideTail(wide: wide ?? width >= threadColumnWideMin);
   return width - threadContentLead - tail;
 }
 

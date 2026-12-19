@@ -11,8 +11,12 @@ import 'package:tell_me_a_story/data/family_thread_density.dart';
 import 'package:tell_me_a_story/data/family_thread_open_state.dart';
 import 'package:tell_me_a_story/data/family_thread_open_state_store.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
+import 'package:tell_me_a_story/features/family_thread/decade_mosaic.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
+import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 import 'package:tell_me_a_story/features/family_thread/time_scrubber.dart';
 
 import '../../support/family_thread_surface.dart';
@@ -432,6 +436,94 @@ void main() {
     expect(find.byType(TimeScrubber), findsNothing);
     expect(find.byKey(const Key('time-scrubber')), findsNothing);
   });
+
+  testWidgets('phone chrome stays on window width 599 versus 600 and 650', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final stories = [
+      threadStory('old', 2003, 'Older'),
+      threadStory('now', 2014, 'Cedar'),
+    ];
+
+    await tester.binding.setSurfaceSize(const Size(599, 900));
+    await tester.pumpWidget(_page(stories, window: const Size(599, 900)));
+    await tester.pumpAndSettle();
+    var scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
+    expect(scrubber.height, closeTo(threadScrubberExtent, 1));
+    expect(scrubber.width, greaterThan(threadScrubberExtent + 1));
+    var view = tester.getRect(find.byType(ThreadView));
+    expect(view.width, closeTo(599, 1));
+    var card = tester.getRect(find.byType(StoryCard));
+    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.right, closeTo(view.right - 16, 1));
+
+    await tester.binding.setSurfaceSize(const Size(600, 900));
+    await tester.pumpWidget(_page(stories, window: const Size(600, 900)));
+    await tester.pumpAndSettle();
+    scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
+    expect(scrubber.width, closeTo(threadScrubberExtent, 1));
+    view = tester.getRect(find.byType(ThreadView));
+    expect(view.width, closeTo(600 - threadScrubberExtent, 1));
+    card = tester.getRect(find.byType(StoryCard));
+    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.right, closeTo(view.right - 24, 1));
+
+    await tester.binding.setSurfaceSize(const Size(650, 900));
+    await tester.pumpWidget(_page(stories, window: const Size(650, 900)));
+    await tester.pumpAndSettle();
+    scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
+    expect(scrubber.width, closeTo(threadScrubberExtent, 1));
+    view = tester.getRect(find.byType(ThreadView));
+    expect(view.width, closeTo(650 - threadScrubberExtent, 1));
+    card = tester.getRect(find.byType(StoryCard));
+    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.right, closeTo(view.right - 24, 1));
+  });
+
+  testWidgets('single-side tail follows window width at 599 versus 600', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final stories = [
+      threadStory('old', 2003, 'Older'),
+      threadStory('now', 2014, 'Cedar'),
+    ];
+
+    for (final density in [
+      FamilyThreadDensity.browse,
+      FamilyThreadDensity.overview,
+    ]) {
+      final store = _MemoryStore(
+        saved: {
+          'fam-1': FamilyThreadOpenState(
+            density: density,
+            storyId: stories.last.id,
+          ),
+        },
+      );
+      await tester.binding.setSurfaceSize(const Size(599, 900));
+      await tester.pumpWidget(
+        _page(stories, store: store, window: const Size(599, 900)),
+      );
+      await tester.pumpAndSettle();
+      var view = tester.getRect(find.byType(ThreadView));
+      expect(view.width, closeTo(599, 1));
+      final tail16 = _singleSideContentRight(tester);
+      expect(tail16, closeTo(view.right - 16, 1), reason: '$density @599');
+
+      await tester.binding.setSurfaceSize(const Size(600, 900));
+      await tester.pumpWidget(
+        _page(stories, store: store, window: const Size(600, 900)),
+      );
+      await tester.pumpAndSettle();
+      view = tester.getRect(find.byType(ThreadView));
+      expect(view.width, closeTo(600 - threadScrubberExtent, 1));
+      final tail24 = _singleSideContentRight(tester);
+      expect(tail24, closeTo(view.right - 24, 1), reason: '$density @600');
+      expect(tail24, closeTo(view.left + 520, 1), reason: '$density @600');
+    }
+  });
 }
 
 List<String?> _tickLabels(WidgetTester tester) {
@@ -466,6 +558,13 @@ Future<TestGesture> _dragToBottom(WidgetTester tester) async {
   await tester.pump();
   await tester.pump();
   return gesture;
+}
+
+double _singleSideContentRight(WidgetTester tester) {
+  if (find.byType(StoryCard).evaluate().isNotEmpty) {
+    return tester.getRect(find.byType(StoryCard)).right;
+  }
+  return tester.getRect(find.byType(DecadeMosaic).first).right;
 }
 
 FamilyThreadDensity _density(WidgetTester tester) {
@@ -507,9 +606,17 @@ Widget _page(
   StoriesGateway? storiesApi,
   FamiliesGateway? families,
   FakeTimelineLive? live,
+  Size? window,
 }) {
   return MaterialApp(
     theme: albumTheme(),
+    builder: (context, child) {
+      if (window == null) return child!;
+      return MediaQuery(
+        data: MediaQuery.of(context).copyWith(size: window),
+        child: child!,
+      );
+    },
     home: FamilyThreadPage(
       storiesApi: storiesApi ?? ThreadStories(stories),
       familiesApi: families ?? TestFamilies.member(),
