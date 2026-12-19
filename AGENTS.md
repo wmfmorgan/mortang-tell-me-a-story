@@ -53,7 +53,7 @@ Run from the repo root unless the command names another directory. Paste the out
 | Gate | Command | Baseline |
 |---|---|---|
 | Format | `dart format --output=none --set-exit-if-changed .` in `apps/tell_me_a_story` | 0 files changed |
-| Analyze | the `flutter` job's analyze step | at most `ANALYZE_CEILING` issues (27), and no `error •` line |
+| Analyze | the `flutter` job's analyze step | at most `ANALYZE_CEILING` issues (12), and no `error •` line |
 | Flutter tests | `make test` | all passing, and never fewer tests |
 | Deno | `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts`, then `deno test --allow-env --allow-read=supabase/functions supabase/functions` | check clean, tests passing |
 | pgTAP | `make db-test` | all passing |
@@ -64,7 +64,7 @@ Run from the repo root unless the command names another directory. Paste the out
 - `make test` runs `flutter test` in `apps/tell_me_a_story`. `make db-test` runs `supabase test db`.
 - The README Tests block is `supabase db reset`, then `supabase test db`, then `cd apps/tell_me_a_story && flutter test`. Local Supabase has to be up for the database commands.
 - `e2e/check_flows.sh` fails when `apps/tell_me_a_story/integration_test/flows.md` and the `testWidgets` names in `apps/tell_me_a_story/integration_test/e2e_test.dart` disagree. The manifest lists flows C1 through C9.
-- The analyze ceiling is `ANALYZE_CEILING: 27` in `.github/workflows/ci.yml`. Lower it when you fix issues. Never raise it. Do not add `// ignore:` or `// ignore_for_file:` to pass a gate.
+- The analyze ceiling is `12` in `scripts/tools/analyze_ceiling` (read by `make ci` and the `flutter` job). Lower it when you fix issues. Never raise it. Do not add `// ignore:` or `// ignore_for_file:` to pass a gate.
 - `docs/design-doc/ci.md` is the CI lock. It names the same four jobs.
 
 ## Review gates
@@ -127,7 +127,7 @@ Client payload failures, any malformed success payload (a missing id or expires_
 A parity test (test/architecture/edge_error_codes_parity_test.dart) reads ../../supabase/functions/_shared/error_codes.ts and requires its ERROR_CODES list to equal the EdgeErrorCode wire strings, in order.
 8. The Flutter app does not open Postgres on its own. It uses the Supabase client. The service role key, `RESEND_API_KEY`, and `RESEND_FROM` stay out of the client and out of git.
 9. CI (`.github/workflows/ci.yml`) runs `flutter`, `deno`, `pgtap`, and `e2e` on pull requests to, and pushes to, `main` and the active feature branch listed in `.github/workflows/ci.yml`. There is no path filter.
-   - `flutter` runs `bash scripts/tools/check_overbuild.sh` and `bash scripts/tools/check_hit_test_on_binding.sh` from the repo root after checkout (§ Anti-overbuild and § Gates), then in `apps/tell_me_a_story`: `flutter pub get --enforce-lockfile`, `dart format --output=none --set-exit-if-changed .`, the analyze ceiling, and `flutter test`.
+   - `flutter` runs `bash scripts/tools/ci_flutter.sh` from the repo root after checkout (§ Anti-overbuild, § Gates, and `make ci`).
    - `deno` runs `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts` and `deno test --allow-env --allow-read=supabase/functions supabase/functions`.
    - `pgtap` runs `supabase db start`, `supabase test db`, and the splinter advisors check against `supabase/advisors-baseline.json`.
    - `e2e` runs `bash e2e/check_flows.sh`, then `flutter drive` against local Supabase. The drive target is `apps/tell_me_a_story/integration_test/e2e_test.dart`.
@@ -172,20 +172,16 @@ Read the skill at `.cursor/skills/<name>/SKILL.md` before the work in that row.
 | Before you declare the work done, or before you open the PR | `prove-it-works` |
 
 ### 4. Pre-PR checklist
-Run these commands. They are the commands in the four jobs of `.github/workflows/ci.yml`. `make test` covers only the `flutter` job's `flutter test` step, so run every step of that job exactly as CI does, then run the other jobs' commands that apply to the files you touched. Paste the raw output in the PR body before reporting done, and rerun these commands after every review-fix push. No paste means the PR is not done.
+Run these commands. They are the commands in the four jobs of `.github/workflows/ci.yml`. Run `make ci` from the repo root before every push and paste the `ci_flutter:` summary line, plus the last ~80 lines of output on any failure, plus the CI run link; no paste means not done. Rerun after every review-fix push. Then run the other jobs' commands that apply to the files you touched.
 
-1. From the repo root, run `bash scripts/tools/check_overbuild.sh` and `bash scripts/tools/check_hit_test_on_binding.sh`.
-2. In `apps/tell_me_a_story`, run `flutter pub get --enforce-lockfile`.
-3. In `apps/tell_me_a_story`, run `dart format --output=none --set-exit-if-changed .`.
-4. In `apps/tell_me_a_story`, run the analyze step from the `flutter` job. The issue count is at most 27. An `error •` line fails.
-5. Run `make test` from the repo root. It must pass. The test count does not drop.
-6. From the repo root, run `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts` and `deno test --allow-env --allow-read=supabase/functions supabase/functions`.
-7. With local Supabase up, run `make db-test`. The README Tests block runs `supabase db reset`, then `supabase test db`, then Flutter tests.
-8. Run `bash e2e/check_flows.sh`. It must exit 0. The CI `e2e` job also runs `flutter drive`. In **Gates**, write exactly `e2e: check_flows passed locally. flutter drive runs in the CI e2e job.`
-9. Paste `git diff --stat origin/<base>...HEAD` and a clean `git status`, where `<base>` is the PR's base branch.
-10. Under **Skills**, name every skill from the table above that applied. Write `None` only when no row applies.
-11. For every new parameter, branch or option, name the real caller and the input that reaches it; if there isn't one, delete it.
-Check: The PR body has a **Gates** section with raw output for each applicable command above (full `flutter` job steps for client changes), or the exact end-to-end line from step 8, including after every review-fix push. **Skills** names the skills that applied, or `None`.
+1. Run `make ci` from the repo root (the full `flutter` job except checkout and Flutter install). The test count does not drop; compare the summary's passed total (`+P` in the `ci_flutter:` line) against the base branch.
+2. From the repo root, run `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts` and `deno test --allow-env --allow-read=supabase/functions supabase/functions`.
+3. With local Supabase up, run `make db-test`. The README Tests block runs `supabase db reset`, then `supabase test db`, then Flutter tests.
+4. Run `bash e2e/check_flows.sh`. It must exit 0. The CI `e2e` job also runs `flutter drive`. In **Gates**, write exactly `e2e: check_flows passed locally. flutter drive runs in the CI e2e job.`
+5. Paste `git diff --stat origin/<base>...HEAD` and a clean `git status`, where `<base>` is the PR's base branch.
+6. Under **Skills**, name every skill from the table above that applied. Write `None` only when no row applies.
+7. For every new parameter, branch or option, name the real caller and the input that reaches it; if there isn't one, delete it.
+Check: The PR body has a **Gates** section with the `ci_flutter:` summary line (and the last ~80 lines on failure, plus the CI run link) when the PR touches the Flutter client or shared flutter CI scripts, plus raw output for each other applicable command above, or the exact end-to-end line from step 4, including after every review-fix push. **Skills** names the skills that applied, or `None`.
 
 ### 5. Stop-and-report
 Stop work on the blocked file. Keep doing unblocked work in the same milestone. The 380-line cap is a whole-PR stop: do not keep building other files once the cap is exceeded. Put the block below under **Stop-and-report** in the PR body. Always open that PR as a draft. Stop-and-report always goes in a draft PR body. Use the same block when a Notion spec and a repo plan disagree, and do not pick a winner.

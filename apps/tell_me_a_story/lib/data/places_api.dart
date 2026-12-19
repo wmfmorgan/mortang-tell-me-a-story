@@ -68,7 +68,7 @@ Map<String, dynamic> buildPlaceInsert({
     'address': address.trim(),
     'lat': lat,
     'lng': lng,
-    if (mapboxPlaceId != null) 'mapbox_place_id': mapboxPlaceId,
+    'mapbox_place_id': ?mapboxPlaceId,
     'is_favorite': isFavorite,
     'last_used_at': lastUsedAt.toUtc().toIso8601String(),
   };

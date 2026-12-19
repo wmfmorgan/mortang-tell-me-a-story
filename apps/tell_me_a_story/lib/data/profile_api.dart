@@ -129,20 +129,14 @@ typedef EmailUpdate = Future<void> Function(String email);
 
 class ProfileApi implements ProfileGateway {
   ProfileApi({
-    SupabaseClient? client,
-    String? userId,
-    Future<OwnProfile?> Function()? loadOwn,
-    ProfilePatch? updateProfile,
-    AvatarUpload? uploadBinary,
-    Future<Uint8List?> Function(String path)? downloadAvatar,
-    EmailUpdate? updateEmail,
-  }) : _client = client,
-       _userId = userId,
-       _loadOwn = loadOwn,
-       _updateProfile = updateProfile,
-       _uploadBinary = uploadBinary,
-       _downloadAvatar = downloadAvatar,
-       _updateEmail = updateEmail;
+    this._client,
+    this._userId,
+    this._loadOwn,
+    this._updateProfile,
+    this._uploadBinary,
+    this._downloadAvatar,
+    this._updateEmail,
+  });
 
   final SupabaseClient? _client;
   final String? _userId;
