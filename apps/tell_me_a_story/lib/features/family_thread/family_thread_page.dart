@@ -353,7 +353,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   Widget _loadedColumn(bool sidebar, {required bool wide}) {
     final column = Column(
       children: [
-        _toolbar(sidebar),
+        _toolbar(sidebar, wide: wide),
         if (_filter.isActive) _pills(),
         if (_announce) _DensityAnnouncement(density: _density),
         Expanded(child: _thread()),
@@ -406,20 +406,16 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     _focusStory(storyId);
   }
 
-  Widget _toolbar(bool sidebar) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= threadPhoneBreakpoint;
-        return _ThreadToolbar(
-          wide: wide,
-          density: _density,
-          enabled: !_loading,
-          onDensity: _setDensity,
-          activeCount: _filter.activeCount,
-          countLabel: _countLabel(wide),
-          onFilters: () => _toggleFilters(sidebar),
-        );
-      },
+  Widget _toolbar(bool sidebar, {required bool wide}) {
+    return _ThreadToolbar(
+      wide: wide,
+      density: _density,
+      enabled: !_loading,
+      onDensity: _setDensity,
+      activeCount: _filter.activeCount,
+      filtersExpanded: sidebar ? _panelOpen : _drawerOpen,
+      countLabel: _countLabel(wide, sidebarOpen: sidebar && _panelOpen),
+      onFilters: () => _toggleFilters(sidebar),
     );
   }
 
@@ -442,7 +438,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
           color: albumParchment,
           border: Border(right: BorderSide(color: albumPillBorder)),
         ),
-        child: _panel(),
+        child: _panel(countLabel: _matchCount()),
       ),
     );
   }
@@ -491,7 +487,10 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     });
   }
 
-  String? _countLabel(bool wide) => wide ? _matchCount() : null;
+  String? _countLabel(bool wide, {required bool sidebarOpen}) {
+    if (!wide || sidebarOpen) return null;
+    return _matchCount();
+  }
 
   String? _matchCount([({int n, int total})? count]) {
     if (_loading || _stories.isEmpty) return null;
@@ -501,24 +500,27 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
 
   Widget _thread() {
     if (_loading) return const ThreadSkeleton();
-    return ThreadView(
-      key: const Key('family-thread-loaded'),
-      stories: _stories,
-      density: _density,
-      focusStoryId: _scrubId ?? _focusId,
-      onFocusChanged: _focusStory,
-      onDensityDelta: _nudgeDensity,
-      now: widget.now,
-      ringToken: _ringToken,
-      focusRequest: _focusRequest,
-      onBeat: _onBeat,
-      onCard: _onCard,
-      onOpen: () => _openReader(_focusId),
-      onMore: _onMore,
-      filter: _filter,
-      onClearFilter: () => _setFilter(ThreadFilter.cleared),
-      photos: _photos,
-      photoCache: _photoCache,
+    return FocusTraversalGroup(
+      policy: WidgetOrderTraversalPolicy(),
+      child: ThreadView(
+        key: const Key('family-thread-loaded'),
+        stories: _stories,
+        density: _density,
+        focusStoryId: _scrubId ?? _focusId,
+        onFocusChanged: _focusStory,
+        onDensityDelta: _nudgeDensity,
+        now: widget.now,
+        ringToken: _ringToken,
+        focusRequest: _focusRequest,
+        onBeat: _onBeat,
+        onCard: _onCard,
+        onOpen: () => _openReader(_focusId),
+        onMore: _onMore,
+        filter: _filter,
+        onClearFilter: () => _setFilter(ThreadFilter.cleared),
+        photos: _photos,
+        photoCache: _photoCache,
+      ),
     );
   }
 
@@ -701,13 +703,14 @@ List<Story> _published(Iterable<Story> stories) {
   ];
 }
 
-class _ThreadToolbar extends StatelessWidget {
+class _ThreadToolbar extends StatefulWidget {
   const _ThreadToolbar({
     required this.wide,
     required this.density,
     required this.enabled,
     required this.onDensity,
     required this.activeCount,
+    required this.filtersExpanded,
     required this.countLabel,
     required this.onFilters,
   });
@@ -717,40 +720,132 @@ class _ThreadToolbar extends StatelessWidget {
   final bool enabled;
   final ValueChanged<FamilyThreadDensity> onDensity;
   final int activeCount;
+  final bool filtersExpanded;
   final String? countLabel;
   final VoidCallback onFilters;
 
   @override
+  State<_ThreadToolbar> createState() => _ThreadToolbarState();
+}
+
+class _ThreadToolbarState extends State<_ThreadToolbar> {
+  final _filtersKey = GlobalKey();
+  final _densityKey = GlobalKey();
+  var _wrapped = true;
+  double _maxWidth = 0;
+
+  @override
   Widget build(BuildContext context) {
-    final densityControl = DensityControl(
-      density: density,
-      enabled: enabled,
-      onChanged: onDensity,
+    return Padding(
+      key: const Key('thread-toolbar'),
+      padding: EdgeInsets.symmetric(horizontal: widget.wide ? 24 : 16),
+      child: widget.wide ? _wideBar() : _phoneBar(),
     );
-    if (!wide) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            FilterButton(activeCount: activeCount, onPressed: onFilters),
-            const SizedBox(width: 8),
-            densityControl,
-          ],
-        ),
-      );
-    }
-    return Row(
+  }
+
+  Widget _wideBar() {
+    return SizedBox(
+      height: 64,
+      child: Row(
+        children: [
+          if (widget.countLabel != null)
+            Text(
+              widget.countLabel!,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: albumInkDim,
+              ),
+            ),
+          const Spacer(),
+          _filters(),
+          const SizedBox(width: 8),
+          _density(),
+        ],
+      ),
+    );
+  }
+
+  Widget _phoneBar() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _maxWidth = constraints.maxWidth;
+        _scheduleWrapCheck();
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: _wrapped ? _wrappedPhone() : _inlinePhone(),
+        );
+      },
+    );
+  }
+
+  Widget _inlinePhone() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        FilterButton(activeCount: activeCount, onPressed: onFilters),
-        Expanded(
-          child: Center(
-            child: FittedBox(fit: BoxFit.scaleDown, child: densityControl),
-          ),
-        ),
-        if (countLabel != null)
-          Text(countLabel!, style: Theme.of(context).textTheme.labelLarge),
+        _filters(),
+        SizedBox(key: const Key('toolbar-density-slot'), child: _density()),
       ],
     );
+  }
+
+  Widget _wrappedPhone() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _filters(),
+        const SizedBox(height: 8),
+        SizedBox(
+          key: const Key('toolbar-density-slot'),
+          width: _maxWidth,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: _density(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _filters() {
+    return FilterButton(
+      key: _filtersKey,
+      activeCount: widget.activeCount,
+      expanded: widget.filtersExpanded,
+      onPressed: widget.onFilters,
+    );
+  }
+
+  Widget _density() {
+    return DensityControl(
+      key: _densityKey,
+      density: widget.density,
+      enabled: widget.enabled,
+      onChanged: widget.onDensity,
+    );
+  }
+
+  void _scheduleWrapCheck() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.wide) return;
+      final filters = _box(_filtersKey);
+      final density = _box(_densityKey);
+      if (filters == null || density == null) return;
+      final wrapped = filters.size.width + 8 + density.size.width > _maxWidth;
+      if (wrapped == _wrapped) return;
+      setState(() => _wrapped = wrapped);
+    });
+  }
+
+  RenderBox? _box(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    return box;
   }
 }
 
