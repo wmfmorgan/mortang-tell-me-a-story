@@ -27,12 +27,22 @@ class DensityControl extends StatelessWidget {
           if (!enabled || value == null) return;
           onChanged(value);
         },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final stop in FamilyThreadDensity.values)
-              _Stop(stop: stop, enabled: enabled, onChanged: onChanged),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final stops = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final stop in FamilyThreadDensity.values)
+                  _Stop(stop: stop, enabled: enabled, onChanged: onChanged),
+              ],
+            );
+            if (!constraints.hasBoundedWidth) return stops;
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: stops,
+            );
+          },
         ),
       ),
     );

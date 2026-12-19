@@ -45,8 +45,11 @@ class _FilterButtonState extends State<FilterButton> {
     final label = FamilyThreadCopy.filtersButton(widget.activeCount);
     return Semantics(
       button: true,
+      enabled: widget.onPressed != null,
+      focused: _node.hasFocus,
       expanded: widget.expanded,
       label: label,
+      onTap: widget.onPressed,
       child: ExcludeSemantics(child: _ring(label)),
     );
   }
@@ -61,14 +64,17 @@ class _FilterButtonState extends State<FilterButton> {
           right: -4,
           top: -4,
           bottom: -4,
-          child: Container(
-            key: const Key('filters-pill-ring'),
-            padding: const EdgeInsets.all(2),
-            decoration: ShapeDecoration(
-              shape: StadiumBorder(
-                side: BorderSide(
-                  color: _node.hasFocus ? albumTerracotta : albumBackdropClear,
-                  width: 2,
+          child: IgnorePointer(
+            child: Container(
+              key: const Key('filters-pill-ring'),
+              decoration: ShapeDecoration(
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: _node.hasFocus
+                        ? albumTerracotta
+                        : albumBackdropClear,
+                    width: 2,
+                  ),
                 ),
               ),
             ),
@@ -97,6 +103,7 @@ class _FilterButtonState extends State<FilterButton> {
         splashFactory: NoSplash.splashFactory,
         hoverColor: albumBackdropClear,
         highlightColor: albumBackdropClear,
+        focusColor: albumBackdropClear,
         onHighlightChanged: (pressed) => setState(() => _pressed = pressed),
         onTap: widget.onPressed,
         child: _content(label),
@@ -114,7 +121,14 @@ class _FilterButtonState extends State<FilterButton> {
           children: [
             const Icon(Icons.tune, size: 20, color: albumInk),
             const SizedBox(width: 8),
-            Text(label, style: _labelStyle),
+            Text(
+              label,
+              style: GoogleFonts.sourceSans3(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: albumInk,
+              ),
+            ),
           ],
         ),
       ),
@@ -127,9 +141,3 @@ class _FilterButtonState extends State<FilterButton> {
     return albumPillFill;
   }
 }
-
-final _labelStyle = GoogleFonts.sourceSans3(
-  fontSize: 14,
-  fontWeight: FontWeight.w600,
-  color: albumInk,
-);

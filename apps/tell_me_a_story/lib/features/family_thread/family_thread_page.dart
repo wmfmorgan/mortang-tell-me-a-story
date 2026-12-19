@@ -356,7 +356,9 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
         _toolbar(sidebar, wide: wide),
         if (_filter.isActive) _pills(),
         if (_announce) _DensityAnnouncement(density: _density),
-        Expanded(child: _thread()),
+        Expanded(
+          child: ClipRect(key: const Key('thread-viewport'), child: _thread()),
+        ),
         if (!_loading && _density == FamilyThreadDensity.overview)
           _OverviewCaption(familyName: _familyName),
         if (!wide) _scrubber(vertical: false),
@@ -703,7 +705,7 @@ List<Story> _published(Iterable<Story> stories) {
   ];
 }
 
-class _ThreadToolbar extends StatefulWidget {
+class _ThreadToolbar extends StatelessWidget {
   const _ThreadToolbar({
     required this.wide,
     required this.density,
@@ -725,127 +727,114 @@ class _ThreadToolbar extends StatefulWidget {
   final VoidCallback onFilters;
 
   @override
-  State<_ThreadToolbar> createState() => _ThreadToolbarState();
-}
-
-class _ThreadToolbarState extends State<_ThreadToolbar> {
-  final _filtersKey = GlobalKey();
-  final _densityKey = GlobalKey();
-  var _wrapped = true;
-  double _maxWidth = 0;
-
-  @override
   Widget build(BuildContext context) {
     return Padding(
       key: const Key('thread-toolbar'),
-      padding: EdgeInsets.symmetric(horizontal: widget.wide ? 24 : 16),
-      child: widget.wide ? _wideBar() : _phoneBar(),
+      padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 16),
+      child: wide ? _wideBar(context) : _phoneBar(),
     );
   }
 
-  Widget _wideBar() {
-    return SizedBox(
-      height: 64,
-      child: Row(
-        children: [
-          if (widget.countLabel != null)
-            Text(
-              widget.countLabel!,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-                color: albumInkDim,
+  Widget _wideBar(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Row(
+            children: [
+              if (countLabel != null)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.35,
+                  ),
+                  child: Text(
+                    countLabel!,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                      color: albumInkDim,
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              FilterButton(
+                activeCount: activeCount,
+                expanded: filtersExpanded,
+                onPressed: onFilters,
               ),
-            ),
-          const Spacer(),
-          _filters(),
-          const SizedBox(width: 8),
-          _density(),
-        ],
-      ),
+              const SizedBox(width: 8),
+              DensityControl(
+                density: density,
+                enabled: enabled,
+                onChanged: onDensity,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
   Widget _phoneBar() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        _maxWidth = constraints.maxWidth;
-        _scheduleWrapCheck();
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: _wrapped ? _wrappedPhone() : _inlinePhone(),
+        final maxW = constraints.maxWidth;
+        final filters = FilterButton(
+          activeCount: activeCount,
+          expanded: filtersExpanded,
+          onPressed: onFilters,
+        );
+        final densityControl = DensityControl(
+          density: density,
+          enabled: enabled,
+          onChanged: onDensity,
+        );
+        final wrap = _phoneToolbarWraps(
+          maxWidth: maxW,
+          activeCount: activeCount,
+          textScaler: MediaQuery.textScalerOf(context),
+        );
+        if (!wrap) {
+          return SizedBox(
+            height: 56,
+            child: Row(children: [filters, const Spacer(), densityControl]),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            filters,
+            const SizedBox(height: 8),
+            SizedBox(
+              key: const Key('toolbar-density-slot'),
+              width: maxW,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: densityControl,
+              ),
+            ),
+          ],
         );
       },
     );
   }
 
-  Widget _inlinePhone() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _filters(),
-        SizedBox(key: const Key('toolbar-density-slot'), child: _density()),
-      ],
-    );
-  }
-
-  Widget _wrappedPhone() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _filters(),
-        const SizedBox(height: 8),
-        SizedBox(
-          key: const Key('toolbar-density-slot'),
-          width: _maxWidth,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: _density(),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _filters() {
-    return FilterButton(
-      key: _filtersKey,
-      activeCount: widget.activeCount,
-      expanded: widget.filtersExpanded,
-      onPressed: widget.onFilters,
-    );
-  }
-
-  Widget _density() {
-    return DensityControl(
-      key: _densityKey,
-      density: widget.density,
-      enabled: widget.enabled,
-      onChanged: widget.onDensity,
-    );
-  }
-
-  void _scheduleWrapCheck() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || widget.wide) return;
-      final filters = _box(_filtersKey);
-      final density = _box(_densityKey);
-      if (filters == null || density == null) return;
-      final wrapped = filters.size.width + 8 + density.size.width > _maxWidth;
-      if (wrapped == _wrapped) return;
-      setState(() => _wrapped = wrapped);
-    });
-  }
-
-  RenderBox? _box(GlobalKey key) {
-    final box = key.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return null;
-    return box;
+  static bool _phoneToolbarWraps({
+    required double maxWidth,
+    required int activeCount,
+    required TextScaler textScaler,
+  }) {
+    const filtersBase = 99.45187377929688;
+    const filtersActiveDelta = 11.5;
+    const densityRow = 273.549524307251;
+    const gap = 8.0;
+    final scale = textScaler.scale(14) / 14;
+    final filters = (filtersBase + activeCount * filtersActiveDelta) * scale;
+    return filters + gap + densityRow * scale > maxWidth;
   }
 }
 

@@ -143,10 +143,9 @@ void main() {
     await tester.pumpWidget(_host(_stories()));
     await tester.pumpAndSettle();
 
-    final toolbar = tester.getRect(find.byKey(const Key('thread-toolbar')));
     final filters = tester.getRect(find.byType(FilterButton));
     final density = tester.getRect(find.byType(DensityControl));
-    expect(filters.left - toolbar.left, closeTo(16, 1.5));
+    expect(filters.left, closeTo(16, 1.5));
     expect(
       find.descendant(
         of: find.byKey(const Key('thread-toolbar')),
@@ -155,18 +154,12 @@ void main() {
       findsNothing,
     );
 
-    final sameRow = (filters.center.dy - density.center.dy).abs() < 2;
-    if (sameRow) {
-      expect(toolbar.height, 56);
-      expect(density.left - filters.right, greaterThanOrEqualTo(8));
-      expect(toolbar.right - density.right, closeTo(16, 1.5));
-    } else {
-      expect(density.top, greaterThanOrEqualTo(filters.bottom));
-      expect(
-        tester.getSize(find.byKey(const Key('toolbar-density-slot'))).width,
-        390 - 32,
-      );
-    }
+    expect(density.top, greaterThanOrEqualTo(filters.bottom));
+    expect(
+      tester.getSize(find.byKey(const Key('toolbar-density-slot'))).width,
+      390 - 32,
+    );
+    expect(density.left, closeTo(16, 1.5));
   });
 
   testWidgets('390 at 200 percent text wraps density onto a full-width row', (
@@ -186,6 +179,33 @@ void main() {
       390 - 32,
     );
     expect(filters.left, closeTo(16, 1.5));
+  });
+
+  testWidgets('thread content is clipped below toolbar and filter pills', (
+    tester,
+  ) async {
+    _size(tester, const Size(390, 844));
+    await tester.pumpWidget(
+      _host(_stories(), filter: const ThreadFilter(personIds: {'ada'})),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('thread-viewport')), findsOneWidget);
+    final viewport = tester.getRect(find.byKey(const Key('thread-viewport')));
+    final toolbar = tester.getRect(find.byKey(const Key('thread-toolbar')));
+    final pill = tester.getRect(find.bySemanticsLabel('Remove filter: Ada'));
+    expect(viewport.top, greaterThanOrEqualTo(pill.bottom - 0.5));
+    expect(viewport.top, greaterThanOrEqualTo(toolbar.bottom - 0.5));
+
+    final clip = find.ancestor(
+      of: find.byKey(const Key('family-thread-loaded')),
+      matching: find.byKey(const Key('thread-viewport')),
+    );
+    expect(clip, findsOneWidget);
+    expect(
+      tester.widget<ClipRect>(find.byKey(const Key('thread-viewport'))).clipper,
+      isNull,
+    );
   });
 
   testWidgets('active filter pills stay in a row under the toolbar', (

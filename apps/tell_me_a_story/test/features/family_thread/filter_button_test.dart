@@ -100,19 +100,20 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
 
-    final ring = tester.widget<Container>(
+    final pill = tester.getRect(find.byKey(const Key('filters-pill')));
+    final ring = tester.getRect(find.byKey(const Key('filters-pill-ring')));
+    expect(pill.left - ring.left, closeTo(4, 0.5));
+    expect(pill.top - ring.top, closeTo(4, 0.5));
+    expect(ring.height, closeTo(52, 0.5));
+
+    final ringBox = tester.widget<Container>(
       find.byKey(const Key('filters-pill-ring')),
     );
-    final decoration = ring.decoration! as ShapeDecoration;
-    expect(ring.padding, const EdgeInsets.all(2));
+    final decoration = ringBox.decoration! as ShapeDecoration;
     expect(decoration.shape, isA<StadiumBorder>());
     final side = (decoration.shape as StadiumBorder).side;
     expect(side.width, 2);
     expect(side.color, albumTerracotta);
-    expect(
-      tester.getRect(find.byKey(const Key('filters-pill-ring'))).height,
-      52,
-    );
   });
 
   testWidgets('Filters pill is a button named by its visible text', (
@@ -120,19 +121,31 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(
-      _host(const FilterButton(activeCount: 0, expanded: false)),
+      _host(FilterButton(activeCount: 0, onPressed: () {}, expanded: false)),
     );
     expect(
       tester.getSemantics(find.byType(FilterButton)),
-      isSemantics(isButton: true, isExpanded: false, label: 'Filters'),
+      isSemantics(
+        isButton: true,
+        isEnabled: true,
+        hasTapAction: true,
+        isExpanded: false,
+        label: 'Filters',
+      ),
     );
 
     await tester.pumpWidget(
-      _host(const FilterButton(activeCount: 2, expanded: true)),
+      _host(FilterButton(activeCount: 2, onPressed: () {}, expanded: true)),
     );
     expect(
       tester.getSemantics(find.byType(FilterButton)),
-      isSemantics(isButton: true, isExpanded: true, label: 'Filters · 2'),
+      isSemantics(
+        isButton: true,
+        isEnabled: true,
+        hasTapAction: true,
+        isExpanded: true,
+        label: 'Filters · 2',
+      ),
     );
     handle.dispose();
   });
