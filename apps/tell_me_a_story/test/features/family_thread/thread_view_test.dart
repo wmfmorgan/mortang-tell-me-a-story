@@ -306,6 +306,23 @@ void main() {
     _expectCentred(tester, 'Newest');
   });
 
+  testWidgets('at-rest window resize keeps the focused beat centred', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    final stories = [_story('old', 1980, 'Old'), _story('new', 2004, 'Newest')];
+    await tester.pumpWidget(_host(stories, focusStoryId: 'new'));
+    await tester.pumpAndSettle();
+    _expectCentred(tester, 'Newest');
+
+    for (final width in [940.0, 800.0, 1280.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      await tester.pumpAndSettle();
+      _expectCentred(tester, 'Newest');
+    }
+  });
+
   testWidgets('disarms when focus leaves its row', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
