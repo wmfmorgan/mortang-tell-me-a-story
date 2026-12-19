@@ -6,9 +6,9 @@ import '../../core/theme/album_theme.dart';
 import '../../data/family_thread_density.dart';
 import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
+import 'beat_node.dart';
 import 'family_thread_copy.dart';
 import 'no_match_card.dart';
-import 'beat_node.dart';
 import 'thread_band.dart';
 import 'thread_beat.dart';
 import 'thread_beat_model.dart';
@@ -25,7 +25,8 @@ import 'thread_row_metrics.dart'
     show
         threadBandLane,
         threadContentLead,
-        threadExpandedLead,
+        threadExpandedChipRoom,
+        threadFocusedChipGap,
         threadLandmarkFont,
         ThreadLayoutMode,
         threadLayoutMode,
@@ -1293,7 +1294,7 @@ class _ThreadScroll extends CustomScrollView {
     required super.slivers,
     required this.onDensityDelta,
     required this.now,
-  });
+  }) : super(clipBehavior: Clip.none);
 
   final ValueChanged<int>? onDensityDelta;
   final Duration Function()? now;
@@ -1351,43 +1352,6 @@ int _beatSortKey(ThreadBeat beat) {
   };
 }
 
-class _MarkerTap extends StatefulWidget {
-  const _MarkerTap({required this.child, this.onTap});
-
-  final Widget child;
-  final VoidCallback? onTap;
-
-  @override
-  State<_MarkerTap> createState() => _MarkerTapState();
-}
-
-class _MarkerTapState extends State<_MarkerTap> {
-  Offset? _down;
-  var _dragged = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.onTap == null) return widget.child;
-    return Listener(
-      onPointerDown: (event) {
-        _down = event.position;
-        _dragged = false;
-      },
-      onPointerMove: (event) {
-        final down = _down;
-        if (down != null && (event.position - down).distance > 18) {
-          _dragged = true;
-        }
-      },
-      onPointerUp: (_) {
-        if (!_dragged) widget.onTap!();
-        _down = null;
-      },
-      child: widget.child,
-    );
-  }
-}
-
 class _BeatMarkerLayer extends StatelessWidget {
   const _BeatMarkerLayer({
     required this.beat,
@@ -1415,19 +1379,29 @@ class _BeatMarkerLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (_marker() == null) return child;
+    final marker = _marker();
+    if (marker == null) return child;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         child,
-        Positioned.fill(child: LayoutBuilder(builder: _markerAt)),
+        Positioned.fill(
+          child: ListenableBuilder(
+            listenable: bandRepaint,
+            builder: (context, _) => LayoutBuilder(builder: _markerOverlay),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _markerAt(BuildContext context, BoxConstraints constraints) {
+  Widget _markerOverlay(BuildContext context, BoxConstraints constraints) {
+    final marker = _marker();
+    if (marker == null) return const SizedBox.shrink();
     final liveY = centreRead
-        ? threadExpandedLead - 16
+        ? threadExpandedChipRoom -
+              threadFocusedChipGap -
+              YearChip.focusedHeight / 2
         : constraints.maxHeight / 2;
     final spineCenter = phone
         ? _phoneLeadWidth + threadBandLaneSingle / 2
@@ -1447,12 +1421,7 @@ class _BeatMarkerLayer extends StatelessWidget {
           top: liveY,
           child: FractionalTranslation(
             translation: const Offset(-0.5, -0.5),
-            child: _MarkerTap(
-              onTap: !matches || onBeat == null
-                  ? null
-                  : () => onBeat!(beat, focused: focused),
-              child: _marker()!,
-            ),
+            child: marker,
           ),
         ),
       ],
@@ -1460,12 +1429,16 @@ class _BeatMarkerLayer extends StatelessWidget {
   }
 
   Widget? _marker() {
+    final tap = !matches || onBeat == null
+        ? null
+        : () => onBeat!(beat, focused: focused);
     return switch (density) {
       FamilyThreadDensity.overview =>
-        matches ? BeatNode(focused: focused) : null,
+        matches ? BeatNode(focused: focused, onTap: tap) : null,
       FamilyThreadDensity.browse || FamilyThreadDensity.read => YearChip(
         year: _markerYear(beat),
         focused: focused && matches,
+        onTap: tap,
       ),
     };
   }
@@ -1475,7 +1448,7 @@ int _markerYear(ThreadBeat beat) {
   return switch (beat) {
     YearBeat(:final year) => year,
     StoryBeat(:final story) => story.publishedStart.year,
-    DecadeBeat() => 0,
+    DecadeBeat() => throw StateError('year chip on decade beat'),
   };
 }
 

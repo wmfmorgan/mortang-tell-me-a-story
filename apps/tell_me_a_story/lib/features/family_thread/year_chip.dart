@@ -13,6 +13,9 @@ class YearChip extends StatelessWidget {
     this.onTap,
   });
 
+  static const double focusedHeight = 28;
+  static const double unfocusedHeight = 24;
+
   final int year;
   final bool focused;
   final VoidCallback? onTap;
@@ -20,7 +23,7 @@ class YearChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    return ExcludeSemantics(child: threadTap(_chip(reduced), onTap));
+    return ExcludeSemantics(child: threadMarkerTap(_chip(reduced), onTap));
   }
 
   Widget _chip(bool reduced) {

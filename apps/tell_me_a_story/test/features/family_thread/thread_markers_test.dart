@@ -80,7 +80,7 @@ void main() {
     expect(node.center.dx, closeTo(view.center.dx, 24));
   });
 
-  testWidgets('read alternating focused chip sits 16 above the card', (
+  testWidgets('read alternating focused chip clears the card top by 16', (
     tester,
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -93,14 +93,88 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.pump();
 
     final card = tester.getRect(find.byType(StoryCard));
     final chip = tester.getRect(find.widgetWithText(YearChip, '1996'));
-    expect(card.top - chip.center.dy, closeTo(16, 1));
+    final row = tester.getRect(find.byKey(const ValueKey('new')));
+    expect(card.top - chip.bottom, closeTo(16, 1));
+    expect(chip.top, greaterThanOrEqualTo(row.top - 0.5));
     expect(
       tester.widget<YearChip>(find.widgetWithText(YearChip, '1996')).focused,
       isTrue,
     );
+  });
+
+  testWidgets('chip horizontal position matches the painted spine', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    await tester.pumpWidget(
+      _host([
+        _story('old', 1984, 'Older'),
+        _story('new', 1996, 'Newest'),
+      ], focusStoryId: 'old'),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+    await _expectChipOnSpine(tester, '1984');
+
+    await tester.tap(find.widgetWithText(YearChip, '1996'));
+    await tester.pumpAndSettle();
+    await tester.pump();
+    await _expectChipOnSpine(tester, '1996');
+  });
+
+  testWidgets('390 read top year chip is not clipped by the list', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await tester.pumpWidget(
+      _host(
+        [_story('older', 1968, 'Older'), _story('new', 1996, 'Newest')],
+        density: FamilyThreadDensity.read,
+        focusStoryId: 'new',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+
+    final view = tester.getRect(find.byType(ThreadView));
+    final chip = tester.getRect(find.widgetWithText(YearChip, '1968'));
+    expect(chip.top, greaterThanOrEqualTo(view.top - 0.5));
+    expect(chip.height, closeTo(YearChip.unfocusedHeight, 1));
+  });
+
+  testWidgets('dragging from a year chip does not fire onBeat', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    var beats = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: ThreadView(
+            stories: [
+              _story('old', 1984, 'Older'),
+              _story('new', 1996, 'Newest'),
+            ],
+            focusStoryId: 'old',
+            onBeat: (_, {required bool focused}) => beats++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final start = tester.getCenter(find.widgetWithText(YearChip, '1996'));
+    final gesture = await tester.startGesture(start);
+    await gesture.moveBy(const Offset(0, 120));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(beats, 0);
   });
 
   testWidgets('non-matching overview keeps one hollow dot and no node', (
@@ -203,6 +277,28 @@ Widget _host(
       ),
     ),
   );
+}
+
+Finder get _sceneBandPaint => find.descendant(
+  of: find.byKey(const ValueKey('thread-scene-band')),
+  matching: find.byType(CustomPaint),
+);
+
+ThreadSceneBandPainter _scenePainter(WidgetTester tester) {
+  final widget = tester.widget<CustomPaint>(_sceneBandPaint);
+  return widget.painter! as ThreadSceneBandPainter;
+}
+
+Size _sceneSize(WidgetTester tester) => tester.getSize(_sceneBandPaint);
+
+Future<void> _expectChipOnSpine(WidgetTester tester, String year) async {
+  final bandBox = tester.getRect(_sceneBandPaint);
+  final chip = tester.getRect(find.widgetWithText(YearChip, year));
+  final sceneY = chip.center.dy - bandBox.top;
+  final spineX = _scenePainter(tester)
+      .centerlineXAt(_sceneSize(tester), sceneY);
+  expect(spineX, isNotNull);
+  expect(chip.center.dx - bandBox.left, closeTo(spineX!, 1.5));
 }
 
 Story _story(String id, int year, String title, {String? person}) {

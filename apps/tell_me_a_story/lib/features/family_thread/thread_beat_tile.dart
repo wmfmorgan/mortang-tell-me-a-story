@@ -94,8 +94,9 @@ class ThreadBeatTile extends StatelessWidget {
       );
     }
     if (!_readFocus) return child;
+    final topLead = phone ? threadExpandedLead : threadExpandedChipRoom;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: threadExpandedLead),
+      padding: EdgeInsets.only(top: topLead, bottom: threadExpandedLead),
       child: child,
     );
   }

@@ -86,9 +86,13 @@ double threadSpineXAt({
   required bool singleSide,
 }) {
   if (repaint.pitches.isEmpty) return spineCenterX;
+  if (rowIndex < 0 || rowIndex >= repaint.pitches.length) {
+    return spineCenterX;
+  }
+  repaint.syncHeightsFromLayoutIfDirty();
   var live = liveYInRow;
   for (var i = 0; i < rowIndex; i++) {
-    live += repaint.rowHeight(i);
+    live += repaint.heightAt(i);
   }
   final nominal = _nominalAtLive(repaint, live);
   return spineCenterX +
@@ -133,6 +137,7 @@ class ThreadBandRepaint extends ChangeNotifier {
   double Function(double at) _map = (double at) => at;
   double _originNominal = 0.0;
   var _heightsDirty = false;
+  var _notifyScheduled = false;
 
   List<double> get pitches => _pitches;
   List<GlobalKey> get keys => _keys;
@@ -167,12 +172,25 @@ class ThreadBandRepaint extends ChangeNotifier {
 
   void touch() {
     _heightsDirty = true;
-    notifyListeners();
+    _scheduleMarkerSync();
+  }
+
+  void _scheduleMarkerSync() {
+    if (_notifyScheduled) return;
+    _notifyScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _notifyScheduled = false;
+      if (_heightsDirty) syncHeightsFromLayoutIfDirty();
+      notifyListeners();
+    });
   }
 
   void syncHeightsFromLayoutIfDirty() {
-    if (!_heightsDirty) return;
     _heightsDirty = false;
+    _pullHeightsFromLayout();
+  }
+
+  void _pullHeightsFromLayout() {
     var changed = false;
     for (var i = 0; i < _keys.length; i++) {
       if (i >= _rowIds.length) break;
@@ -198,8 +216,8 @@ class ThreadBandRepaint extends ChangeNotifier {
   }
 
   double rowHeight(int index) {
-    final h = index < _keys.length ? _readRowHeight(_keys[index]) : null;
-    return (h != null && h > 0) ? h : heightAt(index);
+    syncHeightsFromLayoutIfDirty();
+    return heightAt(index);
   }
 
   double nominalAt(int rowIndex) {
@@ -277,6 +295,32 @@ class ThreadSceneBandPainter extends CustomPainter {
     final stackBox = data.stackKey.currentContext?.findRenderObject();
     if (stackBox is! RenderBox || size.isEmpty) return null;
     return _centerline(stackBox, size)?.path;
+  }
+
+  /// Scene x on the painted spine at [sceneY], for widget tests.
+  @visibleForTesting
+  double? centerlineXAt(Size size, double sceneY) {
+    final path = debugCenterline(size);
+    if (path == null) return null;
+    final metric = path.computeMetrics().first;
+    final length = metric.length;
+    if (length <= 0) return null;
+    double yAt(double arc) => metric.getTangentForOffset(arc)!.position.dy;
+    if (yAt(0) >= sceneY) return metric.getTangentForOffset(0)!.position.dx;
+    if (yAt(length) <= sceneY) {
+      return metric.getTangentForOffset(length)!.position.dx;
+    }
+    var lo = 0.0;
+    var hi = length;
+    for (var i = 0; i < 32; i++) {
+      final mid = (lo + hi) / 2;
+      if (yAt(mid) < sceneY) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return metric.getTangentForOffset((lo + hi) / 2)!.position.dx;
   }
 
   @override

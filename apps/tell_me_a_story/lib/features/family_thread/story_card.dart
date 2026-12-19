@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -260,6 +261,56 @@ Widget threadTap(Widget child, VoidCallback? onTap) {
     behavior: HitTestBehavior.opaque,
     child: child,
   );
+}
+
+/// Spine markers sit over the scroll view; defer to drag when the pointer moves.
+Widget threadMarkerTap(Widget child, VoidCallback? onTap) {
+  if (onTap == null) return child;
+  return _ThreadMarkerTap(onTap: onTap, child: child);
+}
+
+class _ThreadMarkerTap extends StatefulWidget {
+  const _ThreadMarkerTap({required this.child, required this.onTap});
+
+  final Widget child;
+  final VoidCallback onTap;
+
+  @override
+  State<_ThreadMarkerTap> createState() => _ThreadMarkerTapState();
+}
+
+class _ThreadMarkerTapState extends State<_ThreadMarkerTap> {
+  Offset? _down;
+  int? _pointer;
+  var _dragged = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (event) {
+        if (event.buttons & kPrimaryButton == 0) return;
+        _down = event.position;
+        _pointer = event.pointer;
+        _dragged = false;
+      },
+      onPointerMove: (event) {
+        final down = _down;
+        if (down == null || event.pointer != _pointer) return;
+        if ((event.position - down).distance > kTouchSlop) _dragged = true;
+      },
+      onPointerUp: (event) => _release(event),
+      onPointerCancel: (event) => _release(event),
+      child: widget.child,
+    );
+  }
+
+  void _release(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    if (!_dragged) widget.onTap();
+    _down = null;
+    _pointer = null;
+    _dragged = false;
+  }
 }
 
 class _OpenStoryButton extends StatefulWidget {
