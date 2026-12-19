@@ -8,6 +8,7 @@ import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
 import 'family_thread_copy.dart';
 import 'no_match_card.dart';
+import 'beat_node.dart';
 import 'thread_band.dart';
 import 'thread_beat.dart';
 import 'thread_beat_model.dart';
@@ -24,6 +25,7 @@ import 'thread_row_metrics.dart'
     show
         threadBandLane,
         threadContentLead,
+        threadExpandedLead,
         threadLandmarkFont,
         ThreadLayoutMode,
         threadLayoutMode,
@@ -34,6 +36,7 @@ import 'thread_row_metrics.dart'
         threadSingleSideColumn,
         threadSingleSideTail;
 import 'thread_rows.dart';
+import 'year_chip.dart';
 
 const threadPhoneBreakpoint = 600.0;
 
@@ -930,6 +933,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       ThreadBeatRow(:final beat, :final beatIndex) => _beatRow(
         beat,
         beatIndex,
+        rowIndex: rowIndex,
         phone: phone,
         columnWidth: columnWidth,
         tail: tail,
@@ -1012,6 +1016,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   Widget _beatRow(
     ThreadBeat beat,
     int beatIndex, {
+    required int rowIndex,
     required bool phone,
     required double columnWidth,
     required double tail,
@@ -1025,7 +1030,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       phone: phone,
       bandOnLeft: !_tileOnLeft(side, phone: phone),
     );
-    final row = _centreRead(beat, beatIndex, phone: phone)
+    final centreRead = _centreRead(beat, beatIndex, phone: phone);
+    final row = centreRead
         ? _CentredReadRow(tile: tile, band: band)
         : _BeatRow(
             phone: phone,
@@ -1039,8 +1045,37 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       child: ThreadSettleSize(
         animation: _settle,
         from: _settleFrom(beatIndex),
-        child: row,
+        child: _marked(
+          beat: beat,
+          beatIndex: beatIndex,
+          rowIndex: rowIndex,
+          phone: phone,
+          centreRead: centreRead,
+          row: row,
+        ),
       ),
+    );
+  }
+
+  Widget _marked({
+    required ThreadBeat beat,
+    required int beatIndex,
+    required int rowIndex,
+    required bool phone,
+    required bool centreRead,
+    required Widget row,
+  }) {
+    return _BeatMarkerLayer(
+      beat: beat,
+      rowIndex: rowIndex,
+      phone: phone,
+      centreRead: centreRead,
+      focused: beatIndex == _focusIndex,
+      matches: widget.filter.matchesBeat(beat),
+      density: widget.density,
+      bandRepaint: _bandRepaint,
+      onBeat: widget.onBeat,
+      child: row,
     );
   }
 
@@ -1313,6 +1348,134 @@ int _beatSortKey(ThreadBeat beat) {
     DecadeBeat(:final decadeStart) => decadeStart,
     YearBeat(:final year) => year,
     StoryBeat(:final story) => story.publishedStart.millisecondsSinceEpoch,
+  };
+}
+
+class _MarkerTap extends StatefulWidget {
+  const _MarkerTap({required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  State<_MarkerTap> createState() => _MarkerTapState();
+}
+
+class _MarkerTapState extends State<_MarkerTap> {
+  Offset? _down;
+  var _dragged = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.onTap == null) return widget.child;
+    return Listener(
+      onPointerDown: (event) {
+        _down = event.position;
+        _dragged = false;
+      },
+      onPointerMove: (event) {
+        final down = _down;
+        if (down != null && (event.position - down).distance > 18) {
+          _dragged = true;
+        }
+      },
+      onPointerUp: (_) {
+        if (!_dragged) widget.onTap!();
+        _down = null;
+      },
+      child: widget.child,
+    );
+  }
+}
+
+class _BeatMarkerLayer extends StatelessWidget {
+  const _BeatMarkerLayer({
+    required this.beat,
+    required this.rowIndex,
+    required this.phone,
+    required this.centreRead,
+    required this.focused,
+    required this.matches,
+    required this.density,
+    required this.bandRepaint,
+    required this.child,
+    this.onBeat,
+  });
+
+  final ThreadBeat beat;
+  final int rowIndex;
+  final bool phone;
+  final bool centreRead;
+  final bool focused;
+  final bool matches;
+  final FamilyThreadDensity density;
+  final ThreadBandRepaint bandRepaint;
+  final Widget child;
+  final void Function(ThreadBeat beat, {required bool focused})? onBeat;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_marker() == null) return child;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        Positioned.fill(child: LayoutBuilder(builder: _markerAt)),
+      ],
+    );
+  }
+
+  Widget _markerAt(BuildContext context, BoxConstraints constraints) {
+    final liveY = centreRead
+        ? threadExpandedLead - 16
+        : constraints.maxHeight / 2;
+    final spineCenter = phone
+        ? _phoneLeadWidth + threadBandLaneSingle / 2
+        : constraints.maxWidth / 2;
+    final x = threadSpineXAt(
+      repaint: bandRepaint,
+      rowIndex: rowIndex,
+      liveYInRow: liveY,
+      spineCenterX: spineCenter,
+      singleSide: phone,
+    );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: x,
+          top: liveY,
+          child: FractionalTranslation(
+            translation: const Offset(-0.5, -0.5),
+            child: _MarkerTap(
+              onTap: !matches || onBeat == null
+                  ? null
+                  : () => onBeat!(beat, focused: focused),
+              child: _marker()!,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget? _marker() {
+    return switch (density) {
+      FamilyThreadDensity.overview =>
+        matches ? BeatNode(focused: focused) : null,
+      FamilyThreadDensity.browse || FamilyThreadDensity.read => YearChip(
+        year: _markerYear(beat),
+        focused: focused && matches,
+      ),
+    };
+  }
+}
+
+int _markerYear(ThreadBeat beat) {
+  return switch (beat) {
+    YearBeat(:final year) => year,
+    StoryBeat(:final story) => story.publishedStart.year,
+    DecadeBeat() => 0,
   };
 }
 

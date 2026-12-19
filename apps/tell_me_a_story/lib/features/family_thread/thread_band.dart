@@ -77,6 +77,41 @@ double threadWaveOffset(double y, {required bool singleSide}) {
   return amplitude * math.sin(2 * math.pi * y / length);
 }
 
+/// Spine x at a live y inside [rowIndex], using B1's map and wave.
+double threadSpineXAt({
+  required ThreadBandRepaint repaint,
+  required int rowIndex,
+  required double liveYInRow,
+  required double spineCenterX,
+  required bool singleSide,
+}) {
+  if (repaint.pitches.isEmpty) return spineCenterX;
+  var live = liveYInRow;
+  for (var i = 0; i < rowIndex; i++) {
+    live += repaint.rowHeight(i);
+  }
+  final nominal = _nominalAtLive(repaint, live);
+  return spineCenterX +
+      threadWaveOffset(nominal - repaint.originNominal, singleSide: singleSide);
+}
+
+double _nominalAtLive(ThreadBandRepaint repaint, double live) {
+  final last = repaint.pitches.length - 1;
+  if (last < 0) return 0;
+  final nomEnd = repaint.nominalAt(last) + repaint.pitches[last];
+  var lo = 0.0;
+  var hi = nomEnd;
+  for (var i = 0; i < 32; i++) {
+    final mid = (lo + hi) / 2;
+    if (repaint.map(mid) < live) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (lo + hi) / 2;
+}
+
 double _hermite(double t, double y0, double y1, double m0, double m1) {
   final t2 = t * t;
   final t3 = t2 * t;

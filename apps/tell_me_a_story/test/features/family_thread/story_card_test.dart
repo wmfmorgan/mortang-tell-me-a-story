@@ -12,6 +12,7 @@ import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_keyboard.dart';
+import 'package:tell_me_a_story/features/family_thread/year_chip.dart';
 
 import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
@@ -41,7 +42,7 @@ void main() {
     await tester.pumpWidget(_plain(_pair(barnBody: 'Barn letter')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('1990'));
+    await tester.tap(find.widgetWithText(YearChip, '1990'));
     await tester.pumpAndSettle();
 
     expectOnFocusLine(tester, 'Barn');
@@ -69,7 +70,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(800, 1400));
     await tester.pumpWidget(_plain(_year()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1996'));
+    await tester.tap(find.widgetWithText(YearChip, '1996'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('2 more in 1996'));

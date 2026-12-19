@@ -36,7 +36,7 @@ void main() {
 
     expect(find.byKey(const Key('expanded-photo')), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
-    expect(find.text('1996'), findsOneWidget);
+    expect(find.byKey(const Key('thread-year')), findsOneWidget);
     expect(find.text('The new tractor'), findsOneWidget);
     final excerpt = _excerpt(tester);
     expect(excerpt.maxLines, 3);
