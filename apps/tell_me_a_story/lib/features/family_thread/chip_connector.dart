@@ -14,12 +14,16 @@ class ChipConnector extends StatelessWidget {
     final reduced = MediaQuery.disableAnimationsOf(context);
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: AnimatedContainer(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 150),
+        child: SizedBox(
           width: width,
           height: 1,
-          decoration: BoxDecoration(
-            color: focused ? albumTerracotta : albumPillBorder,
+          child: AnimatedContainer(
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 150),
+            decoration: BoxDecoration(
+              color: focused ? albumTerracotta : albumPillBorder,
+            ),
           ),
         ),
       ),
