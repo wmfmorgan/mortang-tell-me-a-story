@@ -359,24 +359,45 @@ void main() {
     final before = tester
         .getSize(find.widgetWithText(ThreadBeatTile, anchorTitle))
         .height;
+    final focusedBefore = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Old'))
+        .height;
+    final pixels = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
 
     await tester.binding.setSurfaceSize(const Size(640, 800));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(
       tester.getSize(find.widgetWithText(ThreadBeatTile, anchorTitle)).height,
       greaterThan(before + 1),
     );
     _expectCentred(tester, 'Old');
+    final focusedMid = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Old'))
+        .height;
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+      closeTo(pixels + (focusedMid - focusedBefore) / 2, 0.5),
+    );
 
     await tester.binding.setSurfaceSize(const Size(420, 800));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(
       tester.getSize(find.widgetWithText(ThreadBeatTile, anchorTitle)).height,
       isNot(closeTo(before, 1)),
     );
     _expectCentred(tester, 'Old');
+    final focusedLast = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, 'Old'))
+        .height;
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+      closeTo(pixels + (focusedLast - focusedBefore) / 2, 0.5),
+    );
   });
 
   testWidgets(

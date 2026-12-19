@@ -115,6 +115,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _centreDeltas = true;
   double? _laidWidth;
   var _heldWidth = false;
+  var _armCentreDeltasForWidth = false;
   var _widthReleaseScheduled = false;
   var _userMoved = false;
   var _revealing = false;
@@ -302,14 +303,18 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return story != null && !widget.filter.matches(story);
   }
 
-  // Width changes record a hold; release re-anchors at rest outside layout.
+  // Width changes record a hold while moving; at rest arm deltas outside [_centreDeltas].
   void _noteWidth(double width) {
     if (_laidWidth == width) return;
     final known = _laidWidth != null;
     _laidWidth = width;
     if (!known) return;
+    if (_widthMayCentre) {
+      _armCentreDeltasForWidth = true;
+      _scheduleReleaseHeldWidth();
+      return;
+    }
     _heldWidth = true;
-    if (_widthMayCentre) _scheduleReleaseHeldWidth();
   }
 
   bool get _widthMayCentre => _atRest && !_revealing && !_settle.isAnimating;
@@ -325,7 +330,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _releaseHeldWidth() {
-    if (!mounted || !_heldWidth || !_widthMayCentre || _beats.isEmpty) return;
+    if (!mounted || !_widthMayCentre || _beats.isEmpty) return;
+    if (_armCentreDeltasForWidth) {
+      setState(() => _armCentreDeltasForWidth = false);
+      return;
+    }
+    if (!_heldWidth) return;
     setState(() {
       _heldWidth = false;
       _reanchor(target: _beats[_indexOfFocus()]);
@@ -537,7 +547,10 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         key: _centerKey,
         generation: _centreGeneration,
         focused: _anchorIndex == _focusIndex,
-        deltas: !_heldWidth && _centreDeltas,
+        deltas:
+            _armCentreDeltasForWidth ||
+            (_heldWidth && _widthMayCentre) ||
+            (!_heldWidth && _centreDeltas),
         alignOversizeTop: widget.density == FamilyThreadDensity.read,
         child: _rowAt(anchor, phone: phone, columnWidth: columnWidth),
       ),
@@ -1137,6 +1150,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         _collapsing = null;
         _collapsingFrom = null;
         _focusFrom = null;
+        if (idle && _beats.isNotEmpty && !_heldWidth) {
+          _reanchorAtRest(target: _beats[_indexOfFocus()]);
+        }
       });
     }
     if (!driven && pending) _revealAfterFrame();
