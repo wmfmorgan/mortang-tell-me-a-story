@@ -115,6 +115,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _centreDeltas = true;
   double? _laidWidth;
   var _heldWidth = false;
+  var _widthReleaseScheduled = false;
   var _userMoved = false;
   var _revealing = false;
   var _livePin = false;
@@ -301,34 +302,33 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return story != null && !widget.filter.matches(story);
   }
 
-  // Re-anchor only at rest. Mid-drag or mid-settle waits. This build reads fields, so no setState.
+  // Width changes record a hold; release re-anchors at rest outside layout.
   void _noteWidth(double width) {
     if (_laidWidth == width) return;
     final known = _laidWidth != null;
     _laidWidth = width;
     if (!known) return;
-    if (_widthMayCentre) {
-      if (_beats.isEmpty) return;
-      _reanchorAtRest(target: _beats[_indexOfFocus()]);
-      return;
-    }
     _heldWidth = true;
+    if (_widthMayCentre) _scheduleReleaseHeldWidth();
   }
 
   bool get _widthMayCentre => _atRest && !_revealing && !_settle.isAnimating;
 
-  /// Pending width holds suppress delta corrections without touching [_centreDeltas].
-  bool get _centreDeltasToSliver => !_heldWidth && _centreDeltas;
+  void _scheduleReleaseHeldWidth() {
+    if (_widthReleaseScheduled) return;
+    _widthReleaseScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _widthReleaseScheduled = false;
+      if (!mounted) return;
+      _releaseHeldWidth();
+    });
+  }
 
   void _releaseHeldWidth() {
-    if (!_heldWidth || !_widthMayCentre || _beats.isEmpty) return;
+    if (!mounted || !_heldWidth || !_widthMayCentre || _beats.isEmpty) return;
     setState(() {
       _heldWidth = false;
-      _reanchorAtRest(target: _beats[_indexOfFocus()]);
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_widthMayCentre || _beats.isEmpty) return;
-      setState(() => _reanchor(target: _beats[_indexOfFocus()]));
+      _reanchor(target: _beats[_indexOfFocus()]);
     });
   }
 
@@ -537,7 +537,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         key: _centerKey,
         generation: _centreGeneration,
         focused: _anchorIndex == _focusIndex,
-        deltas: _centreDeltasToSliver,
+        deltas: !_heldWidth && _centreDeltas,
         alignOversizeTop: widget.density == FamilyThreadDensity.read,
         child: _rowAt(anchor, phone: phone, columnWidth: columnWidth),
       ),
@@ -1129,18 +1129,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     final pending =
         _focusFrom != null || _collapsing != null || _collapsingFrom != null;
     _drive = null;
-    final idle = driven && _atRest;
     final held =
         _collapsing != null || _collapsingFrom != null || _focusFrom != null;
+    final idle = driven && _atRest;
     if (held || idle) {
       setState(() {
         _collapsing = null;
         _collapsingFrom = null;
         _focusFrom = null;
-        if (idle && _beats.isNotEmpty) {
-          _heldWidth = false;
-          _reanchorAtRest(target: _beats[_indexOfFocus()]);
-        }
       });
     }
     if (!driven && pending) _revealAfterFrame();

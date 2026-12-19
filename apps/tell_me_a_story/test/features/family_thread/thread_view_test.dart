@@ -311,16 +311,36 @@ void main() {
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(1280, 800));
-    final stories = [_story('old', 1980, 'Old'), _story('new', 2004, 'Newest')];
+    const focusedTitle =
+        'Harvest carried home by wagon across the north field at dusk while the '
+        'family walked the lane beside the hedgerow all the way to the barn';
+    const otherTitle =
+        'An older story whose title also wraps across lines when the viewport '
+        'narrows enough to change the card layout height';
+    final stories = [
+      _story('old', 1980, otherTitle),
+      _story('new', 2004, focusedTitle),
+    ];
     await tester.pumpWidget(_host(stories, focusStoryId: 'new'));
     await tester.pumpAndSettle();
-    _expectCentred(tester, 'Newest');
+    final before = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, focusedTitle))
+        .height;
 
-    for (final width in [940.0, 800.0, 1280.0]) {
+    for (final width in [940.0, 800.0]) {
       await tester.binding.setSurfaceSize(Size(width, 800));
       await tester.pumpAndSettle();
-      _expectCentred(tester, 'Newest');
+      _expectCentred(tester, focusedTitle);
     }
+
+    final at800 = tester
+        .getSize(find.widgetWithText(ThreadBeatTile, focusedTitle))
+        .height;
+    expect(at800, isNot(closeTo(before, 1)));
+
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpAndSettle();
+    _expectCentred(tester, focusedTitle);
   });
 
   testWidgets('disarms when focus leaves its row', (tester) async {
@@ -339,45 +359,24 @@ void main() {
     final before = tester
         .getSize(find.widgetWithText(ThreadBeatTile, anchorTitle))
         .height;
-    final focusedBefore = tester
-        .getSize(find.widgetWithText(ThreadBeatTile, 'Old'))
-        .height;
-    final pixels = tester
-        .state<ScrollableState>(find.byType(Scrollable))
-        .position
-        .pixels;
 
     await tester.binding.setSurfaceSize(const Size(640, 800));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(
       tester.getSize(find.widgetWithText(ThreadBeatTile, anchorTitle)).height,
       greaterThan(before + 1),
     );
     _expectCentred(tester, 'Old');
-    final focusedMid = tester
-        .getSize(find.widgetWithText(ThreadBeatTile, 'Old'))
-        .height;
-    expect(
-      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
-      closeTo(pixels + (focusedMid - focusedBefore) / 2, 0.5),
-    );
 
     await tester.binding.setSurfaceSize(const Size(420, 800));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(
       tester.getSize(find.widgetWithText(ThreadBeatTile, anchorTitle)).height,
       isNot(closeTo(before, 1)),
     );
     _expectCentred(tester, 'Old');
-    final focusedLast = tester
-        .getSize(find.widgetWithText(ThreadBeatTile, 'Old'))
-        .height;
-    expect(
-      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
-      closeTo(pixels + (focusedLast - focusedBefore) / 2, 0.5),
-    );
   });
 
   testWidgets(
