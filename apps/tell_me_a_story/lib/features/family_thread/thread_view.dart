@@ -25,11 +25,13 @@ import 'thread_row_metrics.dart'
         threadBandLane,
         threadContentLead,
         threadLandmarkFont,
+        ThreadLayoutMode,
+        threadLayoutMode,
         threadOuterMargin,
-        threadPhoneTail,
         threadReadCentreMinWidth,
         threadSideColumn,
-        threadSideGap;
+        threadSideGap,
+        threadSingleSideColumn;
 import 'thread_rows.dart';
 
 const threadPhoneBreakpoint = 600.0;
@@ -37,9 +39,8 @@ const threadPhoneBreakpoint = 600.0;
 /// Lead plus half the 28px band lane puts the spine centre at 32.
 const _phoneLeadWidth = 18.0;
 
-/// Single-side content column: 72 from the left, 16 short of the right.
+/// Single-side content column: 72 from the left; tail is 16 or 24 by width.
 const _phoneContentStart = threadContentLead;
-const _phoneContentEnd = threadPhoneTail;
 const _phoneContentInset =
     _phoneContentStart - _phoneLeadWidth - threadBandLaneSingle;
 const _fadeDuration = Duration(milliseconds: 150);
@@ -473,6 +474,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _threadHeight = height;
     _prepareBand();
     final phone = _rowPhone(width);
+    final tail = phone
+        ? width - threadContentLead - _columnWidth(width, phone)
+        : 0.0;
     final anchor = _rows.rowOfBeat(_anchorIndex);
     return Semantics(
       container: true,
@@ -495,6 +499,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
               height,
               phone,
               _columnWidth(width, phone),
+              tail: tail,
             ),
           ),
         ),
@@ -503,13 +508,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   bool _rowPhone(double threadWidth) {
-    if (threadWidth < threadPhoneBreakpoint) return true;
-    return widget.density == FamilyThreadDensity.read &&
-        threadWidth < threadReadCentreMinWidth;
+    if (widget.density == FamilyThreadDensity.read) {
+      return threadWidth < threadReadCentreMinWidth;
+    }
+    return threadLayoutMode(threadWidth) == ThreadLayoutMode.singleSide;
   }
 
   double _columnWidth(double width, bool phone) {
-    if (phone) return width - _phoneContentStart - _phoneContentEnd;
+    if (phone) return threadSingleSideColumn(width);
     return threadSideColumn(width);
   }
 
@@ -517,21 +523,20 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     int anchor,
     double height,
     bool phone,
-    double columnWidth,
-  ) {
+    double columnWidth, {
+    required double tail,
+  }) {
     final last = _rows.rows.length - 1;
     return [
       SliverToBoxAdapter(child: SizedBox(height: height / 2)),
       if (anchor > 0)
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => _rowAt(
-              anchor - 1 - index,
-              phone: phone,
-              columnWidth: columnWidth,
-            ),
-            childCount: anchor,
-          ),
+        _rowSliver(
+          anchor: anchor,
+          step: -1,
+          count: anchor,
+          phone: phone,
+          columnWidth: columnWidth,
+          tail: tail,
         ),
       ThreadCentreSliver(
         key: _centerKey,
@@ -539,21 +544,45 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         focused: _anchorIndex == _focusIndex,
         deltas: !_heldWidth && _centreDeltas,
         alignOversizeTop: widget.density == FamilyThreadDensity.read,
-        child: _rowAt(anchor, phone: phone, columnWidth: columnWidth),
+        child: _rowAt(
+          anchor,
+          phone: phone,
+          columnWidth: columnWidth,
+          tail: tail,
+        ),
       ),
       if (anchor < last)
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => _rowAt(
-              anchor + 1 + index,
-              phone: phone,
-              columnWidth: columnWidth,
-            ),
-            childCount: last - anchor,
-          ),
+        _rowSliver(
+          anchor: anchor,
+          step: 1,
+          count: last - anchor,
+          phone: phone,
+          columnWidth: columnWidth,
+          tail: tail,
         ),
       SliverToBoxAdapter(child: SizedBox(height: height / 2)),
     ];
+  }
+
+  Widget _rowSliver({
+    required int anchor,
+    required int step,
+    required int count,
+    required bool phone,
+    required double columnWidth,
+    required double tail,
+  }) {
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) => _rowAt(
+          anchor + step * (index + 1),
+          phone: phone,
+          columnWidth: columnWidth,
+          tail: tail,
+        ),
+        childCount: count,
+      ),
+    );
   }
 
   bool _matchesIndex(int index) {
@@ -852,25 +881,16 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     int rowIndex, {
     required bool phone,
     required double columnWidth,
+    required double tail,
   }) {
     final row = _rows.rows[rowIndex];
-    final band = _band(phone);
-    final child = switch (row) {
-      ThreadLandmarkRow(:final decadeStart) => _LandmarkRow(
-        key: ValueKey('landmark-$decadeStart'),
-        decade: decadeStart,
-        phone: phone,
-        contentOnLeft: _contentOnLeft(rowIndex),
-        band: band,
-      ),
-      ThreadBeatRow(:final beat, :final beatIndex) => _beatRow(
-        beat,
-        beatIndex,
-        phone: phone,
-        columnWidth: columnWidth,
-        band: band,
-      ),
-    };
+    final child = _rowChild(
+      row,
+      rowIndex,
+      phone: phone,
+      columnWidth: columnWidth,
+      tail: tail,
+    );
     final rowId = _rowId(row);
     return NotificationListener<SizeChangedLayoutNotification>(
       onNotification: (notification) {
@@ -889,6 +909,33 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         ),
       ),
     );
+  }
+
+  Widget _rowChild(
+    ThreadRow row,
+    int rowIndex, {
+    required bool phone,
+    required double columnWidth,
+    required double tail,
+  }) {
+    final band = _band(phone);
+    return switch (row) {
+      ThreadLandmarkRow(:final decadeStart) => _LandmarkRow(
+        key: ValueKey('landmark-$decadeStart'),
+        decade: decadeStart,
+        phone: phone,
+        contentOnLeft: _contentOnLeft(rowIndex),
+        band: band,
+      ),
+      ThreadBeatRow(:final beat, :final beatIndex) => _beatRow(
+        beat,
+        beatIndex,
+        phone: phone,
+        columnWidth: columnWidth,
+        tail: tail,
+        band: band,
+      ),
+    };
   }
 
   GlobalKey _rowKey(String id) => _rowKeys.putIfAbsent(id, GlobalKey.new);
@@ -967,6 +1014,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     int beatIndex, {
     required bool phone,
     required double columnWidth,
+    required double tail,
     required Widget band,
   }) {
     final side = _pinnedSideIndex(beat, beatIndex);
@@ -979,7 +1027,13 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     );
     final row = _centreRead(beat, beatIndex, phone: phone)
         ? _CentredReadRow(tile: tile, band: band)
-        : _BeatRow(phone: phone, index: side, tile: tile, band: band);
+        : _BeatRow(
+            phone: phone,
+            index: side,
+            tile: tile,
+            band: band,
+            tail: tail,
+          );
     return KeyedSubtree(
       key: ValueKey(_beatId(beat)),
       child: ThreadSettleSize(
@@ -1292,12 +1346,14 @@ class _BeatRow extends StatelessWidget {
     required this.index,
     required this.tile,
     required this.band,
+    required this.tail,
   });
 
   final bool phone;
   final int index;
   final Widget tile;
   final Widget band;
+  final double tail;
 
   @override
   Widget build(BuildContext context) {
@@ -1313,10 +1369,7 @@ class _BeatRow extends StatelessWidget {
           band,
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(
-                left: _phoneContentInset,
-                right: _phoneContentEnd,
-              ),
+              padding: EdgeInsets.only(left: _phoneContentInset, right: tail),
               child: tile,
             ),
           ),

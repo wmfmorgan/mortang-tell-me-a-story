@@ -12,6 +12,7 @@ import 'package:tell_me_a_story/data/family_thread_open_state.dart';
 import 'package:tell_me_a_story/data/family_thread_open_state_store.dart';
 import 'package:tell_me_a_story/data/photos_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
+import 'package:tell_me_a_story/features/family_thread/decade_mosaic.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
@@ -213,6 +214,113 @@ void main() {
   });
 
   testWidgets(
+    'overview and browse stay single-side at 650 and 719 with a 24 tail',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final width in [650.0, 719.0]) {
+        await tester.binding.setSurfaceSize(Size(width, 900));
+        await tester.pumpWidget(
+          _host([
+            _story('old', 2003, 'Older'),
+            _story('now', 2014, 'Cedar'),
+          ], focusStoryId: 'now'),
+        );
+        await tester.pumpAndSettle();
+        _expectSingleSideBrowse(tester, width);
+
+        await tester.pumpWidget(
+          _host(
+            [
+              _story('old', 1984, 'Older decade'),
+              _story('now', 2014, 'Cedar decade'),
+            ],
+            focusStoryId: 'now',
+            density: FamilyThreadDensity.overview,
+          ),
+        );
+        await tester.pumpAndSettle();
+        _expectSingleSideOverview(tester, width);
+      }
+    },
+  );
+
+  testWidgets('overview and browse alternate at a 720 thread area', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(720, 2000));
+    await _pumpYears(tester, const [1972, 1974, 1976, 1978]);
+    _expectAlternatingFromOldest(tester);
+    final view = tester.getRect(find.byType(ThreadView));
+    expect(view.width, 720);
+    _expectInnerEdge(tester, 1972, onLeft: true, column: 282);
+
+    await tester.pumpWidget(
+      _host(
+        [_story('d1980', 1984, 'Eighties'), _story('d1990', 1994, 'Nineties')],
+        focusStoryId: 'd1990',
+        density: FamilyThreadDensity.overview,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mosaics = find.byType(DecadeMosaic);
+    expect(mosaics, findsNWidgets(2));
+    final first = tester.getRect(mosaics.at(0));
+    final second = tester.getRect(mosaics.at(1));
+    expect(
+      first.center.dx < view.center.dx,
+      isNot(second.center.dx < view.center.dx),
+    );
+  });
+
+  testWidgets('read stays single-side at 943 with a 24 tail', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(943, 900));
+    await tester.pumpWidget(
+      _host(
+        [
+          _story('older', 1984, 'Older'),
+          _story('mid', 1996, 'Picnic', body: 'Rain', photo: 'a.jpg'),
+        ],
+        focusStoryId: 'mid',
+        density: FamilyThreadDensity.read,
+        photos: _Photos.new,
+        photoCache: ThreadPhotoCache(),
+        viewport: const Size(943, 900),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final view = tester.getRect(find.byType(ThreadView));
+    final card = tester.getRect(_expandedCardOf('Picnic'));
+    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.right, closeTo(view.right - 24, 1));
+    expect(card.width, closeTo(threadSingleSideColumn(943), 2));
+  });
+
+  testWidgets('read alternates at a 944 thread area', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(944, 900));
+    await tester.pumpWidget(
+      _host(
+        [
+          _story('older', 1984, 'Older'),
+          _story('mid', 1996, 'Picnic', body: 'Rain', photo: 'a.jpg'),
+        ],
+        focusStoryId: 'mid',
+        density: FamilyThreadDensity.read,
+        photos: _Photos.new,
+        photoCache: ThreadPhotoCache(),
+        viewport: const Size(944, 900),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final view = tester.getRect(find.byType(ThreadView));
+    final card = tester.getRect(_expandedCardOf('Picnic'));
+    expect(card.width, closeTo(560, 2));
+    expect(card.center.dx, closeTo(view.center.dx, 2));
+  });
+
+  testWidgets(
     'landmark row is 56 before the first beat of each decade in browse and read and never takes focus',
     (tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -360,7 +468,7 @@ void main() {
         .getSize(find.widgetWithText(ThreadBeatTile, anchorTitle))
         .height;
 
-    await tester.binding.setSurfaceSize(const Size(640, 800));
+    await tester.binding.setSurfaceSize(const Size(500, 800));
     await tester.pumpAndSettle();
 
     expect(
@@ -601,13 +709,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final column = 660 - threadContentLead - threadPhoneTail;
+    final column = threadSingleSideColumn(660);
     final width = tester.getSize(_expandedCardOf('Picnic')).width;
     expect(width, closeTo(column, 2));
     expect(width, isNot(closeTo(560, 2)));
-    final tile = tester.getRect(find.widgetWithText(ThreadBeatTile, 'Picnic'));
+    final card = tester.getRect(_expandedCardOf('Picnic'));
     final view = tester.getRect(find.byType(ThreadView));
-    expect((tile.center.dx - view.center.dx).abs(), greaterThan(24));
+    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.right, closeTo(view.right - 24, 1));
   });
 
   testWidgets('read at 800 uses a full-column expanded card not a side slot', (
@@ -629,7 +738,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final column = 800 - threadContentLead - threadPhoneTail;
+    final column = threadSingleSideColumn(800);
     final width = tester.getSize(_expandedCardOf('Picnic')).width;
     expect(width, closeTo(column, 2));
     expect(_isCentred(tester, 'Picnic'), isTrue);
@@ -1483,14 +1592,40 @@ void _expectBeatSide(WidgetTester tester, int year, {required bool onLeft}) {
   expect(tile.center.dx < spine, onLeft, reason: '$year');
 }
 
-void _expectInnerEdge(WidgetTester tester, int year, {required bool onLeft}) {
+void _expectInnerEdge(
+  WidgetTester tester,
+  int year, {
+  required bool onLeft,
+  double column = 394,
+}) {
   final medal = tester.getRect(_inRow(year, find.byType(YearMedallion)));
   final tile = tester.getRect(_inRow(year, find.byType(ThreadBeatTile)));
   final view = tester.getRect(find.byType(ThreadView));
   final spine = view.center.dx;
   final gap = onLeft ? spine - medal.right : medal.left - spine;
   expect(gap, closeTo(62, 1), reason: '$year');
-  expect(tile.width, closeTo(394, 1), reason: '$year');
+  expect(tile.width, closeTo(column, 1), reason: '$year');
+}
+
+void _expectSingleSideBrowse(WidgetTester tester, double width) {
+  final view = tester.getRect(find.byType(ThreadView));
+  expect(view.width, width);
+  final card = tester.getRect(find.byType(StoryCard));
+  expect(card.left - view.left, closeTo(72, 1), reason: '$width');
+  expect(card.right, closeTo(view.right - 24, 1), reason: '$width');
+  expect(
+    card.width,
+    closeTo(threadSingleSideColumn(width), 1),
+    reason: '$width',
+  );
+}
+
+void _expectSingleSideOverview(WidgetTester tester, double width) {
+  final view = tester.getRect(find.byType(ThreadView));
+  expect(view.width, width);
+  final mosaic = tester.getRect(find.byType(DecadeMosaic).first);
+  expect(mosaic.left - view.left, closeTo(72, 1), reason: '$width');
+  expect(mosaic.center.dx, greaterThan(view.left + 32), reason: '$width');
 }
 
 Finder _inRow(int year, Finder matching) {

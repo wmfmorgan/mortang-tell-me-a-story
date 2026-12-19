@@ -199,6 +199,70 @@ void main() {
     expect(card.left - view.left, closeTo(72, 2));
   });
 
+  testWidgets('overview and browse spine centre is 32 at 650 and 719', (
+    tester,
+  ) async {
+    for (final width in [650.0, 719.0]) {
+      for (final density in [
+        FamilyThreadDensity.browse,
+        FamilyThreadDensity.overview,
+      ]) {
+        await tester.binding.setSurfaceSize(Size(width, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(
+          _host(
+            [_story('old', 2003, 'Older'), _story('now', 2014, 'Cedar')],
+            density: density,
+            focusStoryId: 'now',
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.pump();
+        _expectSingleSideSpine(tester);
+      }
+    }
+  });
+
+  testWidgets('browse spine is centred at a 720 thread area', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(720, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _host([_story('old', 2003, 'Older'), _story('now', 2014, 'Cedar')]),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+    _expectCentredSpine(tester);
+  });
+
+  testWidgets('read spine centre is 32 at 943 and centred at 944', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(943, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _host(
+        [_story('old', 1984, 'Older'), _story('mid', 1996, 'Picnic')],
+        density: FamilyThreadDensity.read,
+        focusStoryId: 'mid',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+    _expectSingleSideSpine(tester);
+
+    await tester.binding.setSurfaceSize(const Size(944, 900));
+    await tester.pumpWidget(
+      _host(
+        [_story('old', 1984, 'Older'), _story('mid', 1996, 'Picnic')],
+        density: FamilyThreadDensity.read,
+        focusStoryId: 'mid',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+    _expectCentredSpine(tester);
+  });
+
   testWidgets('band is painted behind the expanded read card', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -243,6 +307,36 @@ Size _sceneSize(WidgetTester tester) {
 
 Path? _scenePath(WidgetTester tester) {
   return _scenePainter(tester).debugCenterline(_sceneSize(tester));
+}
+
+double _spineMeanX(WidgetTester tester) {
+  final path = _scenePath(tester);
+  expect(path, isNotNull);
+  final metric = path!.computeMetrics().single;
+  var sumX = 0.0;
+  var count = 0;
+  for (var d = 0.0; d <= metric.length; d += 2) {
+    sumX += metric.getTangentForOffset(d.clamp(0, metric.length))!.position.dx;
+    count++;
+  }
+  expect(count, greaterThan(0));
+  return sumX / count;
+}
+
+void _expectSingleSideSpine(WidgetTester tester) {
+  final view = tester.getRect(find.byType(ThreadView));
+  expect(_spineMeanX(tester), closeTo(view.left + 32, 2));
+}
+
+void _expectCentredSpine(WidgetTester tester) {
+  final view = tester.getRect(find.byType(ThreadView));
+  final xs = [for (final point in _pathSample(tester)) point.dx];
+  expect(xs.reduce(math.min), lessThan(view.center.dx));
+  expect(xs.reduce(math.max), greaterThan(view.center.dx));
+  expect(
+    (_spineMeanX(tester) - view.center.dx).abs(),
+    lessThan((_spineMeanX(tester) - (view.left + 32)).abs()),
+  );
 }
 
 void _expectDashPeriod(WidgetTester tester, {required double tolerance}) {

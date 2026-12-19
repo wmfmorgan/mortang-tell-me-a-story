@@ -12,7 +12,10 @@ import 'package:tell_me_a_story/data/family_thread_open_state.dart';
 import 'package:tell_me_a_story/data/family_thread_open_state_store.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
+import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 import 'package:tell_me_a_story/features/family_thread/time_scrubber.dart';
 
 import '../../support/family_thread_surface.dart';
@@ -431,6 +434,50 @@ void main() {
 
     expect(find.byType(TimeScrubber), findsNothing);
     expect(find.byKey(const Key('time-scrubber')), findsNothing);
+  });
+
+  testWidgets('phone chrome stays on window width 599 versus 600 and 650', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final stories = [
+      threadStory('old', 2003, 'Older'),
+      threadStory('now', 2014, 'Cedar'),
+    ];
+
+    await tester.binding.setSurfaceSize(const Size(599, 900));
+    await tester.pumpWidget(_page(stories));
+    await tester.pumpAndSettle();
+    var scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
+    expect(scrubber.height, closeTo(threadScrubberExtent, 1));
+    expect(scrubber.width, greaterThan(threadScrubberExtent + 1));
+    var view = tester.getRect(find.byType(ThreadView));
+    expect(view.width, closeTo(599, 1));
+    var card = tester.getRect(find.byType(StoryCard));
+    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.right, closeTo(view.right - 16, 1));
+
+    await tester.binding.setSurfaceSize(const Size(600, 900));
+    await tester.pumpWidget(_page(stories));
+    await tester.pumpAndSettle();
+    scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
+    expect(scrubber.width, closeTo(threadScrubberExtent, 1));
+    view = tester.getRect(find.byType(ThreadView));
+    expect(view.width, closeTo(600 - threadScrubberExtent, 1));
+    card = tester.getRect(find.byType(StoryCard));
+    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.right, closeTo(view.right - 16, 1));
+
+    await tester.binding.setSurfaceSize(const Size(650, 900));
+    await tester.pumpWidget(_page(stories));
+    await tester.pumpAndSettle();
+    scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
+    expect(scrubber.width, closeTo(threadScrubberExtent, 1));
+    view = tester.getRect(find.byType(ThreadView));
+    expect(view.width, closeTo(650 - threadScrubberExtent, 1));
+    card = tester.getRect(find.byType(StoryCard));
+    expect(card.left - view.left, closeTo(72, 1));
+    expect(card.right, closeTo(view.right - 16, 1));
   });
 }
 
