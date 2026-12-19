@@ -43,7 +43,7 @@ permissions:
 ## Analyze: ceiling, not zero
 - Gate: the total issue count is ≤ 27 and errors = 0. It fails on either.
 - How: run `flutter analyze --no-fatal-infos --no-fatal-warnings`, capture the output, then fail if any line contains `error •`, or if the `N issues found` count is > `ANALYZE_CEILING`. "No issues found!" counts as 0.
-- `ANALYZE_CEILING: 27` is a workflow `env`. It only ratchets down: a PR that fixes issues lowers it in the same PR, and no PR raises it without a Gilfoyle/Bill lock.
+- The analyze ceiling (`27` in `scripts/tools/analyze_ceiling`, read by `scripts/tools/ci_flutter.sh`) only ratchets down: a PR that fixes issues lowers it in the same PR, and no PR raises it without a Gilfoyle/Bill lock.
 
 ## Format
 - `dart format` with default settings (page width 80, no `formatter:` override). The #43 PR's first commit was formatter output only, so main starts clean. Format churn in a feature PR is still only allowed in files the PR changes on purpose.
