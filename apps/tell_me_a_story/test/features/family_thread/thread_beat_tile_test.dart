@@ -26,7 +26,7 @@ void main() {
     expect(text.style?.fontWeight, FontWeight.w400);
     expect(text.style?.color, albumInk);
     expect(text.style?.fontFamily, contains('Newsreader'));
-    expect(find.text('1996'), findsOneWidget);
+    expect(find.text('1996'), findsNothing);
   });
 
   testWidgets('browse meta joins place and people on one line', (tester) async {

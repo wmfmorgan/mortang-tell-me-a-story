@@ -42,6 +42,12 @@ const threadStitchRingOutset = 6.0;
 const threadCompactRowPad = 24.0;
 const threadExpandedRowPad = 64.0;
 const threadExpandedLead = 32.0;
+
+/// Gap from focused chip bottom to expanded card top. UX §2.3.
+const threadFocusedChipGap = 16.0;
+
+/// Top lead in centred Read: gap plus focused chip height (28). UX §2.3–2.4.
+const threadExpandedChipRoom = 44.0;
 const threadExpandedTopInset = 24.0;
 const threadBodyPad = 16.0;
 const threadExpandedPad = 24.0;

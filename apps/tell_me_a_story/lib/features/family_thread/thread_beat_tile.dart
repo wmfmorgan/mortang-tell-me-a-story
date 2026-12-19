@@ -94,8 +94,9 @@ class ThreadBeatTile extends StatelessWidget {
       );
     }
     if (!_readFocus) return child;
+    final topLead = phone ? threadExpandedLead : threadExpandedChipRoom;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: threadExpandedLead),
+      padding: EdgeInsets.only(top: topLead, bottom: threadExpandedLead),
       child: child,
     );
   }
@@ -379,7 +380,7 @@ class _YearContents extends StatelessWidget {
   }
 
   Widget _row(BuildContext context, Story story, String title) {
-    final copy = Expanded(child: _copy(context, story, title));
+    final copy = Expanded(child: _copy(story, title));
     const gap = SizedBox(width: threadMedallionGap);
     final minHeight = _browseMinHeight(
       title,
@@ -396,7 +397,7 @@ class _YearContents extends StatelessWidget {
     );
   }
 
-  Widget _copy(BuildContext context, Story story, String title) {
+  Widget _copy(Story story, String title) {
     final meta = _yearMeta(story);
     final align = bandOnLeft ? TextAlign.start : TextAlign.end;
     return Column(
@@ -406,10 +407,6 @@ class _YearContents extends StatelessWidget {
           ? CrossAxisAlignment.start
           : CrossAxisAlignment.end,
       children: [
-        Text(
-          '${beat.year}',
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink),
-        ),
         if (title.isNotEmpty) _title(title, align),
         if (meta != null) _meta(meta, align),
       ],
