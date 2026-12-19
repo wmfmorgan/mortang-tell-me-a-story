@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -291,12 +293,35 @@ ThreadSceneBandPainter _scenePainter(WidgetTester tester) {
 
 Size _sceneSize(WidgetTester tester) => tester.getSize(_sceneBandPaint);
 
+double? _centerlineXAt(WidgetTester tester, double sceneY) {
+  final path = _scenePainter(tester).debugCenterline(_sceneSize(tester));
+  if (path == null) return null;
+  final metric = path.computeMetrics().first;
+  final length = metric.length;
+  if (length <= 0) return null;
+  double yAt(double arc) => metric.getTangentForOffset(arc)!.position.dy;
+  if (yAt(0) >= sceneY) return metric.getTangentForOffset(0)!.position.dx;
+  if (yAt(length) <= sceneY) {
+    return metric.getTangentForOffset(length)!.position.dx;
+  }
+  var lo = 0.0;
+  var hi = length;
+  for (var i = 0; i < 32; i++) {
+    final mid = (lo + hi) / 2;
+    if (yAt(mid) < sceneY) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return metric.getTangentForOffset((lo + hi) / 2)!.position.dx;
+}
+
 Future<void> _expectChipOnSpine(WidgetTester tester, String year) async {
   final bandBox = tester.getRect(_sceneBandPaint);
   final chip = tester.getRect(find.widgetWithText(YearChip, year));
   final sceneY = chip.center.dy - bandBox.top;
-  final spineX = _scenePainter(tester)
-      .centerlineXAt(_sceneSize(tester), sceneY);
+  final spineX = _centerlineXAt(tester, sceneY);
   expect(spineX, isNotNull);
   expect(chip.center.dx - bandBox.left, closeTo(spineX!, 1.5));
 }

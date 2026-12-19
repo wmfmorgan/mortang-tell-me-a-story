@@ -297,32 +297,6 @@ class ThreadSceneBandPainter extends CustomPainter {
     return _centerline(stackBox, size)?.path;
   }
 
-  /// Scene x on the painted spine at [sceneY], for widget tests.
-  @visibleForTesting
-  double? centerlineXAt(Size size, double sceneY) {
-    final path = debugCenterline(size);
-    if (path == null) return null;
-    final metric = path.computeMetrics().first;
-    final length = metric.length;
-    if (length <= 0) return null;
-    double yAt(double arc) => metric.getTangentForOffset(arc)!.position.dy;
-    if (yAt(0) >= sceneY) return metric.getTangentForOffset(0)!.position.dx;
-    if (yAt(length) <= sceneY) {
-      return metric.getTangentForOffset(length)!.position.dx;
-    }
-    var lo = 0.0;
-    var hi = length;
-    for (var i = 0; i < 32; i++) {
-      final mid = (lo + hi) / 2;
-      if (yAt(mid) < sceneY) {
-        lo = mid;
-      } else {
-        hi = mid;
-      }
-    }
-    return metric.getTangentForOffset((lo + hi) / 2)!.position.dx;
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
     final stackBox = data.stackKey.currentContext?.findRenderObject();
