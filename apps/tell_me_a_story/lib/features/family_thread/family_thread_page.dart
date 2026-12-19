@@ -791,50 +791,32 @@ class _ThreadToolbar extends StatelessWidget {
           enabled: enabled,
           onChanged: onDensity,
         );
-        final wrap = _phoneToolbarWraps(
-          maxWidth: maxW,
-          activeCount: activeCount,
-          textScaler: MediaQuery.textScalerOf(context),
-        );
-        if (!wrap) {
-          return SizedBox(
-            height: 56,
-            child: Row(children: [filters, const Spacer(), densityControl]),
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            filters,
-            const SizedBox(height: 8),
-            SizedBox(
-              key: const Key('toolbar-density-slot'),
-              width: maxW,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: densityControl,
-              ),
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: SizedBox(
+            width: maxW,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                filters,
+                ConstrainedBox(
+                  key: const Key('toolbar-density-slot'),
+                  constraints: BoxConstraints(maxWidth: maxW),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: densityControl,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
-  }
-
-  static bool _phoneToolbarWraps({
-    required double maxWidth,
-    required int activeCount,
-    required TextScaler textScaler,
-  }) {
-    const filtersBase = 99.45187377929688;
-    const filtersActiveDelta = 11.5;
-    const densityRow = 273.549524307251;
-    const gap = 8.0;
-    final scale = textScaler.scale(14) / 14;
-    final filters = (filtersBase + activeCount * filtersActiveDelta) * scale;
-    return filters + gap + densityRow * scale > maxWidth;
   }
 }
 

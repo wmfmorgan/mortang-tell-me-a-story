@@ -156,8 +156,8 @@ void main() {
 
     expect(density.top, greaterThanOrEqualTo(filters.bottom));
     expect(
-      tester.getSize(find.byKey(const Key('toolbar-density-slot'))).width,
-      390 - 32,
+      tester.getRect(find.byKey(const Key('toolbar-density-slot'))).left,
+      closeTo(16, 1.5),
     );
     expect(density.left, closeTo(16, 1.5));
   });
@@ -175,10 +175,11 @@ void main() {
     final density = tester.getRect(find.byType(DensityControl));
     expect(density.top, greaterThanOrEqualTo(filters.bottom));
     expect(
-      tester.getSize(find.byKey(const Key('toolbar-density-slot'))).width,
-      390 - 32,
+      tester.getRect(find.byKey(const Key('toolbar-density-slot'))).left,
+      closeTo(16, 1.5),
     );
     expect(filters.left, closeTo(16, 1.5));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('thread content is clipped below toolbar and filter pills', (
