@@ -23,6 +23,7 @@ import 'package:tell_me_a_story/features/family_thread/thread_photo.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
+import 'package:tell_me_a_story/features/family_thread/year_chip.dart';
 import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
 
 import '../../support/family_thread_surface.dart';
@@ -45,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Second'), findsNothing);
-    expect(find.text('1996'), findsOneWidget);
+    expect(find.widgetWithText(YearChip, '1996'), findsOneWidget);
     expect(find.text('Newest'), findsOneWidget);
 
     final tile = tester.getRect(find.widgetWithText(ThreadBeatTile, 'Newest'));

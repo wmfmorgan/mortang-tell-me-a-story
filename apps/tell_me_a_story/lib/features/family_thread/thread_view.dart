@@ -6,6 +6,7 @@ import '../../core/theme/album_theme.dart';
 import '../../data/family_thread_density.dart';
 import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
+import 'beat_node.dart';
 import 'family_thread_copy.dart';
 import 'no_match_card.dart';
 import 'thread_band.dart';
@@ -24,6 +25,8 @@ import 'thread_row_metrics.dart'
     show
         threadBandLane,
         threadContentLead,
+        threadExpandedChipRoom,
+        threadFocusedChipGap,
         threadLandmarkFont,
         ThreadLayoutMode,
         threadLayoutMode,
@@ -34,6 +37,7 @@ import 'thread_row_metrics.dart'
         threadSingleSideColumn,
         threadSingleSideTail;
 import 'thread_rows.dart';
+import 'year_chip.dart';
 
 const threadPhoneBreakpoint = 600.0;
 
@@ -930,6 +934,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       ThreadBeatRow(:final beat, :final beatIndex) => _beatRow(
         beat,
         beatIndex,
+        rowIndex: rowIndex,
         phone: phone,
         columnWidth: columnWidth,
         tail: tail,
@@ -1012,6 +1017,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   Widget _beatRow(
     ThreadBeat beat,
     int beatIndex, {
+    required int rowIndex,
     required bool phone,
     required double columnWidth,
     required double tail,
@@ -1025,7 +1031,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       phone: phone,
       bandOnLeft: !_tileOnLeft(side, phone: phone),
     );
-    final row = _centreRead(beat, beatIndex, phone: phone)
+    final centreRead = _centreRead(beat, beatIndex, phone: phone);
+    final row = centreRead
         ? _CentredReadRow(tile: tile, band: band)
         : _BeatRow(
             phone: phone,
@@ -1039,8 +1046,37 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       child: ThreadSettleSize(
         animation: _settle,
         from: _settleFrom(beatIndex),
-        child: row,
+        child: _marked(
+          beat: beat,
+          beatIndex: beatIndex,
+          rowIndex: rowIndex,
+          phone: phone,
+          centreRead: centreRead,
+          row: row,
+        ),
       ),
+    );
+  }
+
+  Widget _marked({
+    required ThreadBeat beat,
+    required int beatIndex,
+    required int rowIndex,
+    required bool phone,
+    required bool centreRead,
+    required Widget row,
+  }) {
+    return _BeatMarkerLayer(
+      beat: beat,
+      rowIndex: rowIndex,
+      phone: phone,
+      centreRead: centreRead,
+      focused: beatIndex == _focusIndex,
+      matches: widget.filter.matchesBeat(beat),
+      density: widget.density,
+      bandRepaint: _bandRepaint,
+      onBeat: widget.onBeat,
+      child: row,
     );
   }
 
@@ -1314,6 +1350,108 @@ int _beatSortKey(ThreadBeat beat) {
     YearBeat(:final year) => year,
     StoryBeat(:final story) => story.publishedStart.millisecondsSinceEpoch,
   };
+}
+
+class _BeatMarkerLayer extends StatelessWidget {
+  const _BeatMarkerLayer({
+    required this.beat,
+    required this.rowIndex,
+    required this.phone,
+    required this.centreRead,
+    required this.focused,
+    required this.matches,
+    required this.density,
+    required this.bandRepaint,
+    required this.child,
+    this.onBeat,
+  });
+
+  final ThreadBeat beat;
+  final int rowIndex;
+  final bool phone;
+  final bool centreRead;
+  final bool focused;
+  final bool matches;
+  final FamilyThreadDensity density;
+  final ThreadBandRepaint bandRepaint;
+  final Widget child;
+  final void Function(ThreadBeat beat, {required bool focused})? onBeat;
+
+  @override
+  Widget build(BuildContext context) {
+    final marker = _marker();
+    if (marker == null) return child;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        Positioned.fill(
+          child: ListenableBuilder(
+            listenable: bandRepaint,
+            builder: (context, _) => LayoutBuilder(builder: _markerOverlay),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _markerOverlay(BuildContext context, BoxConstraints constraints) {
+    final marker = _marker();
+    if (marker == null) return const SizedBox.shrink();
+    final liveY = centreRead
+        ? threadExpandedChipRoom -
+              threadFocusedChipGap -
+              YearChip.focusedHeight / 2
+        : constraints.maxHeight / 2;
+    final spineCenter = phone
+        ? _phoneLeadWidth + threadBandLaneSingle / 2
+        : constraints.maxWidth / 2;
+    final x = threadSpineXAt(
+      repaint: bandRepaint,
+      rowIndex: rowIndex,
+      liveYInRow: liveY,
+      spineCenterX: spineCenter,
+      singleSide: phone,
+    );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: x,
+          top: liveY,
+          child: FractionalTranslation(
+            translation: const Offset(-0.5, -0.5),
+            child: marker,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget? _marker() {
+    final tap = !matches || onBeat == null
+        ? null
+        : () => onBeat!(beat, focused: focused);
+    return switch (density) {
+      FamilyThreadDensity.overview => switch (beat) {
+        DecadeBeat() => matches ? BeatNode(focused: focused, onTap: tap) : null,
+        YearBeat() || StoryBeat() => null,
+      },
+      FamilyThreadDensity.browse || FamilyThreadDensity.read => switch (beat) {
+        YearBeat(:final year) => YearChip(
+          year: year,
+          focused: focused && matches,
+          onTap: tap,
+        ),
+        StoryBeat(:final story) => YearChip(
+          year: story.publishedStart.year,
+          focused: focused && matches,
+          onTap: tap,
+        ),
+        DecadeBeat() => null,
+      },
+    };
+  }
 }
 
 class _CentredReadRow extends StatelessWidget {

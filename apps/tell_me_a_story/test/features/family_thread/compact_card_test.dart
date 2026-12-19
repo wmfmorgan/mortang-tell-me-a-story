@@ -6,6 +6,7 @@ import 'package:tell_me_a_story/data/family_thread_density.dart';
 import 'package:tell_me_a_story/data/photos_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/card_chips.dart';
+import 'package:tell_me_a_story/features/family_thread/compact_card.dart';
 import 'package:tell_me_a_story/features/family_thread/photo_fan.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
@@ -200,12 +201,32 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       await tester.pumpWidget(_thread(width: 1280));
       await tester.pumpAndSettle();
-      expect(tester.getSize(_parchmentOf('older')).width, closeTo(400, 1));
+      expect(
+        tester
+            .getSize(
+              find.descendant(
+                of: find.byKey(const ValueKey('older')),
+                matching: find.byType(CompactCard),
+              ),
+            )
+            .width,
+        closeTo(400, 1),
+      );
 
       await tester.binding.setSurfaceSize(const Size(390, 844));
       await tester.pumpWidget(_thread(width: 390));
       await tester.pumpAndSettle();
-      expect(tester.getSize(_parchmentOf('older')).width, closeTo(302, 1));
+      expect(
+        tester
+            .getSize(
+              find.descendant(
+                of: find.byKey(const ValueKey('older')),
+                matching: find.byType(CompactCard),
+              ),
+            )
+            .width,
+        closeTo(302, 1),
+      );
     },
   );
 }
