@@ -146,16 +146,28 @@ class _FilterHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            FamilyThreadCopy.filters,
-            style: Theme.of(context).textTheme.titleMedium,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  FamilyThreadCopy.filters,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                if (countLabel != null)
+                  Text(
+                    countLabel!,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                      color: albumInkDim,
+                    ),
+                  ),
+              ],
+            ),
           ),
-          if (countLabel != null) ...[
-            const SizedBox(width: 8),
-            Text(countLabel!, style: Theme.of(context).textTheme.labelLarge),
-          ],
-          const Spacer(),
           if (onClose != null)
             IconButton(
               tooltip: FamilyThreadCopy.closeFilters,
