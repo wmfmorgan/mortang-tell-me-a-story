@@ -298,15 +298,15 @@ class _ThreadMarkerTapState extends State<_ThreadMarkerTap> {
         if (down == null || event.pointer != _pointer) return;
         if ((event.position - down).distance > kTouchSlop) _dragged = true;
       },
-      onPointerUp: (event) => _release(event),
-      onPointerCancel: (event) => _release(event),
+      onPointerUp: (event) => _release(event, fire: true),
+      onPointerCancel: (event) => _release(event, fire: false),
       child: widget.child,
     );
   }
 
-  void _release(PointerEvent event) {
+  void _release(PointerEvent event, {required bool fire}) {
     if (event.pointer != _pointer) return;
-    if (!_dragged) widget.onTap();
+    if (fire && !_dragged) widget.onTap();
     _down = null;
     _pointer = null;
     _dragged = false;

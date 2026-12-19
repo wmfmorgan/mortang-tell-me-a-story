@@ -138,6 +138,7 @@ class ThreadBandRepaint extends ChangeNotifier {
   double _originNominal = 0.0;
   var _heightsDirty = false;
   var _notifyScheduled = false;
+  var _disposed = false;
 
   List<double> get pitches => _pitches;
   List<GlobalKey> get keys => _keys;
@@ -167,7 +168,14 @@ class ThreadBandRepaint extends ChangeNotifier {
       _heights.removeWhere((id, _) => !rowIds.contains(id));
     }
     if (pitchesChanged) _heights.clear();
+    if (pitchesChanged || idsChanged) _heightsDirty = true;
     _rebuildMap();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 
   void touch() {
@@ -180,12 +188,14 @@ class ThreadBandRepaint extends ChangeNotifier {
     _notifyScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _notifyScheduled = false;
+      if (_disposed) return;
       if (_heightsDirty) syncHeightsFromLayoutIfDirty();
       notifyListeners();
     });
   }
 
   void syncHeightsFromLayoutIfDirty() {
+    if (!_heightsDirty) return;
     _heightsDirty = false;
     _pullHeightsFromLayout();
   }

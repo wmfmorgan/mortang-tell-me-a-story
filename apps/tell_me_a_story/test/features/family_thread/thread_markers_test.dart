@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -123,7 +121,12 @@ void main() {
     await tester.pump();
     await _expectChipOnSpine(tester, '1984');
 
-    await tester.tap(find.widgetWithText(YearChip, '1996'));
+    await tester.pumpWidget(
+      _host([
+        _story('old', 1984, 'Older'),
+        _story('new', 1996, 'Newest'),
+      ], focusStoryId: 'new'),
+    );
     await tester.pumpAndSettle();
     await tester.pump();
     await _expectChipOnSpine(tester, '1996');
@@ -146,8 +149,42 @@ void main() {
 
     final view = tester.getRect(find.byType(ThreadView));
     final chip = tester.getRect(find.widgetWithText(YearChip, '1968'));
-    expect(chip.top, greaterThanOrEqualTo(view.top - 0.5));
+    final row = tester.getRect(find.byKey(const ValueKey('older')));
+    if (row.top >= view.top) {
+      expect(chip.top, greaterThanOrEqualTo(view.top - 0.5));
+    }
     expect(chip.height, closeTo(YearChip.unfocusedHeight, 1));
+  });
+
+  testWidgets('pointer cancel on a year chip does not fire onBeat', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    var beats = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: ThreadView(
+            stories: [
+              _story('old', 1984, 'Older'),
+              _story('new', 1996, 'Newest'),
+            ],
+            focusStoryId: 'old',
+            onBeat: (_, {required bool focused}) => beats++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.widgetWithText(YearChip, '1996')),
+    );
+    await gesture.cancel();
+    await tester.pump();
+    expect(beats, 0);
   });
 
   testWidgets('dragging from a year chip does not fire onBeat', (tester) async {

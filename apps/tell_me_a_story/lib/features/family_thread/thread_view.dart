@@ -1294,7 +1294,7 @@ class _ThreadScroll extends CustomScrollView {
     required super.slivers,
     required this.onDensityDelta,
     required this.now,
-  }) : super(clipBehavior: Clip.none);
+  });
 
   final ValueChanged<int>? onDensityDelta;
   final Duration Function()? now;
@@ -1433,23 +1433,25 @@ class _BeatMarkerLayer extends StatelessWidget {
         ? null
         : () => onBeat!(beat, focused: focused);
     return switch (density) {
-      FamilyThreadDensity.overview =>
-        matches ? BeatNode(focused: focused, onTap: tap) : null,
-      FamilyThreadDensity.browse || FamilyThreadDensity.read => YearChip(
-        year: _markerYear(beat),
-        focused: focused && matches,
-        onTap: tap,
-      ),
+      FamilyThreadDensity.overview => switch (beat) {
+        DecadeBeat() => matches ? BeatNode(focused: focused, onTap: tap) : null,
+        YearBeat() || StoryBeat() => null,
+      },
+      FamilyThreadDensity.browse || FamilyThreadDensity.read => switch (beat) {
+        YearBeat(:final year) => YearChip(
+          year: year,
+          focused: focused && matches,
+          onTap: tap,
+        ),
+        StoryBeat(:final story) => YearChip(
+          year: story.publishedStart.year,
+          focused: focused && matches,
+          onTap: tap,
+        ),
+        DecadeBeat() => null,
+      },
     };
   }
-}
-
-int _markerYear(ThreadBeat beat) {
-  return switch (beat) {
-    YearBeat(:final year) => year,
-    StoryBeat(:final story) => story.publishedStart.year,
-    DecadeBeat() => throw StateError('year chip on decade beat'),
-  };
 }
 
 class _CentredReadRow extends StatelessWidget {
