@@ -7,6 +7,7 @@ import '../../data/family_thread_density.dart';
 import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
 import 'beat_node.dart';
+import 'chip_connector.dart';
 import 'family_thread_copy.dart';
 import 'no_match_card.dart';
 import 'thread_band.dart';
@@ -1052,6 +1053,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
           rowIndex: rowIndex,
           phone: phone,
           centreRead: centreRead,
+          contentOnLeft: _tileOnLeft(side, phone: phone),
           row: row,
         ),
       ),
@@ -1064,6 +1066,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     required int rowIndex,
     required bool phone,
     required bool centreRead,
+    required bool contentOnLeft,
     required Widget row,
   }) {
     return _BeatMarkerLayer(
@@ -1071,6 +1074,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       rowIndex: rowIndex,
       phone: phone,
       centreRead: centreRead,
+      contentOnLeft: contentOnLeft,
       focused: beatIndex == _focusIndex,
       matches: widget.filter.matchesBeat(beat),
       density: widget.density,
@@ -1329,6 +1333,8 @@ class _FocusAnnouncement extends StatelessWidget {
   }
 }
 
+double _nonNegative(double value) => value < 0 ? 0 : value;
+
 bool _tileOnLeft(int index, {required bool phone}) => !phone && index.isEven;
 
 List<int> _sideRanksOf(List<ThreadBeat> beats) {
@@ -1358,6 +1364,7 @@ class _BeatMarkerLayer extends StatelessWidget {
     required this.rowIndex,
     required this.phone,
     required this.centreRead,
+    required this.contentOnLeft,
     required this.focused,
     required this.matches,
     required this.density,
@@ -1370,6 +1377,7 @@ class _BeatMarkerLayer extends StatelessWidget {
   final int rowIndex;
   final bool phone;
   final bool centreRead;
+  final bool contentOnLeft;
   final bool focused;
   final bool matches;
   final FamilyThreadDensity density;
@@ -1416,6 +1424,8 @@ class _BeatMarkerLayer extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
+        if (_drawConnector)
+          _connector(x: x, liveY: liveY, spineCenter: spineCenter),
         Positioned(
           left: x,
           top: liveY,
@@ -1426,6 +1436,41 @@ class _BeatMarkerLayer extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  bool get _drawConnector {
+    if (centreRead) return false;
+    return density == FamilyThreadDensity.browse ||
+        density == FamilyThreadDensity.read;
+  }
+
+  Widget _connector({
+    required double x,
+    required double liveY,
+    required double spineCenter,
+  }) {
+    final span = _connectorSpan(x: x, spineCenter: spineCenter);
+    return Positioned(
+      left: span.left,
+      top: liveY - 0.5,
+      child: ChipConnector(width: span.width, focused: focused && matches),
+    );
+  }
+
+  ({double left, double width}) _connectorSpan({
+    required double x,
+    required double spineCenter,
+  }) {
+    if (phone) {
+      return (left: x, width: _nonNegative(threadContentLead - x));
+    }
+    final reach = threadBandLane / 2 + threadSideGap;
+    if (contentOnLeft) {
+      final inner = spineCenter - reach;
+      return (left: inner, width: _nonNegative(x - inner));
+    }
+    final inner = spineCenter + reach;
+    return (left: x, width: _nonNegative(inner - x));
   }
 
   Widget? _marker() {
