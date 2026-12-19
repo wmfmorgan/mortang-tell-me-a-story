@@ -20,7 +20,12 @@ fi
   exit 1
 }
 
-tmp_root="${RUNNER_TEMP:-$(mktemp -d)}"
+if [ -n "${RUNNER_TEMP:-}" ]; then
+  tmp_root="$RUNNER_TEMP"
+else
+  tmp_root="$(mktemp -d)"
+  trap 'rm -rf "$tmp_root"' EXIT
+fi
 out="${tmp_root}/analyze.txt"
 test_out="${tmp_root}/flutter_test.txt"
 
@@ -61,11 +66,21 @@ fi
 flutter test 2>&1 | tee "$test_out"
 
 test_line=$(grep -E '^[0-9]{2}:[0-9]{2} \+[0-9]+' "$test_out" | tail -n 1 || true)
-p=$(printf '%s' "$test_line" | grep -Eo '\+[0-9]+' | head -n 1 | tr -d '+' || true)
-s=$(printf '%s' "$test_line" | grep -Eo '~[0-9]+' | head -n 1 | tr -d '~' || true)
-f=$(printf '%s' "$test_line" | grep -Eo '\-[0-9]+' | head -n 1 | tr -d '-' || true)
+if [ -n "$test_line" ]; then
+  p=$(printf '%s' "$test_line" | grep -Eo '\+[0-9]+' | head -n 1 | tr -d '+' || true)
+  s=$(printf '%s' "$test_line" | grep -Eo '~[0-9]+' | head -n 1 | tr -d '~' || true)
+else
+  gh_line=$(
+    grep -E '[0-9]+ tests? passed' "$test_out" | tail -n 1 || true
+  )
+  p=$(
+    printf '%s' "$gh_line" | grep -Eo '[0-9]+ tests? passed' | head -n 1 | grep -Eo '^[0-9]+' || true
+  )
+  s=$(
+    printf '%s' "$gh_line" | grep -Eo '[0-9]+ skipped' | head -n 1 | grep -Eo '^[0-9]+' || true
+  )
+fi
 p=${p:-0}
 s=${s:-0}
-f=${f:-0}
 
-echo "ci_flutter: overbuild OK | format OK | analyze ${count}/${ANALYZE_CEILING} | tests +${p} ~${s} -${f} | exit 0"
+echo "ci_flutter: overbuild OK | format OK | analyze ${count}/${ANALYZE_CEILING} | tests +${p} ~${s} | exit 0"

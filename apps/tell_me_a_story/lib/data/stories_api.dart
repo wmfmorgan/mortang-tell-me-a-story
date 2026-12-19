@@ -465,7 +465,7 @@ class StoriesApi implements StoriesGateway {
       'body': body?.trim(),
       'timeframe_start': timeframeStart == null ? null : _date(timeframeStart),
       'timeframe_end': timeframeEnd == null ? null : _date(timeframeEnd),
-      if (datePrecision != null) 'date_precision': datePrecision,
+      'date_precision': ?datePrecision,
       'place_id': placeId,
       'status': 'draft',
     };
