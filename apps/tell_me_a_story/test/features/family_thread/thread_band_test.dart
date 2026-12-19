@@ -202,13 +202,13 @@ void main() {
   testWidgets('overview and browse spine centre is 32 at 650 and 719', (
     tester,
   ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     for (final width in [650.0, 719.0]) {
       for (final density in [
         FamilyThreadDensity.browse,
         FamilyThreadDensity.overview,
       ]) {
         await tester.binding.setSurfaceSize(Size(width, 900));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
         await tester.pumpWidget(
           _host(
             [_story('old', 2003, 'Older'), _story('now', 2014, 'Cedar')],

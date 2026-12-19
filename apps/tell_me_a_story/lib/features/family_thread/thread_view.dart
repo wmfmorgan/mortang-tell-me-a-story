@@ -31,7 +31,8 @@ import 'thread_row_metrics.dart'
         threadReadCentreMinWidth,
         threadSideColumn,
         threadSideGap,
-        threadSingleSideColumn;
+        threadSingleSideColumn,
+        threadSingleSideTail;
 import 'thread_rows.dart';
 
 const threadPhoneBreakpoint = 600.0;
@@ -457,7 +458,11 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
             ),
             FadeTransition(
               opacity: _fade,
-              child: _list(constraints.maxHeight, constraints.maxWidth),
+              child: _list(
+                context,
+                constraints.maxHeight,
+                constraints.maxWidth,
+              ),
             ),
             if (_announcement != null) _FocusAnnouncement(_announcement!),
           ],
@@ -469,14 +474,15 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   double _threadHeight = 0;
   final _bandRepaint = ThreadBandRepaint();
 
-  Widget _list(double height, double width) {
+  Widget _list(BuildContext context, double height, double width) {
     if (_rows.rows.isEmpty) return const SizedBox.shrink();
     _threadHeight = height;
     _prepareBand();
+    final wideScreen =
+        MediaQuery.sizeOf(context).width >= threadPhoneBreakpoint;
     final phone = _rowPhone(width);
-    final tail = phone
-        ? width - threadContentLead - _columnWidth(width, phone)
-        : 0.0;
+    final columnWidth = _columnWidth(width, phone, wide: wideScreen);
+    final tail = phone ? threadSingleSideTail(wide: wideScreen) : 0.0;
     final anchor = _rows.rowOfBeat(_anchorIndex);
     return Semantics(
       container: true,
@@ -494,13 +500,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
             anchor: 0.5,
             onDensityDelta: widget.onDensityDelta,
             now: widget.now,
-            slivers: _slivers(
-              anchor,
-              height,
-              phone,
-              _columnWidth(width, phone),
-              tail: tail,
-            ),
+            slivers: _slivers(anchor, height, phone, columnWidth, tail: tail),
           ),
         ),
       ),
@@ -514,8 +514,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return threadLayoutMode(threadWidth) == ThreadLayoutMode.singleSide;
   }
 
-  double _columnWidth(double width, bool phone) {
-    if (phone) return threadSingleSideColumn(width);
+  double _columnWidth(double width, bool phone, {required bool wide}) {
+    if (phone) return threadSingleSideColumn(width, wide: wide);
     return threadSideColumn(width);
   }
 

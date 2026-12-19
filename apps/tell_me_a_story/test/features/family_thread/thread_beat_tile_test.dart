@@ -76,6 +76,34 @@ void main() {
     expect(find.text('Skipped'), findsOneWidget);
   });
 
+  testWidgets('a non-matching overview decade is 44 tall with decade label', (
+    tester,
+  ) async {
+    final stories = [
+      Story(
+        id: 'eight',
+        familyId: 'fam-1',
+        authorId: 'author',
+        status: StoryStatus.published,
+        timeframeStart: DateTime.utc(1984, 6, 1),
+        datePrecision: StoryDatePrecision.year,
+        title: 'Eighties',
+      ),
+    ];
+    await tester.pumpWidget(
+      _host(
+        DecadeBeat(decadeStart: 1980, stories: stories),
+        filter: const ThreadFilter(personIds: {'nobody'}),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(ThreadBeatTile)).height, 44);
+    expect(find.text('1980s'), findsOneWidget);
+    final dot = tester.getRect(find.byType(HollowDot));
+    final title = tester.getRect(find.text('1980s'));
+    expect(title.left - dot.right, closeTo(12, 1));
+  });
+
   testWidgets('browse text sits on the side away from the band', (
     tester,
   ) async {
@@ -99,7 +127,7 @@ void _expectTextAwayFromBand(WidgetTester tester, {required bool bandOnLeft}) {
 }
 
 Widget _host(
-  YearBeat beat, {
+  ThreadBeat beat, {
   double width = 320,
   bool bandOnLeft = true,
   ThreadFilter filter = ThreadFilter.cleared,

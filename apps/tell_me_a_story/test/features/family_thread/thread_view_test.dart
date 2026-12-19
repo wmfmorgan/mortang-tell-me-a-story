@@ -187,10 +187,11 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     const title = 'Summer at Cedar Creek';
     await tester.pumpWidget(
-      _host([
-        _story('old', 2003, 'Older'),
-        _story('now', 2014, title),
-      ], focusStoryId: 'now'),
+      _host(
+        [_story('old', 2003, 'Older'), _story('now', 2014, title)],
+        focusStoryId: 'now',
+        viewport: const Size(390, 844),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -1340,7 +1341,11 @@ void main() {
     for (final width in [1280.0, 390.0]) {
       await tester.binding.setSurfaceSize(Size(width, 900));
       await tester.pumpWidget(
-        _host([_focusedStory()], focusStoryId: 'tractor'),
+        _host(
+          [_focusedStory()],
+          focusStoryId: 'tractor',
+          viewport: Size(width, 900),
+        ),
       );
       await tester.pumpAndSettle();
       _expectUprightBrowseCard(tester, width);
