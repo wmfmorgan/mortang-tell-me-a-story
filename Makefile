@@ -12,13 +12,14 @@ help:
 	@echo "  make db-test           supabase test db"
 	@echo "  make run               Flutter web-server on 127.0.0.1:3000"
 	@echo "  make web               same as make run"
+	@echo "  make ci                flutter CI job (overbuild, format, analyze, test)"
 	@echo "  make test              flutter test in apps/tell_me_a_story"
 	@echo "  make functions-serve   supabase functions serve --env-file supabase/.env.local"
 	@echo ""
 	@echo "Mapbox is optional. The app starts without a token."
 	@echo "  MAPBOX_ACCESS_TOKEN=pk... make run"
 
-.PHONY: help supabase-start db-reset db-test run web test functions-serve
+.PHONY: help supabase-start db-reset db-test run web ci test functions-serve
 
 supabase-start:
 	supabase start
@@ -29,6 +30,9 @@ db-reset:
 
 db-test:
 	supabase test db
+
+ci:
+	bash scripts/tools/ci_flutter.sh
 
 test:
 	cd apps/tell_me_a_story && flutter test

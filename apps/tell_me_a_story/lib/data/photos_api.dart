@@ -242,26 +242,16 @@ typedef PhotoUploadBinary = Future<void> Function({
 class PhotosApi implements PhotosGateway {
   PhotosApi({
     SupabaseClient? client,
-    Future<int> Function()? maxCountLoader,
-    String Function()? photoIdFactory,
-    String? uploaderId,
-    PhotoUploadBinary? uploadBinary,
-    Future<void> Function(List<String> paths)? removeObjects,
-    Future<Map<String, dynamic>> Function(Map<String, dynamic> row)?
-    insertPhoto,
-    Future<Uint8List> Function(String path)? downloadBytes,
-    Future<void> Function(String photoId)? deletePhotoRow,
-    Future<List<String>> Function(String prefix)? listStoryObjects,
-  }) : _client = client ?? Supabase.instance.client,
-       _maxCountLoader = maxCountLoader,
-       _photoIdFactory = photoIdFactory,
-       _uploaderId = uploaderId,
-       _uploadBinary = uploadBinary,
-       _removeObjects = removeObjects,
-       _insertPhoto = insertPhoto,
-       _downloadBytes = downloadBytes,
-       _deletePhotoRow = deletePhotoRow,
-       _listStoryObjects = listStoryObjects;
+    this._maxCountLoader,
+    this._photoIdFactory,
+    this._uploaderId,
+    this._uploadBinary,
+    this._removeObjects,
+    this._insertPhoto,
+    this._downloadBytes,
+    this._deletePhotoRow,
+    this._listStoryObjects,
+  }) : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
   final Future<int> Function()? _maxCountLoader;
