@@ -23,10 +23,12 @@ class DensityControl extends StatefulWidget {
 
 class _DensityControlState extends State<DensityControl>
     with SingleTickerProviderStateMixin {
-  final _nodes = List<FocusNode>.generate(3, (_) => FocusNode());
-  final _keys = List<GlobalKey>.generate(3, (_) => GlobalKey());
+  static final int _stopCount = FamilyThreadDensity.values.length;
+
+  final _nodes = List<FocusNode>.generate(_stopCount, (_) => FocusNode());
+  final _keys = List<GlobalKey>.generate(_stopCount, (_) => GlobalKey());
   final _stackKey = GlobalKey();
-  final _rects = List<Rect?>.filled(3, null);
+  final _rects = List<Rect?>.filled(_stopCount, null);
   late final AnimationController _slide;
   Rect? _from;
   Rect? _to;
@@ -150,7 +152,12 @@ class _DensityControlState extends State<DensityControl>
       toggleable: false,
       autofocus: false,
       focusNode: _nodes[stop.index],
-      mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
+      mouseCursor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return SystemMouseCursors.basic;
+        }
+        return SystemMouseCursors.click;
+      }),
       groupRegistry: RadioGroup.maybeOf<FamilyThreadDensity>(context),
       builder: (context, state) => _StopFace(
         name: name,
@@ -220,11 +227,13 @@ class _StopFace extends StatelessWidget {
               right: -4,
               top: 0,
               bottom: 0,
-              child: DecoratedBox(
-                key: Key('density-focus-ring'),
-                decoration: ShapeDecoration(
-                  shape: StadiumBorder(
-                    side: BorderSide(color: albumTerracotta, width: 2),
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: Key('density-focus-ring'),
+                  decoration: ShapeDecoration(
+                    shape: StadiumBorder(
+                      side: BorderSide(color: albumTerracotta, width: 2),
+                    ),
                   ),
                 ),
               ),

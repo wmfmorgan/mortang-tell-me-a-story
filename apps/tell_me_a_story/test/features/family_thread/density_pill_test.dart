@@ -258,6 +258,8 @@ void main() {
     await tester.pumpWidget(
       _pageHost(_stories(), textScaler: const TextScaler.linear(2)),
     );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
     await tester.pumpAndSettle();
 
     final filters = tester.getRect(find.byType(FilterButton));
@@ -279,30 +281,31 @@ void main() {
   testWidgets('600 wide at 200 percent text does not overflow', (tester) async {
     _size(tester, const Size(600, 800));
     await tester.pumpWidget(
-      MaterialApp(
-        theme: albumTheme(),
-        builder: (context, child) {
-          return MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: const TextScaler.linear(2)),
-            child: child ?? const SizedBox.shrink(),
-          );
-        },
-        home: Scaffold(
-          body: Align(
-            alignment: Alignment.centerRight,
-            child: DensityControl(
-              density: FamilyThreadDensity.browse,
-              onChanged: (_) {},
-            ),
-          ),
-        ),
-      ),
+      _pageHost(_stories(), textScaler: const TextScaler.linear(2)),
     );
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
     expect(find.byType(DensityControl), findsOneWidget);
+  });
+
+  testWidgets('390 text scale 2 then 1 returns density beside Filters', (
+    tester,
+  ) async {
+    _size(tester, const Size(390, 844));
+    await tester.pumpWidget(
+      _pageHost(_stories(), textScaler: const TextScaler.linear(2)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(_pageHost(_stories()));
+    await tester.pumpAndSettle();
+
+    final filters = tester.getRect(find.byType(FilterButton));
+    final density = tester.getRect(find.byType(DensityControl));
+    expect(density.center.dy, closeTo(filters.center.dy, 1.5));
+    expect(density.left - filters.right, greaterThanOrEqualTo(8));
+    expect(tester.takeException(), isNull);
   });
 }
 
