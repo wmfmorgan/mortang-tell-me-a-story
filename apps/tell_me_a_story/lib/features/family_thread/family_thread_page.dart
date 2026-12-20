@@ -726,11 +726,6 @@ class _ThreadToolbar extends StatelessWidget {
   final String? countLabel;
   final VoidCallback onFilters;
 
-  bool _wrapPhoneDensity(BuildContext context) {
-    if (activeCount >= 1) return true;
-    return MediaQuery.textScalerOf(context).scale(1) >= 2;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -743,7 +738,6 @@ class _ThreadToolbar extends StatelessWidget {
   Widget _wideBar(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scaleDown = MediaQuery.textScalerOf(context).scale(1) >= 2;
         final filters = FilterButton(
           activeCount: activeCount,
           expanded: filtersExpanded,
@@ -771,49 +765,30 @@ class _ThreadToolbar extends StatelessWidget {
                   ),
                 ),
               );
-        if (!scaleDown) {
-          return ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
-            child: Row(
-              children: [
-                if (count != null) count,
-                const Spacer(),
-                filters,
-                const SizedBox(width: 8),
-                densityControl,
-              ],
-            ),
-          );
-        }
-        final countLoose = countLabel == null
-            ? null
-            : Text(
-                countLabel!,
-                maxLines: 1,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
-                  color: albumInkDim,
-                ),
-              );
         return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
-          child: SizedBox(
-            width: constraints.maxWidth,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (countLoose != null) countLoose,
-                  const SizedBox(width: 24),
-                  filters,
-                  const SizedBox(width: 8),
-                  densityControl,
-                ],
+          child: Row(
+            children: [
+              if (count != null) count,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        filters,
+                        const SizedBox(width: 8),
+                        densityControl,
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         );
       },
@@ -824,35 +799,39 @@ class _ThreadToolbar extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth;
-        final wrap = _wrapPhoneDensity(context);
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final fill = activeCount >= 1 || scale > 1.15;
         final filters = FilterButton(
           activeCount: activeCount,
           expanded: filtersExpanded,
           onPressed: onFilters,
         );
+        final densityControl = DensityControl(
+          density: density,
+          enabled: enabled,
+          onChanged: onDensity,
+        );
+        final densityChild = fill
+            ? densityControl
+            : ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxW),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: densityControl,
+                ),
+              );
         final densitySlot = SizedBox(
           key: const Key('toolbar-density-slot'),
-          width: wrap ? maxW : null,
-          child: DensityControl(
-            density: density,
-            enabled: enabled,
-            onChanged: onDensity,
-          ),
+          width: fill ? maxW : null,
+          child: densityChild,
         );
-        if (!wrap) {
-          return ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Row(children: [filters, const Spacer(), densitySlot]),
-          );
-        }
         return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
             alignment: WrapAlignment.spaceBetween,
-            runAlignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
             children: [filters, densitySlot],
           ),
         );
@@ -913,21 +892,17 @@ class _ThreadBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final data = MediaQuery.of(context);
-    return MediaQuery(
-      data: data.copyWith(textScaler: TextScaler.noScaling),
-      child: Semantics(
-        container: true,
-        explicitChildNodes: true,
-        header: true,
-        label: FamilyThreadCopy.screenTitle,
-        child: AlbumHeader(
-          page: AlbumHeaderPage.timeline,
-          familyName: familyName,
-          families: families,
-          currentFamilyId: familyId,
-          onFamilySelected: onFamilySelected,
-        ),
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      header: true,
+      label: FamilyThreadCopy.screenTitle,
+      child: AlbumHeader(
+        page: AlbumHeaderPage.timeline,
+        familyName: familyName,
+        families: families,
+        currentFamilyId: familyId,
+        onFamilySelected: onFamilySelected,
       ),
     );
   }

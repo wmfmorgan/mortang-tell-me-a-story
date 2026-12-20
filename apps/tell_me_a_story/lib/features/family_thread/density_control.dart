@@ -23,12 +23,16 @@ class DensityControl extends StatefulWidget {
 
 class _DensityControlState extends State<DensityControl>
     with SingleTickerProviderStateMixin {
-  static final int _stopCount = FamilyThreadDensity.values.length;
-
-  final _nodes = List<FocusNode>.generate(_stopCount, (_) => FocusNode());
-  final _keys = List<GlobalKey>.generate(_stopCount, (_) => GlobalKey());
+  final _nodes = List<FocusNode>.generate(
+    FamilyThreadDensity.values.length,
+    (_) => FocusNode(),
+  );
+  final _keys = List<GlobalKey>.generate(
+    FamilyThreadDensity.values.length,
+    (_) => GlobalKey(),
+  );
   final _stackKey = GlobalKey();
-  final _rects = List<Rect?>.filled(_stopCount, null);
+  final _rects = List<Rect?>.filled(FamilyThreadDensity.values.length, null);
   late final AnimationController _slide;
   Rect? _from;
   Rect? _to;
@@ -100,7 +104,6 @@ class _DensityControlState extends State<DensityControl>
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Stack(
             key: _stackKey,
-            clipBehavior: Clip.none,
             children: [if (_to != null) _thumb(), _stops(context, fill)],
           ),
         ),
@@ -152,12 +155,11 @@ class _DensityControlState extends State<DensityControl>
       toggleable: false,
       autofocus: false,
       focusNode: _nodes[stop.index],
-      mouseCursor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) {
-          return SystemMouseCursors.basic;
-        }
-        return SystemMouseCursors.click;
-      }),
+      mouseCursor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
+      ),
       groupRegistry: RadioGroup.maybeOf<FamilyThreadDensity>(context),
       builder: (context, state) => _StopFace(
         name: name,
@@ -218,7 +220,6 @@ class _StopFace extends StatelessWidget {
       height: 44,
       width: fill ? double.infinity : null,
       child: Stack(
-        clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
           if (enabled && state.states.contains(WidgetState.focused))
@@ -238,47 +239,43 @@ class _StopFace extends StatelessWidget {
                 ),
               ),
             ),
-          _segment(hover),
-        ],
-      ),
-    );
-  }
-
-  Widget _segment(bool hover) {
-    return ConstrainedBox(
-      key: segmentKey,
-      constraints: const BoxConstraints(minWidth: 72, minHeight: 36),
-      child: SizedBox(
-        key: Key('density-segment-$name'),
-        height: 36,
-        width: fill ? double.infinity : null,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: hover ? albumPaleRose : albumBackdropClear,
-            shape: const StadiumBorder(),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  style: GoogleFonts.sourceSans3(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: !enabled
-                        ? albumInkDim
-                        : selected
-                        ? albumWhite
-                        : albumInk,
+          ConstrainedBox(
+            key: segmentKey,
+            constraints: const BoxConstraints(minWidth: 72, minHeight: 36),
+            child: SizedBox(
+              key: Key('density-segment-$name'),
+              height: 36,
+              width: fill ? double.infinity : null,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: hover ? albumPaleRose : albumBackdropClear,
+                  shape: const StadiumBorder(),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        style: GoogleFonts.sourceSans3(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: !enabled
+                              ? albumInkDim
+                              : selected
+                              ? albumWhite
+                              : albumInk,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
