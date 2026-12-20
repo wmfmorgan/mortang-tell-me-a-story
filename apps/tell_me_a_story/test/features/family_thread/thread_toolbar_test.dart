@@ -154,12 +154,10 @@ void main() {
       findsNothing,
     );
 
-    expect(density.top, greaterThanOrEqualTo(filters.bottom));
-    expect(
-      tester.getRect(find.byKey(const Key('toolbar-density-slot'))).left,
-      closeTo(16, 1.5),
-    );
-    expect(density.left, closeTo(16, 1.5));
+    expect(density.center.dy, closeTo(filters.center.dy, 1.5));
+    expect(density.left - filters.right, greaterThanOrEqualTo(8));
+    expect(density.right, closeTo(374, 1.5));
+    expect(find.byType(Radio), findsNothing);
   });
 
   testWidgets('390 at 200 percent text wraps density onto a full-width row', (
