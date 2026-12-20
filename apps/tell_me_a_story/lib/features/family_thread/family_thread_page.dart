@@ -705,7 +705,7 @@ List<Story> _published(Iterable<Story> stories) {
   ];
 }
 
-class _ThreadToolbar extends StatelessWidget {
+class _ThreadToolbar extends StatefulWidget {
   const _ThreadToolbar({
     required this.wide,
     required this.density,
@@ -727,11 +727,21 @@ class _ThreadToolbar extends StatelessWidget {
   final VoidCallback onFilters;
 
   @override
+  State<_ThreadToolbar> createState() => _ThreadToolbarState();
+}
+
+class _ThreadToolbarState extends State<_ThreadToolbar> {
+  final _filtersKey = GlobalKey();
+  final _densityKey = GlobalKey();
+  var _fill = false;
+  double? _hugWidth;
+
+  @override
   Widget build(BuildContext context) {
     return Padding(
       key: const Key('thread-toolbar'),
-      padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 16),
-      child: wide ? _wideBar(context) : _phoneBar(),
+      padding: EdgeInsets.symmetric(horizontal: widget.wide ? 24 : 16),
+      child: widget.wide ? _wideBar(context) : _phoneBar(),
     );
   }
 
@@ -742,13 +752,13 @@ class _ThreadToolbar extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 64),
           child: Row(
             children: [
-              if (countLabel != null)
+              if (widget.countLabel != null)
                 ConstrainedBox(
                   constraints: BoxConstraints(
                     maxWidth: constraints.maxWidth * 0.35,
                   ),
                   child: Text(
-                    countLabel!,
+                    widget.countLabel!,
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
@@ -760,15 +770,15 @@ class _ThreadToolbar extends StatelessWidget {
                 ),
               const Spacer(),
               FilterButton(
-                activeCount: activeCount,
-                expanded: filtersExpanded,
-                onPressed: onFilters,
+                activeCount: widget.activeCount,
+                expanded: widget.filtersExpanded,
+                onPressed: widget.onFilters,
               ),
               const SizedBox(width: 8),
               DensityControl(
-                density: density,
-                enabled: enabled,
-                onChanged: onDensity,
+                density: widget.density,
+                enabled: widget.enabled,
+                onChanged: widget.onDensity,
               ),
             ],
           ),
@@ -781,16 +791,7 @@ class _ThreadToolbar extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth;
-        final filters = FilterButton(
-          activeCount: activeCount,
-          expanded: filtersExpanded,
-          onPressed: onFilters,
-        );
-        final densityControl = DensityControl(
-          density: density,
-          enabled: enabled,
-          onChanged: onDensity,
-        );
+        WidgetsBinding.instance.addPostFrameCallback((_) => _syncFill(maxW));
         return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: SizedBox(
@@ -799,16 +800,23 @@ class _ThreadToolbar extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               alignment: WrapAlignment.spaceBetween,
+              runAlignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                filters,
-                ConstrainedBox(
+                FilterButton(
+                  key: _filtersKey,
+                  activeCount: widget.activeCount,
+                  expanded: widget.filtersExpanded,
+                  onPressed: widget.onFilters,
+                ),
+                SizedBox(
                   key: const Key('toolbar-density-slot'),
-                  constraints: BoxConstraints(maxWidth: maxW),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: densityControl,
+                  width: _fill ? maxW : null,
+                  child: DensityControl(
+                    key: _densityKey,
+                    density: widget.density,
+                    enabled: widget.enabled,
+                    onChanged: widget.onDensity,
                   ),
                 ),
               ],
@@ -817,6 +825,27 @@ class _ThreadToolbar extends StatelessWidget {
         );
       },
     );
+  }
+
+  void _syncFill(double maxW) {
+    if (!mounted) return;
+    final filters =
+        _filtersKey.currentContext?.findRenderObject() as RenderBox?;
+    final density =
+        _densityKey.currentContext?.findRenderObject() as RenderBox?;
+    if (filters == null || density == null) return;
+    if (!filters.hasSize || !density.hasSize) return;
+    if (!_fill) {
+      _hugWidth = density.size.width;
+      if (filters.size.width + 8 + density.size.width > maxW + 0.5) {
+        setState(() => _fill = true);
+      }
+      return;
+    }
+    final hug = _hugWidth;
+    if (hug != null && filters.size.width + 8 + hug <= maxW + 0.5) {
+      setState(() => _fill = false);
+    }
   }
 }
 

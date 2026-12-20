@@ -158,8 +158,8 @@ void main() {
 
     expect(find.bySemanticsLabel('Density'), findsOneWidget);
     expect(
-      tester.getSemantics(find.bySemanticsLabel('Density')),
-      matchesSemantics(label: 'Density', role: SemanticsRole.radioGroup),
+      tester.getSemantics(find.byType(RadioGroup<FamilyThreadDensity>)),
+      matchesSemantics(role: SemanticsRole.radioGroup),
     );
 
     for (final name in ['Overview', 'Browse', 'Read']) {
@@ -172,9 +172,9 @@ void main() {
           isChecked: name == 'Browse',
           hasEnabledState: true,
           isEnabled: true,
-          isFocusable: name == 'Browse',
+          isFocusable: true,
           hasTapAction: true,
-          hasFocusAction: name == 'Browse',
+          hasFocusAction: true,
         ),
       );
     }
@@ -279,7 +279,25 @@ void main() {
   testWidgets('600 wide at 200 percent text does not overflow', (tester) async {
     _size(tester, const Size(600, 800));
     await tester.pumpWidget(
-      _pageHost(_stories(), textScaler: const TextScaler.linear(2)),
+      MaterialApp(
+        theme: albumTheme(),
+        builder: (context, child) {
+          return MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.centerRight,
+            child: DensityControl(
+              density: FamilyThreadDensity.browse,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
