@@ -11,12 +11,14 @@ class FilterDrawer extends StatefulWidget {
     required this.matched,
     required this.heightFactor,
     required this.onClose,
+    required this.onClear,
   });
 
   final Widget child;
   final int matched;
   final double heightFactor;
   final VoidCallback onClose;
+  final VoidCallback onClear;
 
   @override
   State<FilterDrawer> createState() => _FilterDrawerState();
@@ -82,12 +84,52 @@ class _FilterDrawerState extends State<FilterDrawer> {
         child: Column(
           children: [
             Expanded(child: widget.child),
-            TextButton(
-              onPressed: widget.onClose,
-              child: Text(FamilyThreadCopy.showStories(widget.matched)),
-            ),
+            _footer(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _footer() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Row(
+        children: [
+          Flexible(child: _clearButton()),
+          const SizedBox(width: 8),
+          Flexible(child: _showButton()),
+        ],
+      ),
+    );
+  }
+
+  Widget _clearButton() {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        onPressed: widget.onClear,
+        style: TextButton.styleFrom(
+          foregroundColor: albumTerracotta,
+          minimumSize: const Size(44, 44),
+        ),
+        child: const Text(FamilyThreadCopy.clearFilters),
+      ),
+    );
+  }
+
+  Widget _showButton() {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: FilledButton(
+        onPressed: widget.onClose,
+        style: FilledButton.styleFrom(
+          backgroundColor: albumTerracotta,
+          foregroundColor: albumWhite,
+          minimumSize: const Size(44, 44),
+          shape: const StadiumBorder(),
+        ),
+        child: Text(FamilyThreadCopy.showStories(widget.matched)),
       ),
     );
   }

@@ -476,6 +476,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       matched: count.n,
       heightFactor: _drawerHeightFactor,
       onClose: _closeDrawer,
+      onClear: _clearFilters,
       child: _panel(
         countLabel: width < threadPhoneBreakpoint ? _matchCount(count) : null,
         onClose: _closeDrawer,
@@ -484,6 +485,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   }
 
   void _closeDrawer() => setState(() => _drawerOpen = false);
+
+  void _clearFilters() => _setFilter(ThreadFilter.cleared);
 
   FilterPanel _panel({String? countLabel, VoidCallback? onClose}) {
     return FilterPanel(

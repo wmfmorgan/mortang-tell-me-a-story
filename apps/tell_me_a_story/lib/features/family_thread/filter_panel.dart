@@ -87,7 +87,7 @@ class _FilterPanelState extends State<FilterPanel> {
             span: span,
             onChanged: widget.onChanged,
           ),
-        _clearButton(),
+        if (widget.onClose == null) _clearButton(),
       ],
     );
   }
@@ -168,13 +168,23 @@ class _FilterHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (onClose != null)
-            IconButton(
-              tooltip: FamilyThreadCopy.closeFilters,
-              onPressed: onClose,
-              icon: const Icon(Icons.close, color: albumInk),
-            ),
+          if (onClose != null) _closeButton(),
         ],
+      ),
+    );
+  }
+
+  Widget _closeButton() {
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: IconButton(
+        tooltip: FamilyThreadCopy.closeFilters,
+        onPressed: onClose,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        icon: const Icon(Icons.close, color: albumInk),
       ),
     );
   }
