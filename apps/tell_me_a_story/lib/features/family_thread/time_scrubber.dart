@@ -171,29 +171,52 @@ class _TimeScrubberState extends State<TimeScrubber>
   }
 
   Widget _track(TimeScrubberModel model, int showing) {
-    if (widget.vertical) {
-      return _DialTrack(
-        model: model,
-        chipIndex: _chipIndex,
-        focus: _focus,
-        dragging: _dialPhase == _DialPhase.dragging,
-        onDialTapUp: _dialTapUp,
-        onCatchPointerUp: _onDialPointerUp,
-        onDialStart: _dialPanStart,
-        onDialUpdate: _dialPanUpdate,
-        onDialEnd: _dialPanEnd,
-        onCancel: _dialCancel,
-        onPointerCancel: () => _pointerCancelled = true,
-        onPointerSignal: _onDialPointerSignal,
+    if (!widget.vertical) {
+      return _centredTrack(
+        model,
+        Axis.horizontal,
+        _phonePitch,
+        _phoneChipWidth,
       );
     }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (_desktopStep(constraints.biggest, model.tickCount) <
+            _minSlotPitch) {
+          return _centredTrack(model, Axis.vertical, _minSlotPitch, _chipWidth);
+        }
+        return _DialTrack(
+          model: model,
+          chipIndex: _chipIndex,
+          focus: _focus,
+          dragging: _dialPhase == _DialPhase.dragging,
+          onDialTapUp: _dialTapUp,
+          onCatchPointerUp: _onDialPointerUp,
+          onDialStart: _dialPanStart,
+          onDialUpdate: _dialPanUpdate,
+          onDialEnd: _dialPanEnd,
+          onCancel: _dialCancel,
+          onPointerCancel: () => _pointerCancelled = true,
+          onPointerSignal: _onDialPointerSignal,
+        );
+      },
+    );
+  }
+
+  Widget _centredTrack(
+    TimeScrubberModel model,
+    Axis axis,
+    double pitch,
+    double chipWidth,
+  ) {
     return _CentredDialTrack(
       model: model,
       chipIndex: _chipIndex,
-      axis: Axis.horizontal,
-      pitch: _phonePitch,
-      chipWidth: _phoneChipWidth,
+      axis: axis,
+      pitch: pitch,
+      chipWidth: chipWidth,
       focus: _focus,
+      dragging: _dialPhase == _DialPhase.dragging,
       onDialTapUp: _dialTapUp,
       onCatchPointerUp: _onDialPointerUp,
       onDialStart: _dialPanStart,
@@ -201,11 +224,12 @@ class _TimeScrubberState extends State<TimeScrubber>
       onDialEnd: _dialPanEnd,
       onCancel: _dialCancel,
       onPointerCancel: () => _pointerCancelled = true,
+      onPointerSignal: _onDialPointerSignal,
     );
   }
 
-  void _centredPanDelta(double dx) {
-    _dialPanUpdate(_model.clampEligibleIndex(_chipIndex - dx / _phonePitch));
+  void _centredPanDelta(double delta) {
+    _dialPanUpdate(_model.clampEligibleIndex(_chipIndex - delta / _dialPitch));
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -570,6 +594,8 @@ const _pillBottom = 56.0;
 const _innerPad = 8.0;
 const _chipWidth = 44.0;
 const _chipHeight = 28.0;
+const _minSlotPitch = 44.0;
+const _pillWidth = 48.0;
 const _phoneChipWidth = 56.0;
 const _phonePitch = 64.0;
 const _phonePillHeight = 44.0;
@@ -582,6 +608,13 @@ const _pillDecoration = ShapeDecoration(
   color: albumPillFill,
   shape: StadiumBorder(side: BorderSide(color: albumPillBorder, width: 1)),
 );
+
+double _desktopStep(Size size, int ticks) {
+  if (ticks == 0) return 1;
+  final inner = size.height - _pillTop - _pillBottom - 2 * _innerPad;
+  if (inner <= 0) return 1;
+  return inner / ticks;
+}
 
 class _EmptyDialPill extends StatelessWidget {
   const _EmptyDialPill({required this.vertical});
@@ -748,7 +781,7 @@ class _DialSlots extends StatelessWidget {
         for (var i = 0; i < model.tickCount; i++)
           SizedBox(
             height: pitch,
-            child: Center(child: _label(i)),
+            child: Center(child: _decadeLabel(model, i)),
           ),
       ],
     );
@@ -760,16 +793,7 @@ class _DialSlots extends StatelessWidget {
         Positioned(
           top: (i + 1) * pitch - _dotExtent / 2,
           left: (width - _dotExtent) / 2,
-          child: const ExcludeSemantics(
-            child: DecoratedBox(
-              key: Key('scrubber-gap-dot'),
-              decoration: BoxDecoration(
-                color: albumInkFaint,
-                shape: BoxShape.circle,
-              ),
-              child: SizedBox(width: _dotExtent, height: _dotExtent),
-            ),
-          ),
+          child: _gapDot(),
         ),
     ];
   }
@@ -786,20 +810,6 @@ class _DialSlots extends StatelessWidget {
       child: _chipFace(FamilyThreadCopy.scrubberTick(decade)),
     );
   }
-
-  Widget _label(int index) {
-    final eligible = model.isEligibleAt(index);
-    return Text(
-      FamilyThreadCopy.scrubberTick(model.decadeAt(index)),
-      maxLines: 1,
-      softWrap: false,
-      style: GoogleFonts.sourceSans3(
-        fontSize: 12,
-        fontWeight: eligible ? FontWeight.w600 : FontWeight.w400,
-        color: eligible ? albumMossInk : albumInkDim,
-      ),
-    );
-  }
 }
 
 class _CentredDialTrack extends StatelessWidget {
@@ -810,6 +820,7 @@ class _CentredDialTrack extends StatelessWidget {
     required this.pitch,
     required this.chipWidth,
     required this.focus,
+    required this.dragging,
     required this.onDialTapUp,
     required this.onCatchPointerUp,
     required this.onDialStart,
@@ -817,6 +828,7 @@ class _CentredDialTrack extends StatelessWidget {
     required this.onDialEnd,
     required this.onCancel,
     required this.onPointerCancel,
+    required this.onPointerSignal,
   });
 
   final TimeScrubberModel model;
@@ -825,6 +837,7 @@ class _CentredDialTrack extends StatelessWidget {
   final double pitch;
   final double chipWidth;
   final FocusNode focus;
+  final bool dragging;
   final ValueChanged<double> onDialTapUp;
   final VoidCallback onCatchPointerUp;
   final void Function(double index, double pitch) onDialStart;
@@ -832,35 +845,44 @@ class _CentredDialTrack extends StatelessWidget {
   final ValueChanged<double> onDialEnd;
   final VoidCallback onCancel;
   final VoidCallback onPointerCancel;
+  final void Function(PointerSignalEvent event, double pitch) onPointerSignal;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (details) =>
-              onDialTapUp(_fraction(details.localPosition, size)),
-          onPanStart: (_) => onDialStart(chipIndex, pitch),
-          onPanUpdate: (details) => onDialDelta(details.delta.dx),
-          onPanEnd: (details) =>
-              onDialEnd(-details.velocity.pixelsPerSecond.dx),
-          onPanCancel: onCancel,
-          child: Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerUp: (_) => onCatchPointerUp(),
-            onPointerCancel: (_) => onPointerCancel(),
-            child: ExcludeSemantics(child: _pill()),
-          ),
+        return MouseRegion(
+          cursor: dragging
+              ? SystemMouseCursors.grabbing
+              : SystemMouseCursors.grab,
+          child: _gestures(size),
         );
       },
     );
   }
 
+  Widget _gestures(Size size) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: (details) => onDialTapUp(_fraction(details.localPosition, size)),
+      onPanStart: (_) => onDialStart(chipIndex, pitch),
+      onPanUpdate: (details) => onDialDelta(_panDelta(details.delta)),
+      onPanEnd: (details) => onDialEnd(_flickVelocity(details.velocity)),
+      onPanCancel: onCancel,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerUp: (_) => onCatchPointerUp(),
+        onPointerCancel: (_) => onPointerCancel(),
+        onPointerSignal: (event) => onPointerSignal(event, pitch),
+        child: ExcludeSemantics(child: _pill()),
+      ),
+    );
+  }
+
   Widget _pill() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(_phonePillLeft, 6, _phonePillRight, 6),
+      padding: _pillPadding,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -878,7 +900,7 @@ class _CentredDialTrack extends StatelessWidget {
             key: const Key('scrubber-pill'),
             decoration: _pillDecoration,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(_phonePillHeight / 2),
+              borderRadius: BorderRadius.circular(_clipRadius),
               clipBehavior: Clip.hardEdge,
               child: _CentredDialSlots(
                 model: model,
@@ -894,17 +916,36 @@ class _CentredDialTrack extends StatelessWidget {
     );
   }
 
+  EdgeInsets get _pillPadding => axis == Axis.vertical
+      ? const EdgeInsets.fromLTRB(4, _pillTop, 4, _pillBottom)
+      : const EdgeInsets.fromLTRB(_phonePillLeft, 6, _phonePillRight, 6);
+
+  double get _clipRadius =>
+      axis == Axis.vertical ? _pillWidth / 2 : _phonePillHeight / 2;
+
+  double _panDelta(Offset delta) => axis == Axis.vertical ? delta.dy : delta.dx;
+
+  double _flickVelocity(Velocity velocity) {
+    final v = velocity.pixelsPerSecond;
+    return axis == Axis.vertical ? -v.dy : -v.dx;
+  }
+
   double _fraction(Offset local, Size size) {
-    final centre =
-        _phonePillLeft + (size.width - _phonePillLeft - _phonePillRight) / 2;
     final index = TimeScrubberModel.indexFromCentredTap(
-      local: local.dx,
-      centre: centre,
+      local: axis == Axis.vertical ? local.dy : local.dx,
+      centre: _pillCentre(size),
       chipIndex: chipIndex,
       pitch: pitch,
     );
     if (model.tickCount <= 1) return 0;
     return ((index + 0.5) / model.tickCount).clamp(0.0, 1.0);
+  }
+
+  double _pillCentre(Size size) {
+    if (axis == Axis.vertical) {
+      return _pillTop + (size.height - _pillTop - _pillBottom) / 2;
+    }
+    return _phonePillLeft + (size.width - _phonePillLeft - _phonePillRight) / 2;
   }
 }
 
@@ -966,7 +1007,7 @@ class _CentredDialSlots extends StatelessWidget {
               SizedBox(
                 width: axis == Axis.horizontal ? pitch : null,
                 height: axis == Axis.vertical ? pitch : null,
-                child: Center(child: _label(i)),
+                child: Center(child: _decadeLabel(model, i)),
               ),
           ],
         ),
@@ -983,19 +1024,9 @@ class _CentredDialSlots extends StatelessWidget {
           right: axis == Axis.horizontal ? null : 0,
           top: axis == Axis.vertical ? (i + 1) * pitch - _dotExtent / 2 : 0,
           bottom: axis == Axis.vertical ? null : 0,
-          child: Center(child: _dot()),
+          child: Center(child: _gapDot()),
         ),
     ];
-  }
-
-  Widget _dot() {
-    return const ExcludeSemantics(
-      child: DecoratedBox(
-        key: Key('scrubber-gap-dot'),
-        decoration: BoxDecoration(color: albumInkFaint, shape: BoxShape.circle),
-        child: SizedBox(width: _dotExtent, height: _dotExtent),
-      ),
-    );
   }
 
   Widget _chip() {
@@ -1008,20 +1039,30 @@ class _CentredDialSlots extends StatelessWidget {
       width: chipWidth,
     );
   }
+}
 
-  Widget _label(int index) {
-    final eligible = model.isEligibleAt(index);
-    return Text(
-      FamilyThreadCopy.scrubberTick(model.decadeAt(index)),
-      maxLines: 1,
-      softWrap: false,
-      style: GoogleFonts.sourceSans3(
-        fontSize: 12,
-        fontWeight: eligible ? FontWeight.w600 : FontWeight.w400,
-        color: eligible ? albumMossInk : albumInkDim,
-      ),
-    );
-  }
+Widget _gapDot() {
+  return const ExcludeSemantics(
+    child: DecoratedBox(
+      key: Key('scrubber-gap-dot'),
+      decoration: BoxDecoration(color: albumInkFaint, shape: BoxShape.circle),
+      child: SizedBox(width: _dotExtent, height: _dotExtent),
+    ),
+  );
+}
+
+Widget _decadeLabel(TimeScrubberModel model, int index) {
+  final eligible = model.isEligibleAt(index);
+  return Text(
+    FamilyThreadCopy.scrubberTick(model.decadeAt(index)),
+    maxLines: 1,
+    softWrap: false,
+    style: GoogleFonts.sourceSans3(
+      fontSize: 12,
+      fontWeight: eligible ? FontWeight.w600 : FontWeight.w400,
+      color: eligible ? albumMossInk : albumInkDim,
+    ),
+  );
 }
 
 Widget _pillRing(FocusNode focus) {
