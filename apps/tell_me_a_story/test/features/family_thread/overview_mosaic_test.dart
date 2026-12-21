@@ -375,6 +375,22 @@ void main() {
   });
 
   testWidgets(
+    '390 Overview Home and End put first and last beats on the focus line',
+    (tester) async {
+      await _pumpOverview(tester, size: const Size(390, 844));
+      expectOnFocusLine(tester, '2000s');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      expectOnFocusLine(tester, '1980s');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expectOnFocusLine(tester, '2000s');
+    },
+  );
+
+  testWidgets(
     '200% text at 390 Overview keeps mosaic sizes and Browse target',
     (tester) async {
       await _pumpOverview(
