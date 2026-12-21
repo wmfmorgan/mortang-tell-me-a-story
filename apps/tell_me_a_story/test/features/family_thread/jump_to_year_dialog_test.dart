@@ -186,13 +186,16 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(_dial());
-    await tester.tap(find.byType(JumpToYearButton));
+    tester
+        .widget<JumpToYearButton>(find.byType(JumpToYearButton))
+        .focusNode
+        .requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(JumpToYearDialog), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(find.byType(JumpToYearDialog), findsNothing);
-    _expectJumpButtonFocused(tester);
+    await _expectJumpFocusAfterDialogClose(tester);
   });
 
   testWidgets(
@@ -203,10 +206,8 @@ void main() {
       await tester.tap(find.byType(JumpToYearButton));
       await tester.pumpAndSettle();
       await tester.tap(find.text(FamilyThreadCopy.jumpCancel));
-      await tester.pumpAndSettle();
-      expect(find.byType(JumpToYearDialog), findsNothing);
+      await _expectJumpFocusAfterDialogClose(tester);
       expect(committed, isFalse);
-      _expectJumpButtonFocused(tester);
     },
   );
 
@@ -214,15 +215,12 @@ void main() {
     'tab to Cancel and enter closes without commit and restores Jump focus',
     (tester) async {
       var committed = false;
-      await tester.pumpWidget(_dial(onCommit: (_) => committed = true));
-      await _openDialog(tester);
+      await _openDialog(tester, onJump: (_) => committed = true);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(find.byType(JumpToYearDialog), findsNothing);
+      await _expectJumpFocusAfterDialogClose(tester);
       expect(committed, isFalse);
-      _expectJumpButtonFocused(tester);
     },
   );
 
@@ -239,9 +237,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '1975');
       await tester.tap(find.text(FamilyThreadCopy.jumpGo));
-      await tester.pumpAndSettle();
-      expect(find.byType(JumpToYearDialog), findsNothing);
-      _expectJumpButtonFocused(tester);
+      await _expectJumpFocusAfterDialogClose(tester);
     },
   );
 
@@ -249,13 +245,16 @@ void main() {
     'valid year enter in field commits and restores Jump to year focus',
     (tester) async {
       await tester.pumpWidget(_dial());
-      await tester.tap(find.byType(JumpToYearButton));
+      tester
+          .widget<JumpToYearButton>(find.byType(JumpToYearButton))
+          .focusNode
+          .requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '1975');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(find.byType(JumpToYearDialog), findsNothing);
-      _expectJumpButtonFocused(tester);
+      await _expectJumpFocusAfterDialogClose(tester);
     },
   );
 
@@ -432,6 +431,31 @@ void main() {
       isNotNull,
     );
   });
+}
+
+Future<void> _waitForJumpPrimaryFocus(WidgetTester tester) async {
+  final node = tester
+      .widget<JumpToYearButton>(find.byType(JumpToYearButton))
+      .focusNode;
+  for (var i = 0; i < 80; i++) {
+    if (node.hasPrimaryFocus) return;
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  fail(
+    'jump never took primary focus; primary=${FocusManager.instance.primaryFocus?.debugLabel}',
+  );
+}
+
+Future<void> _expectJumpFocusAfterDialogClose(WidgetTester tester) async {
+  await tester.pumpAndSettle(const Duration(milliseconds: 300));
+  expect(find.byType(JumpToYearDialog), findsNothing);
+  await _waitForJumpPrimaryFocus(tester);
+  _expectJumpButtonFocused(tester);
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.pumpAndSettle();
+  expect(find.byType(JumpToYearDialog), findsOneWidget);
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await tester.pumpAndSettle(const Duration(milliseconds: 300));
 }
 
 void _expectJumpButtonFocused(WidgetTester tester) {

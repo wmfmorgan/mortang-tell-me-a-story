@@ -17,18 +17,16 @@ class JumpToYearDialog extends StatefulWidget {
   final int maxYear;
   final String? Function(int year) resolveStoryId;
 
-  static Future<String?> show(
-    BuildContext context, {
+  static RawDialogRoute<String> route({
     required int minYear,
     required int maxYear,
     required String? Function(int year) resolveStoryId,
   }) {
-    return showGeneralDialog<String>(
-      context: context,
+    return _JumpDialogRoute(
       barrierDismissible: true,
       barrierLabel: FamilyThreadCopy.jumpCancel,
       barrierColor: albumModalScrim,
-      pageBuilder: (context, animation, secondary) {
+      pageBuilder: (context, animation, secondaryAnimation) {
         return JumpToYearDialog(
           minYear: minYear,
           maxYear: maxYear,
@@ -45,6 +43,7 @@ class JumpToYearDialog extends StatefulWidget {
 class _JumpToYearDialogState extends State<JumpToYearDialog> {
   final _year = TextEditingController();
   String? _error;
+  var _closing = false;
 
   @override
   void dispose() {
@@ -52,7 +51,7 @@ class _JumpToYearDialogState extends State<JumpToYearDialog> {
     super.dispose();
   }
 
-  void _cancel() => Navigator.pop(context);
+  void _cancel() => _pop<String?>(null);
 
   void _submit() {
     final parsed = int.tryParse(_year.text.trim());
@@ -65,7 +64,14 @@ class _JumpToYearDialogState extends State<JumpToYearDialog> {
       setState(() => _error = FamilyThreadCopy.noMatch);
       return;
     }
-    Navigator.pop(context, id);
+    _pop(id);
+  }
+
+  void _pop<T extends Object?>(T result) {
+    if (_closing) return;
+    _closing = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.pop(context, result);
   }
 
   @override
@@ -143,5 +149,20 @@ class _JumpToYearDialogState extends State<JumpToYearDialog> {
         ),
       ],
     );
+  }
+}
+
+class _JumpDialogRoute extends RawDialogRoute<String> {
+  _JumpDialogRoute({
+    required super.pageBuilder,
+    super.barrierDismissible,
+    super.barrierLabel,
+    super.barrierColor,
+  });
+
+  @override
+  bool didPop(String? result) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    return super.didPop(result);
   }
 }

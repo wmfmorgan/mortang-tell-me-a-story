@@ -174,28 +174,23 @@ class _TimeScrubberState extends State<TimeScrubber>
   Future<void> _openJump() async {
     final model = _model;
     if (model.isEmpty) return;
-    final id = await JumpToYearDialog.show(
-      context,
+    final route = JumpToYearDialog.route(
       minYear: model.minYear,
       maxYear: model.maxYear,
       resolveStoryId: (year) => _model.jumpStoryIdForYear(year),
     );
+    final id = await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<String>(route);
     if (!mounted) return;
-    _scheduleJumpFocus();
-    if (id == null) return;
-    _commitTo(id);
-    _scheduleJumpFocus();
-  }
-
-  /// Route pop and thread commit can move primary focus on later frames.
-  void _scheduleJumpFocus() {
-    _jumpFocus.requestFocus();
-    for (var pass = 0; pass < 3; pass++) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _jumpFocus.requestFocus();
-      });
-    }
+    if (id != null) _commitTo(id);
+    await route.completed;
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _jumpFocus.requestFocus();
+    });
   }
 
   Widget _live(TimeScrubberModel model) {
