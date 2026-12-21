@@ -731,56 +731,13 @@ class _ThreadToolbar extends StatelessWidget {
     return Padding(
       key: const Key('thread-toolbar'),
       padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 16),
-      child: wide ? _wideBar(context) : _phoneBar(),
+      child: wide ? _wideBar(context) : _phoneBar(context),
     );
   }
 
   Widget _wideBar(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
-          child: Row(
-            children: [
-              if (countLabel != null)
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * 0.35,
-                  ),
-                  child: Text(
-                    countLabel!,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
-                      color: albumInkDim,
-                    ),
-                  ),
-                ),
-              const Spacer(),
-              FilterButton(
-                activeCount: activeCount,
-                expanded: filtersExpanded,
-                onPressed: onFilters,
-              ),
-              const SizedBox(width: 8),
-              DensityControl(
-                density: density,
-                enabled: enabled,
-                onChanged: onDensity,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _phoneBar() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxW = constraints.maxWidth;
         final filters = FilterButton(
           activeCount: activeCount,
           expanded: filtersExpanded,
@@ -791,28 +748,93 @@ class _ThreadToolbar extends StatelessWidget {
           enabled: enabled,
           onChanged: onDensity,
         );
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: SizedBox(
-            width: maxW,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                filters,
-                ConstrainedBox(
-                  key: const Key('toolbar-density-slot'),
-                  constraints: BoxConstraints(maxWidth: maxW),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: densityControl,
+        final count = countLabel == null
+            ? null
+            : ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.35,
+                ),
+                child: Text(
+                  countLabel!,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    color: albumInkDim,
                   ),
                 ),
-              ],
-            ),
+              );
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Row(
+            children: [
+              if (count != null) count,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        filters,
+                        const SizedBox(width: 8),
+                        densityControl,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _phoneBar(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth;
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final fill = activeCount >= 1 || scale > 1.15;
+        final filters = FilterButton(
+          activeCount: activeCount,
+          expanded: filtersExpanded,
+          onPressed: onFilters,
+        );
+        final densityControl = DensityControl(
+          density: density,
+          enabled: enabled,
+          onChanged: onDensity,
+        );
+        final densityChild = fill
+            ? densityControl
+            : ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxW),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: densityControl,
+                ),
+              );
+        final densitySlot = SizedBox(
+          key: const Key('toolbar-density-slot'),
+          width: fill ? maxW : null,
+          child: densityChild,
+        );
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            runAlignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [filters, densitySlot],
           ),
         );
       },
