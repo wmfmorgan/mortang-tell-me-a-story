@@ -2050,6 +2050,261 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
   });
+
+  testWidgets('wheel over pill moves chip one pt per scroll delta', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveDial());
+    final start = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    await _wheelOnPill(tester, const Offset(0, 20));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(start + 20, 1),
+    );
+  });
+
+  testWidgets('wheel snap runs 150 ms after last event then commits once', (
+    tester,
+  ) async {
+    final commits = <String>[];
+    await tester.pumpWidget(_liveDial(onCommit: commits.add));
+    await _wheelOnPill(tester, const Offset(0, 20));
+    await tester.pump(const Duration(milliseconds: 149));
+    expect(commits, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pumpAndSettle();
+    expect(commits, hasLength(1));
+  });
+
+  testWidgets('wheel settle uses 250 ms easeOutCubic when motion enabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveDial());
+    final decade = _tickCenter(tester, '1990s').dy;
+    await _wheelOnPill(tester, const Offset(0, 20));
+    final wheeled = tester
+        .getCenter(find.byKey(const Key('scrubber-handle')))
+        .dy;
+    expect(wheeled, closeTo(decade + 20, 1));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 125));
+    final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    expect(mid, lessThan(wheeled - 1));
+    expect(mid, greaterThan(decade + 1));
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(decade, 1),
+    );
+  });
+
+  testWidgets('wheel over scrubber does not scroll thread', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _page([
+        for (var year = 1960; year <= 2022; year++)
+          threadStory('y$year', year, 'Y$year'),
+      ], window: const Size(1280, 800)),
+    );
+    await tester.pumpAndSettle();
+    final before = _threadPixels(tester);
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(find.byKey(const Key('time-scrubber'))),
+        scrollDelta: const Offset(0, 80),
+      ),
+    );
+    await tester.pump();
+    expect(_threadPixels(tester), before);
+  });
+
+  testWidgets('ctrl wheel over pill does not move chip', (tester) async {
+    await tester.pumpWidget(_liveDial());
+    final start = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await _wheelOnPill(tester, const Offset(0, 40));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(start, 1),
+    );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await _wheelOnPill(tester, const Offset(0, 40));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(start, 1),
+    );
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(start, 1),
+    );
+  });
+
+  testWidgets('reduced motion wheel settle is instant', (tester) async {
+    final commits = <String>[];
+    await tester.pumpWidget(
+      _liveDial(disableAnimations: true, onCommit: commits.add),
+    );
+    final decade = _tickCenter(tester, '1990s').dy;
+    await _wheelOnPill(tester, const Offset(0, 20));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
+    expect(commits, hasLength(1));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(decade, 1),
+    );
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('one decade wheel does not change preview or commit', (
+    tester,
+  ) async {
+    final preview = <String?>[];
+    final commits = <String>[];
+    await tester.pumpWidget(
+      _liveDial(
+        stories: [threadStory('only', 1994, 'Only')],
+        focusId: 'only',
+        onPreview: preview.add,
+        onCommit: commits.add,
+      ),
+    );
+    final start = tester.getCenter(find.byKey(const Key('scrubber-handle')));
+    await _wheelOnPill(tester, const Offset(0, 40));
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(preview, isEmpty);
+    expect(commits, isEmpty);
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(start.dy, 1),
+    );
+  });
+
+  testWidgets(
+    'key during wheel debounce resets dial motion and does not double commit',
+    (tester) async {
+      final commits = <String>[];
+      var focus = 'focus';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: albumTheme(),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return Column(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() => focus = 'old'),
+                      child: const Text('move'),
+                    ),
+                    SizedBox(
+                      width: 56,
+                      height: 480,
+                      child: TimeScrubber(
+                        stories: [
+                          threadStory('old', 1952, 'Old'),
+                          threadStory('focus', 1994, 'Focus'),
+                          threadStory('now', 2022, 'Now'),
+                        ],
+                        focusStoryId: focus,
+                        vertical: true,
+                        onPreview: (_) {},
+                        onCommit: (id) {
+                          commits.add(id);
+                          setState(() => focus = id);
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      MouseRegion region() {
+        return tester.widget<MouseRegion>(
+          find.descendant(
+            of: find.byType(TimeScrubber),
+            matching: find.byType(MouseRegion),
+          ),
+        );
+      }
+
+      await tester.tap(find.byKey(const Key('scrubber-handle')));
+      await tester.pump();
+      commits.clear();
+      await _wheelOnPill(tester, const Offset(0, 12));
+      expect(region().cursor, SystemMouseCursors.grabbing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(commits, ['now']);
+      expect(region().cursor, SystemMouseCursors.grab);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(commits, ['now']);
+
+      final beforeMove = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      await tester.tap(find.text('move'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        lessThan(beforeMove - 1),
+      );
+      expect(commits, ['now']);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(_tickCenter(tester, '1950s').dy, 1),
+      );
+    },
+  );
+
+  testWidgets('wheel during glide stops glide without commit', (tester) async {
+    final commits = <String>[];
+    await tester.pumpWidget(_liveDial(focusId: 'old', onCommit: commits.add));
+    await tester.fling(
+      find.byKey(const Key('scrubber-handle')),
+      const Offset(0, 160),
+      900,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(commits, isEmpty);
+    final midGlide = tester
+        .getCenter(find.byKey(const Key('scrubber-handle')))
+        .dy;
+    await _wheelOnPill(tester, const Offset(0, 12));
+    expect(commits, isEmpty);
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(midGlide + 12, 2),
+    );
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(midGlide + 12, 2),
+    );
+    expect(commits, isEmpty);
+    await tester.pump(const Duration(milliseconds: 70));
+    await tester.pumpAndSettle();
+    expect(commits, hasLength(1));
+    await _wheelOnPill(tester, const Offset(0, 12));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 200));
+  });
 }
 
 List<String?> _tickLabels(WidgetTester tester) {
@@ -2080,6 +2335,16 @@ Offset _tickCenter(WidgetTester tester, String label) {
       matching: find.text(label),
     ),
   );
+}
+
+Future<void> _wheelOnPill(WidgetTester tester, Offset delta) async {
+  await tester.sendEventToBinding(
+    PointerScrollEvent(
+      position: tester.getCenter(find.byKey(const Key('scrubber-pill'))),
+      scrollDelta: delta,
+    ),
+  );
+  await tester.pump();
 }
 
 ShapeDecoration _shapeOf(WidgetTester tester, String key) {

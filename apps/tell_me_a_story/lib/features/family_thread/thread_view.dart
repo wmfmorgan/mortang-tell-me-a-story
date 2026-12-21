@@ -746,16 +746,11 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _onPointerSignal(PointerSignalEvent event) {
-    if (!_isWheelScroll(event)) return;
+    if (event is! PointerScrollEvent) return;
     final keys = HardwareKeyboard.instance;
     if (keys.isControlPressed || keys.isMetaPressed) return;
     _stopSettleForDrag();
     _userMoved = true;
-  }
-
-  bool _isWheelScroll(PointerSignalEvent event) {
-    if (event is PointerScrollEvent) return true;
-    return event.runtimeType.toString() == '_TransformedPointerScrollEvent';
   }
 
   bool _onScroll(ScrollNotification notification) {
