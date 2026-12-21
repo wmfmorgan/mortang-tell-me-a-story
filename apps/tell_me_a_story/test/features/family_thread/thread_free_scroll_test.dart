@@ -10,6 +10,7 @@ import 'package:tell_me_a_story/data/family_thread_open_state.dart';
 import 'package:tell_me_a_story/data/family_thread_open_state_store.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/chip_connector.dart';
+import 'package:tell_me_a_story/features/family_thread/decade_mosaic.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/jump_to_year_button.dart';
 import 'package:tell_me_a_story/features/family_thread/jump_to_year_dialog.dart';
@@ -171,6 +172,137 @@ void main() {
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Mid');
   });
+
+  testWidgets(
+    'tapping an unfocused browse beat expands it in place and holds the top',
+    (tester) async {
+      await _pumpThread(tester);
+      final top = _tileTop(tester, 'Mid');
+      final height = _tileHeight(tester, 'Mid');
+
+      await tester.tap(find.widgetWithText(YearChip, '1996'));
+      await tester.pumpAndSettle();
+
+      expect(_tileHeight(tester, 'Mid'), greaterThan(height + 8));
+      expect(find.text('Open story'), findsOneWidget);
+      expect(_tileTop(tester, 'Mid'), closeTo(top, 1));
+      _expectNotCentred(tester, 'Mid');
+    },
+  );
+
+  testWidgets('consecutive in-place tap expands hold each tapped row top', (
+    tester,
+  ) async {
+    await _pumpThread(tester);
+    final midTop = _tileTop(tester, 'Mid');
+
+    await tester.tap(find.widgetWithText(YearChip, '1996'));
+    await tester.pumpAndSettle();
+
+    expect(_tileTop(tester, 'Mid'), closeTo(midTop, 1));
+    expect(find.text('Open story'), findsOneWidget);
+
+    final oldTile = find.widgetWithText(ThreadBeatTile, 'Old');
+    await tester.ensureVisible(oldTile);
+    await tester.pumpAndSettle();
+    final oldTop = _tileTop(tester, 'Old');
+    await tester.tap(find.widgetWithText(YearChip, '1980'));
+    await tester.pumpAndSettle();
+
+    expect(_tileTop(tester, 'Old'), closeTo(oldTop, 1));
+    expect(find.text('Open story'), findsOneWidget);
+    _expectNotCentred(tester, 'Old');
+  });
+
+  testWidgets(
+    'tapping an unfocused read beat expands it in place and holds the top',
+    (tester) async {
+      await _pumpThread(
+        tester,
+        density: FamilyThreadDensity.read,
+        stories: [
+          threadStory('old', 1980, 'Old'),
+          Story(
+            id: 'mid',
+            familyId: 'fam-1',
+            authorId: 'author',
+            status: StoryStatus.published,
+            timeframeStart: DateTime.utc(1996, 6, 1),
+            datePrecision: StoryDatePrecision.year,
+            title: 'Mid',
+            body: List.filled(24, 'The tractor waited by the barn.').join(' '),
+          ),
+          threadStory('new', 2004, 'Newest'),
+        ],
+      );
+      final top = _tileTop(tester, 'Mid');
+      final height = _tileHeight(tester, 'Mid');
+
+      await tester.tap(find.text('Mid'));
+      await tester.pumpAndSettle();
+
+      expect(_tileHeight(tester, 'Mid'), greaterThan(height + 8));
+      expect(find.text('Open story'), findsOneWidget);
+      expect(_tileTop(tester, 'Mid'), closeTo(top, 1));
+      _expectNotCentred(tester, 'Mid');
+    },
+  );
+
+  testWidgets('reduced motion tap expand holds the top instantly', (
+    tester,
+  ) async {
+    await _pumpThread(tester, animations: false);
+    final top = _tileTop(tester, 'Mid');
+
+    await tester.tap(find.widgetWithText(YearChip, '1996'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Open story'), findsOneWidget);
+    expect(_tileTop(tester, 'Mid'), closeTo(top, 1));
+    _expectNotCentred(tester, 'Mid');
+  });
+
+  testWidgets('overview decade mosaic tap still drills down to browse', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    await tester.pumpWidget(_page(_MemoryStore()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Overview'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(ThreadBeatTile, '2000s'),
+        matching: find.byType(DecadeMosaic),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Showing Browse'), findsOneWidget);
+    expect(find.text('Newest'), findsOneWidget);
+    expectOnFocusLine(tester, 'Newest');
+  });
+
+  testWidgets('dial commit still centres and expands', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    await tester.pumpWidget(_page(_MemoryStore()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('scrubber-ticks')),
+        matching: find.text('1990s'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expectOnFocusLine(tester, 'Mid');
+    expect(find.text('Open story'), findsOneWidget);
+  });
 }
 
 Future<void> _pumpThread(
@@ -257,6 +389,16 @@ double _tileHeight(WidgetTester tester, String title) {
   return tester.getSize(find.widgetWithText(ThreadBeatTile, title)).height;
 }
 
+double _tileTop(WidgetTester tester, String title) {
+  return tester.getRect(find.widgetWithText(ThreadBeatTile, title)).top;
+}
+
+void _expectNotCentred(WidgetTester tester, String title) {
+  final tile = tester.getRect(find.widgetWithText(ThreadBeatTile, title));
+  final view = tester.getRect(find.byType(ThreadView));
+  expect(tile.center.dy, isNot(closeTo(view.center.dy, 8)));
+}
+
 Color? _chipFill(WidgetTester tester, int year) {
   final chip = find.widgetWithText(YearChip, '$year');
   final box = tester.widget<AnimatedContainer>(
@@ -321,7 +463,12 @@ Widget _threadHost(
       return MediaQuery(data: data, child: child!);
     },
     home: Scaffold(
-      body: ThreadView(stories: stories, density: density),
+      body: ThreadView(
+        stories: stories,
+        density: density,
+        onBeat: (_, {required bool focused}) {},
+        onOpen: () {},
+      ),
     ),
   );
 }

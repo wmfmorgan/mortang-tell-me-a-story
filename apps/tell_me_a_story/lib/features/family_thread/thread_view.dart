@@ -143,6 +143,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   Timer? _restTimer;
   var _centreGeneration = 0;
   var _centreDeltas = true;
+  var _holdTop = false;
   double? _laidWidth;
   var _heldWidth = false;
   var _widthReleaseScheduled = false;
@@ -185,6 +186,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (!storiesChanged &&
         !densityChanged &&
         !focusChanged &&
+        !filterChanged &&
+        !jumpChanged) {
+      return;
+    }
+    if (focusChanged &&
+        widget.focusStoryId == _focusId &&
+        !storiesChanged &&
+        !densityChanged &&
         !filterChanged &&
         !jumpChanged) {
       return;
@@ -291,6 +300,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     final target = _indexOfFocus();
     final row = _rowContext(target);
     if (row == null) return false;
+    _holdTop = false;
     _armSettle(_focusIndex, target);
     _focusIndex = target;
     _highlightIndex = target;
@@ -391,12 +401,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   /// New anchor is [target]. Later height changes still correct.
   void _reanchor({required ThreadBeat target}) {
+    _holdTop = false;
     _centreDeltas = true;
     _placeAnchor(target);
   }
 
   /// New anchor is [target]. The one-shot centre lands, then deltas stay off.
   void _reanchorAtRest({required ThreadBeat target}) {
+    _holdTop = false;
     _centreDeltas = false;
     _placeAnchor(target);
   }
@@ -685,8 +697,40 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return widget.filter.matchesBeat(_beats[index]);
   }
 
+  void _routeBeat(ThreadBeat beat, {required bool focused}) {
+    if (!focused && widget.density != FamilyThreadDensity.overview) {
+      final index = _beats.indexOf(beat);
+      if (index >= 0) _expandBeatInPlace(index);
+      return;
+    }
+    widget.onBeat?.call(beat, focused: focused);
+  }
+
+  void _expandBeatInPlace(int beatIndex) {
+    if (!mounted || beatIndex < 0 || beatIndex >= _beats.length) return;
+    final landed = _rows.landOn(beatIndex);
+    if (landed == _focusIndex) return;
+    final id = ThreadFocus.representative(
+      _beats[landed],
+      previousFocusId: _focusId,
+      filter: widget.filter,
+    ).id;
+    _holdTop = true;
+    _centreDeltas = false;
+    _armSettle(_focusIndex, landed);
+    setState(() {
+      _focusId = id;
+      _focusIndex = landed;
+      _highlightIndex = landed;
+      _announcement = _settledLabel();
+    });
+    _runSettle();
+    widget.onFocusChanged?.call(id);
+  }
+
   void _moveBeat(int index) {
     if (_beats.isEmpty) return;
+    _holdTop = false;
     final landed = _rows.landOn(index);
     final id = ThreadFocus.representative(
       _beats[landed],
@@ -753,7 +797,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   }
 
   void _reanchorIfOnLine() {
-    if (!_atRest || _beats.isEmpty) return;
+    if (_holdTop || !_atRest || _beats.isEmpty) return;
     if (_focusIndex == _anchorIndex) return;
     final row = _rowContext(_focusIndex);
     if (row == null) return;
@@ -914,6 +958,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     bool storyChangeOnly = false,
   }) {
     if (!mounted || beatIndex < 0 || beatIndex >= _beats.length) return false;
+    _holdTop = false;
     final id = ThreadFocus.representative(
       _beats[beatIndex],
       previousFocusId: _focusId,
@@ -1191,7 +1236,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       matches: widget.filter.matchesBeat(beat),
       density: widget.density,
       bandRepaint: _bandRepaint,
-      onBeat: widget.onBeat,
+      onBeat: widget.onBeat == null ? null : _routeBeat,
       child: row,
     );
   }
@@ -1236,6 +1281,10 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     Curve curve = Curves.easeOut,
   }) {
     if (MediaQuery.disableAnimationsOf(context)) {
+      if (_holdTop) {
+        _runHoldTopCut();
+        return;
+      }
       _clearSettle();
       return;
     }
@@ -1279,16 +1328,29 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     final collapse = _collapseSize(sign);
     final position = _scroll.position;
     if (position is ScrollPositionWithSingleContext) position.goIdle();
+    final holdTop = _holdTop;
     return _SettleDrive(
       p0: position.pixels,
-      dy0: move.dy,
+      dy0: holdTop ? 0 : move.dy,
       sign: sign,
       fromT: target.from ?? target.full,
       fromC: collapse?.from,
       cBetween: collapse?.between ?? false,
       fullT: target.full,
       fullC: collapse?.full,
+      holdTop: holdTop,
     );
+  }
+
+  void _runHoldTopCut() {
+    _drive = null;
+    _settle.value = 0;
+    final token = ++_revealToken;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || token != _revealToken || !_holdTop) return;
+      _drive = _measureDrive();
+      _settle.value = 1;
+    });
   }
 
   ({double from, double full, bool between})? _collapseSize(double sign) {
@@ -1333,7 +1395,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         _collapsing = null;
         _collapsingFrom = null;
         _focusFrom = null;
-        if (idle && _beats.isNotEmpty && !_heldWidth) {
+        if (idle && _beats.isNotEmpty && !_heldWidth && !_holdTop) {
           _reanchorAtRest(target: _beats[_indexOfFocus()]);
         }
       });
@@ -1367,7 +1429,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     required bool bandOnLeft,
   }) {
     final focused = index == _focusIndex;
-    final onBeat = widget.onBeat;
     return ThreadBeatTile(
       beat: beat,
       phone: phone,
@@ -1381,9 +1442,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       filter: widget.filter,
       photos: widget.photos,
       cache: widget.photoCache,
-      onBeat: onBeat == null
+      onBeat: widget.onBeat == null
           ? null
-          : ({required bool focused}) => onBeat(beat, focused: focused),
+          : ({required bool focused}) => _routeBeat(beat, focused: focused),
       onCard: widget.onCard == null ? null : () => widget.onCard!(beat),
       onOpen: focused ? widget.onOpen : null,
       onMore: focused && widget.onMore != null
@@ -1761,6 +1822,7 @@ class _SettleDrive {
     required this.cBetween,
     required this.fullT,
     required this.fullC,
+    this.holdTop = false,
   });
 
   double p0;
@@ -1772,8 +1834,18 @@ class _SettleDrive {
   final bool cBetween;
   double fullT;
   double? fullC;
+  final bool holdTop;
 
   double _deltaFor(double fullT, double? fullC) {
+    if (holdTop) {
+      var delta = dy0;
+      final from = fromC;
+      if (cBetween && fullC != null && from != null) {
+        delta += sign * (fullC - from);
+      }
+      if (sign < 0) delta -= fullT - fromT;
+      return delta;
+    }
     var delta = dy0 + sign * (fullT - fromT) / 2;
     final from = fromC;
     if (cBetween && fullC != null && from != null) {
