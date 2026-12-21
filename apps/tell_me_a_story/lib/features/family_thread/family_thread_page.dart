@@ -374,8 +374,6 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
             ),
           ),
         ),
-        if (!_loading && _density == FamilyThreadDensity.overview)
-          _OverviewCaption(familyName: _familyName),
         if (!wide) _scrubber(vertical: false),
       ],
     );
@@ -549,6 +547,9 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
         onClearFilter: () => _setFilter(ThreadFilter.cleared),
         photos: _photos,
         photoCache: _photoCache,
+        overviewFamilyName: _density == FamilyThreadDensity.overview
+            ? _familyName
+            : null,
       ),
     );
   }
@@ -880,43 +881,6 @@ class _DensityAnnouncement extends StatelessWidget {
       liveRegion: true,
       label: FamilyThreadCopy.showingDensity(density),
       child: const SizedBox.shrink(),
-    );
-  }
-}
-
-class _OverviewCaption extends StatelessWidget {
-  const _OverviewCaption({required this.familyName});
-
-  final String familyName;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final alternating =
-            threadLayoutMode(constraints.maxWidth) ==
-            ThreadLayoutMode.alternating;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            alternating ? 24 : threadContentLead,
-            0,
-            alternating ? 24 : 16,
-            16,
-          ),
-          child: SizedBox(
-            width: double.infinity,
-            child: Text(
-              FamilyThreadCopy.overviewCaption(familyName),
-              textAlign: alternating ? TextAlign.center : TextAlign.start,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 13,
-                fontStyle: FontStyle.italic,
-                color: albumInkDim,
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

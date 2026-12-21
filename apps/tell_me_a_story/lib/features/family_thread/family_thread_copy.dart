@@ -61,7 +61,7 @@ abstract final class FamilyThreadCopy {
   }
 
   static String decadeFiltered(int decade, int matched, int total) {
-    return '${decade}s · ${filterCount(matched, total)}';
+    return '${decade}s · ${decadeFilterCount(matched, total)}';
   }
 
   static String browseDecade(int decade) => 'Browse the ${decade}s';
@@ -81,6 +81,10 @@ abstract final class FamilyThreadCopy {
     final noun = total == 1 ? 'story' : 'stories';
     return '$matched of $total $noun';
   }
+
+  /// FT-23 filtered decade count line — always plural "stories".
+  static String decadeFilterCount(int matched, int total) =>
+      '$matched of $total stories';
 
   static String decadeRange(int from, int to) => '${from}s – ${to}s';
 

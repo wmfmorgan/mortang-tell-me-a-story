@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/album_theme.dart';
@@ -16,6 +15,7 @@ import 'family_thread_copy.dart';
 import 'photo_cover.dart';
 import 'photo_fan.dart';
 import 'quote_card.dart';
+import 'thread_keyboard.dart';
 import 'thread_photo_cache.dart';
 import 'thread_row_metrics.dart';
 
@@ -353,7 +353,7 @@ class _OpenStoryButtonState extends State<_OpenStoryButton> {
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
-      onKeyEvent: _keepArrows,
+      onKeyEvent: threadKeepArrowKeys,
       child: Container(
         key: const Key('open-story-ring'),
         padding: const EdgeInsets.all(2),
@@ -406,17 +406,4 @@ class _OpenStoryLabel extends StatelessWidget {
       ],
     );
   }
-}
-
-KeyEventResult _keepArrows(FocusNode node, KeyEvent event) {
-  if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-    return KeyEventResult.ignored;
-  }
-  return switch (event.logicalKey) {
-    LogicalKeyboardKey.arrowUp ||
-    LogicalKeyboardKey.arrowDown ||
-    LogicalKeyboardKey.arrowLeft ||
-    LogicalKeyboardKey.arrowRight => KeyEventResult.handled,
-    _ => KeyEventResult.ignored,
-  };
 }

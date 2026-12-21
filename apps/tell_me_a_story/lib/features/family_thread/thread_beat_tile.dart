@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/album_theme.dart';
@@ -15,6 +14,7 @@ import 'thread_beat.dart';
 import 'thread_filter.dart';
 import 'thread_focus.dart';
 import 'thread_photo_cache.dart';
+import 'thread_keyboard.dart';
 import 'thread_row_metrics.dart';
 import 'year_medallion.dart';
 
@@ -406,6 +406,8 @@ class _DecadeContents extends StatelessWidget {
         if (distance == 0 && onBeat != null)
           _BrowseDecadeLink(
             decade: beat.decadeStart,
+            bandOnLeft: bandOnLeft,
+            singleSide: singleSide,
             onPressed: () => onBeat!(focused: true),
           ),
       ],
@@ -432,7 +434,7 @@ class _DecadeContents extends StatelessWidget {
         threadTap(
           Text(
             active
-                ? FamilyThreadCopy.filterCount(matched, total)
+                ? FamilyThreadCopy.decadeFilterCount(matched, total)
                 : FamilyThreadCopy.stories(total),
             textAlign: align,
             style: GoogleFonts.sourceSans3(fontSize: 13, color: albumInkDim),
@@ -455,9 +457,16 @@ class _DecadeContents extends StatelessWidget {
 }
 
 class _BrowseDecadeLink extends StatefulWidget {
-  const _BrowseDecadeLink({required this.decade, required this.onPressed});
+  const _BrowseDecadeLink({
+    required this.decade,
+    required this.bandOnLeft,
+    required this.singleSide,
+    required this.onPressed,
+  });
 
   final int decade;
+  final bool bandOnLeft;
+  final bool singleSide;
   final VoidCallback onPressed;
 
   @override
@@ -488,7 +497,7 @@ class _BrowseDecadeLinkState extends State<_BrowseDecadeLink> {
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
-      onKeyEvent: _keepDecadeArrows,
+      onKeyEvent: threadKeepArrowKeys,
       child: Container(
         key: const Key('browse-decade-ring'),
         padding: const EdgeInsets.all(2),
@@ -508,7 +517,9 @@ class _BrowseDecadeLinkState extends State<_BrowseDecadeLink> {
             minimumSize: const Size(44, 44),
             visualDensity: VisualDensity.standard,
             tapTargetSize: MaterialTapTargetSize.padded,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: widget.singleSide || widget.bandOnLeft
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: 8),
             textStyle: GoogleFonts.sourceSans3(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -516,7 +527,10 @@ class _BrowseDecadeLinkState extends State<_BrowseDecadeLink> {
           ),
           child: SizedBox(
             width: double.infinity,
-            child: _BrowseDecadeLabel(decade: widget.decade),
+            child: _BrowseDecadeLabel(
+              decade: widget.decade,
+              alignEnd: !widget.bandOnLeft,
+            ),
           ),
         ),
       ),
@@ -525,22 +539,22 @@ class _BrowseDecadeLinkState extends State<_BrowseDecadeLink> {
 }
 
 class _BrowseDecadeLabel extends StatelessWidget {
-  const _BrowseDecadeLabel({required this.decade});
+  const _BrowseDecadeLabel({required this.decade, required this.alignEnd});
 
   final int decade;
+  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisAlignment: alignEnd
+          ? MainAxisAlignment.end
+          : MainAxisAlignment.start,
       children: [
         Flexible(
           child: Text(
             FamilyThreadCopy.browseDecade(decade),
-            style: GoogleFonts.sourceSans3(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: albumTerracotta,
-            ),
+            textAlign: alignEnd ? TextAlign.end : TextAlign.start,
           ),
         ),
         const SizedBox(width: 4),
@@ -548,19 +562,6 @@ class _BrowseDecadeLabel extends StatelessWidget {
       ],
     );
   }
-}
-
-KeyEventResult _keepDecadeArrows(FocusNode node, KeyEvent event) {
-  if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-    return KeyEventResult.ignored;
-  }
-  return switch (event.logicalKey) {
-    LogicalKeyboardKey.arrowUp ||
-    LogicalKeyboardKey.arrowDown ||
-    LogicalKeyboardKey.arrowLeft ||
-    LogicalKeyboardKey.arrowRight => KeyEventResult.handled,
-    _ => KeyEventResult.ignored,
-  };
 }
 
 class _YearContents extends StatelessWidget {

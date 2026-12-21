@@ -140,11 +140,27 @@ void main() {
         _story('now', 2004, 'Newest', person: 'ada'),
       ],
       filter: const ThreadFilter(personIds: {'ada'}),
-      focusStoryId: 'now',
     );
     expect(find.text('1990s · 2 of 5 stories'), findsNothing);
     expect(find.text('2 of 5 stories'), findsOneWidget);
     expect(find.bySemanticsLabel('1990s · 2 of 5 stories'), findsOneWidget);
+  });
+
+  testWidgets('filtered decade count uses plural stories for 1 of 1', (
+    tester,
+  ) async {
+    await _pumpOverview(
+      tester,
+      size: const Size(1280, 900),
+      stories: [
+        _story('solo', 2002, 'Only', person: 'ada'),
+        _story('other', 1994, 'Other'),
+      ],
+      filter: const ThreadFilter(personIds: {'ada'}),
+    );
+    expect(find.text('1 of 1 stories'), findsOneWidget);
+    expect(find.text('1 of 1 story'), findsNothing);
+    expect(find.bySemanticsLabel('2000s · 1 of 1 stories'), findsOneWidget);
   });
 
   testWidgets(
@@ -154,11 +170,14 @@ void main() {
       expect(find.text('Browse the 2000s'), findsOneWidget);
       expect(find.text('Browse the 1990s'), findsNothing);
       expect(find.text('Browse the 1980s'), findsNothing);
-      final link = tester.widget<Text>(find.text('Browse the 2000s'));
-      expect(link.style?.fontSize, 13);
-      expect(link.style?.fontWeight, FontWeight.w600);
-      expect(link.style?.color, albumTerracotta);
-      expect(link.style?.fontFamily, contains('SourceSans3'));
+      final button = tester.widget<TextButton>(
+        find.byKey(const Key('browse-decade')),
+      );
+      final linkStyle = button.style!.textStyle!.resolve({})!;
+      expect(linkStyle.fontSize, 13);
+      expect(linkStyle.fontWeight, FontWeight.w600);
+      expect(button.style!.foregroundColor!.resolve({}), albumTerracotta);
+      expect(linkStyle.fontFamily, contains('SourceSans3'));
       expect(
         tester.getSize(find.byKey(const Key('browse-decade'))).height,
         greaterThanOrEqualTo(44),
@@ -223,6 +242,116 @@ void main() {
   });
 
   testWidgets(
+    'Overview caption scrolls below the last beat and clears focused mosaics',
+    (tester) async {
+      await _pumpOverview(tester, size: const Size(1280, 900));
+      expect(
+        find.descendant(
+          of: _threadScrollable(),
+          matching: find.text('Ada · stories carried down the years'),
+        ),
+        findsOneWidget,
+      );
+      final lastBeat = tester.getRect(
+        find
+            .descendant(
+              of: _tileWithDecade('2000s'),
+              matching: find.byType(DecadeMosaic),
+            )
+            .first,
+      );
+      final caption = tester.getRect(
+        find.text('Ada · stories carried down the years'),
+      );
+      expect(caption.top, greaterThanOrEqualTo(lastBeat.bottom - 1));
+
+      await _dragOneRow(tester);
+      await tester.pumpAndSettle();
+      final focusedMosaic = tester.getRect(_focusedMosaic());
+      final captionAfter = tester.getRect(
+        find.text('Ada · stories carried down the years'),
+      );
+      expect(captionAfter.top, greaterThan(focusedMosaic.bottom - 1));
+    },
+  );
+
+  testWidgets('Browse link aligns with decade column on alternating sides', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    await tester.pumpWidget(_overviewThread(focusStoryId: 'new'));
+    await tester.pumpAndSettle();
+    final rightRows = tester.widgetList<Row>(
+      find.descendant(
+        of: find.byKey(const Key('browse-decade')),
+        matching: find.byType(Row),
+      ),
+    );
+    expect(rightRows.first.mainAxisAlignment, MainAxisAlignment.end);
+    final rightButton = tester.widget<TextButton>(
+      find.byKey(const Key('browse-decade')),
+    );
+    expect(
+      rightButton.style?.padding?.resolve({}),
+      const EdgeInsets.symmetric(horizontal: 8),
+    );
+
+    await tester.pumpWidget(_overviewThread(focusStoryId: 'mid-a'));
+    await tester.pumpAndSettle();
+    expect(find.text('Browse the 1990s'), findsOneWidget);
+    final leftButton = tester.widget<TextButton>(
+      find.byKey(const Key('browse-decade')),
+    );
+    expect(leftButton.style?.padding?.resolve({}), EdgeInsets.zero);
+    final leftRows = tester.widgetList<Row>(
+      find.descendant(
+        of: find.byKey(const Key('browse-decade')),
+        matching: find.byType(Row),
+      ),
+    );
+    expect(leftRows.first.mainAxisAlignment, MainAxisAlignment.start);
+
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await tester.pumpWidget(_overviewThread(focusStoryId: 'new'));
+    await tester.pumpAndSettle();
+    final phoneButton = tester.widget<TextButton>(
+      find.byKey(const Key('browse-decade')),
+    );
+    expect(phoneButton.style?.padding?.resolve({}), EdgeInsets.zero);
+  });
+
+  testWidgets('focused decade semantics update when focus moves', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: ThreadView(
+            stories: _decades(),
+            density: FamilyThreadDensity.overview,
+            overviewFamilyName: 'Ada',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expectOnFocusLine(tester, '1990s');
+    expect(find.bySemanticsLabel('Focused 2000s, 1 story'), findsNothing);
+    expect(find.bySemanticsLabel('Focused 1990s, 2 stories'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Focused 1990s, 2 stories'), findsNothing);
+    expect(find.bySemanticsLabel('Focused 1980s, 1 story'), findsOneWidget);
+  });
+
+  testWidgets(
     '200% text at 390 Overview keeps mosaic sizes and Browse target',
     (tester) async {
       await _pumpOverview(
@@ -260,12 +389,33 @@ void main() {
   });
 }
 
+Future<void> _dragOneRow(
+  WidgetTester tester, {
+  Offset delta = threadOneRowDrag,
+}) async {
+  final scroll = _threadScrollable();
+  final gesture = await tester.startGesture(tester.getCenter(scroll));
+  await gesture.moveBy(delta);
+  await tester.pump(const Duration(milliseconds: 70));
+  await gesture.moveBy(Offset(0, delta.dy.sign));
+  await tester.pump(const Duration(milliseconds: 70));
+  await gesture.up();
+  await tester.pumpAndSettle();
+}
+
+Finder _threadScrollable() {
+  final inView = find.descendant(
+    of: find.byType(ThreadView),
+    matching: find.byType(Scrollable),
+  );
+  return inView.evaluate().isEmpty ? find.byType(Scrollable) : inView;
+}
+
 Future<void> _pumpOverview(
   WidgetTester tester, {
   required Size size,
   List<Story>? stories,
   ThreadFilter filter = ThreadFilter.cleared,
-  String focusStoryId = 'new',
   TextScaler textScaler = TextScaler.noScaling,
 }) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -292,9 +442,31 @@ Future<void> _pumpOverview(
   await tester.pumpAndSettle();
   await tester.tap(find.text(FamilyThreadCopy.overview));
   await tester.pumpAndSettle();
-  if (focusStoryId != 'new') {
-    // Focus stays on the newest matching story after Overview.
-  }
+}
+
+Widget _overviewThread({String? focusStoryId}) {
+  return MaterialApp(
+    theme: albumTheme(),
+    home: Scaffold(
+      body: ThreadView(
+        stories: _decades(),
+        density: FamilyThreadDensity.overview,
+        overviewFamilyName: 'Ada',
+        focusStoryId: focusStoryId,
+        onBeat: (_, {required bool focused}) {},
+      ),
+    ),
+  );
+}
+
+Finder _tileWithDecade(String decade) {
+  return find.ancestor(
+    of: find.descendant(
+      of: find.byType(ThreadBeatTile),
+      matching: find.text(decade),
+    ),
+    matching: find.byType(ThreadBeatTile),
+  );
 }
 
 List<Story> _decades() {
