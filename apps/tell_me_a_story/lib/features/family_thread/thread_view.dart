@@ -845,10 +845,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     }
     if (notification is ScrollEndNotification) {
       _syncHighlight();
-      if (_userMoved) {
-        _userMoved = false;
-        _armRest();
-      }
+      if (_userMoved) _armRest();
     }
     return false;
   }
@@ -867,6 +864,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     _restTimer = null;
     if (!mounted || _beats.isEmpty) return;
     if (_scroll.hasClients && _scroll.position.isScrollingNotifier.value) {
+      _armRest();
       return;
     }
     final beatIndex = _highlightIndex;
@@ -876,6 +874,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       previousFocusId: _focusId,
       filter: widget.filter,
     ).id;
+    _userMoved = false;
     setState(() => _announcement = _highlightLabel());
     widget.onRestPersist?.call(id);
   }

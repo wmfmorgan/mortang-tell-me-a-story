@@ -240,7 +240,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   void _setDensity(FamilyThreadDensity density) {
     if (density == _density) return;
     setState(() {
-      final rested = _restStoryId;
+      final rested = _restStoryId ?? _highlightPreviewId;
       if (rested != null) {
         _focusId = rested;
         _restStoryId = null;
