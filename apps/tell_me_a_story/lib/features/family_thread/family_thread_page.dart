@@ -376,21 +376,25 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   }
 
   Widget _scrubber({required bool vertical}) {
-    if (_loading && vertical) {
-      return SizedBox(
-        width: threadScrubberExtent,
-        child: TimeScrubber(
-          key: const Key('time-scrubber'),
-          stories: const [],
-          focusStoryId: null,
-          vertical: true,
-          loading: true,
-          onPreview: _previewScrub,
-          onCommit: _commitScrub,
-        ),
+    if (_loading) {
+      final loadingScrubber = TimeScrubber(
+        key: const Key('time-scrubber'),
+        stories: const [],
+        focusStoryId: null,
+        vertical: vertical,
+        loading: true,
+        onPreview: _previewScrub,
+        onCommit: _commitScrub,
+      );
+      if (vertical) {
+        return SizedBox(width: threadScrubberExtent, child: loadingScrubber);
+      }
+      return Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: SizedBox(height: threadScrubberExtent, child: loadingScrubber),
       );
     }
-    if (_loading || _stories.isEmpty) return const SizedBox.shrink();
+    if (_stories.isEmpty) return const SizedBox.shrink();
     final scrubber = TimeScrubber(
       key: const Key('time-scrubber'),
       stories: _stories,

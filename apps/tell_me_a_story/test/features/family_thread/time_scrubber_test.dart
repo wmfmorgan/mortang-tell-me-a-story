@@ -2393,7 +2393,9 @@ void main() {
     );
 
     final gesture = await tester.startGesture(pill.center);
-    await gesture.moveBy(const Offset(-64, 0));
+    await gesture.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-44, 0));
     await tester.pump();
     expect(
       tester.getCenter(find.byKey(const Key('scrubber-handle'))).dx,
@@ -2420,7 +2422,9 @@ void main() {
     await tester.pumpWidget(_livePhoneDial());
     final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
     final gesture = await tester.startGesture(pill.center);
-    await gesture.moveBy(const Offset(64 * 8, 0));
+    await gesture.moveBy(const Offset(20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(64 * 8 - 20, 0));
     await tester.pump();
     expect(
       tester.getCenter(find.byKey(const Key('scrubber-handle'))).dx,
@@ -2470,15 +2474,24 @@ void main() {
   testWidgets('phone tap on visible label animates 250ms easeInOutCubic', (
     tester,
   ) async {
-    await tester.pumpWidget(_livePhoneDial());
+    await tester.pumpWidget(
+      _livePhoneDial(
+        stories: [
+          threadStory('old', 1952, 'Old'),
+          threadStory('focus', 1994, 'Focus'),
+          threadStory('mid', 2014, 'Mid'),
+          threadStory('now', 2022, 'Now'),
+        ],
+      ),
+    );
     final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
-    final from = _tickCenter(tester, '1990s').dx;
+    final from = _tickCenter(tester, '2010s').dx;
     expect(from, lessThan(pill.center.dx - 1));
 
-    await tester.tap(find.text('1990s'));
+    await tester.tap(find.text('2010s'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 125));
-    final mid = _tickCenter(tester, '1990s').dx;
+    final mid = _tickCenter(tester, '2010s').dx;
     expect(mid, greaterThan(from + 1));
     expect(mid, lessThan(pill.center.dx - 1));
     expect(
@@ -2487,7 +2500,7 @@ void main() {
     );
 
     await tester.pump(const Duration(milliseconds: 125));
-    expect(_tickCenter(tester, '1990s').dx, closeTo(pill.center.dx, 1));
+    expect(_tickCenter(tester, '2010s').dx, closeTo(pill.center.dx, 1));
   });
 
   testWidgets('phone loading shows empty horizontal pill without labels', (
