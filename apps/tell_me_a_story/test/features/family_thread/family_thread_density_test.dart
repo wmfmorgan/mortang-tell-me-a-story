@@ -186,9 +186,13 @@ void main() {
     await tester.tap(find.text('Overview'));
     await tester.pump();
 
-    expect(find.text('2000s'), findsOneWidget);
+    final decade = find.descendant(
+      of: find.byType(ThreadBeatTile),
+      matching: find.text('2000s'),
+    );
+    expect(decade, findsOneWidget);
     expect(find.text('1 story'), findsOneWidget);
-    expect(_opacity(tester, find.text('2000s')), 1);
+    expect(_opacity(tester, decade), 1);
     expect(find.bySemanticsLabel('2000s, 1 story'), findsOneWidget);
   });
 

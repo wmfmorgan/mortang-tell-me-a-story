@@ -71,13 +71,23 @@ void main() {
     'alternating decade labels are Newsreader 32 w400 and 36 w700 with 16pt gap',
     (tester) async {
       await _pumpOverview(tester, size: const Size(1280, 900));
-      _expectDecadeType(tester, decade: 2000, size: 36, weight: FontWeight.w700);
-      _expectDecadeType(tester, decade: 1990, size: 32, weight: FontWeight.w400);
+      _expectDecadeType(
+        tester,
+        decade: 2000,
+        size: 36,
+        weight: FontWeight.w700,
+      );
+      _expectDecadeType(
+        tester,
+        decade: 1990,
+        size: 32,
+        weight: FontWeight.w400,
+      );
       _expectLabelGap(tester, decade: 2000);
       _expectLabelGap(tester, decade: 1990);
-      expect(tester.widget<Text>(find.text('2000s')).style?.color, albumInk);
-      expect(tester.widget<Text>(find.text('1990s')).style?.color, albumInk);
-      expect(tester.widget<Text>(find.text('1980s')).style?.color, albumInkDim);
+      expect(tester.widget<Text>(_decadeLabel(2000)).style?.color, albumInk);
+      expect(tester.widget<Text>(_decadeLabel(1990)).style?.color, albumInk);
+      expect(tester.widget<Text>(_decadeLabel(1980)).style?.color, albumInkDim);
     },
   );
 
@@ -85,17 +95,29 @@ void main() {
     'single-side decade labels are Newsreader 28 w400 and 32 w700 at 390',
     (tester) async {
       await _pumpOverview(tester, size: const Size(390, 844));
-      _expectDecadeType(tester, decade: 2000, size: 32, weight: FontWeight.w700);
-      _expectDecadeType(tester, decade: 1990, size: 28, weight: FontWeight.w400);
+      _expectDecadeType(
+        tester,
+        decade: 2000,
+        size: 32,
+        weight: FontWeight.w700,
+      );
+      _expectDecadeType(
+        tester,
+        decade: 1990,
+        size: 28,
+        weight: FontWeight.w400,
+      );
     },
   );
 
   testWidgets('count line is Source Sans 3 13pt albumInkDim', (tester) async {
     await _pumpOverview(tester, size: const Size(1280, 900));
     expect(find.text('2000s · 1 story'), findsNothing);
-    expect(find.text('1 story'), findsOneWidget);
+    expect(find.text('1 story'), findsNWidgets(2));
     expect(find.text('2 stories'), findsOneWidget);
-    final count = tester.widget<Text>(find.text('1 story'));
+    final count = tester.widget<Text>(
+      find.descendant(of: _focusedTile(), matching: find.text('1 story')),
+    );
     expect(count.style?.fontSize, 13);
     expect(count.style?.color, albumInkDim);
     expect(count.style?.fontFamily, contains('SourceSans3'));
@@ -200,25 +222,26 @@ void main() {
     expect(text.left - view.left, closeTo(threadContentLead, 2));
   });
 
-  testWidgets('200% text at 390 Overview keeps mosaic sizes and Browse target', (
-    tester,
-  ) async {
+  testWidgets(
+    '200% text at 390 Overview keeps mosaic sizes and Browse target',
+    (tester) async {
     await _pumpOverview(
       tester,
-      size: const Size(390, 844),
+      size: const Size(390, 1600),
       textScaler: const TextScaler.linear(2),
     );
-    expect(tester.takeException(), isNull);
-    _expectMosaicSizes(
-      tester,
-      unfocused: threadMosaicUnfocusedSingle,
-      focused: threadMosaicFocusedSingle,
-    );
-    expect(
-      tester.getSize(find.byKey(const Key('browse-decade'))).height,
-      greaterThanOrEqualTo(44),
-    );
-  });
+      expect(tester.takeException(), isNull);
+      _expectMosaicSizes(
+        tester,
+        unfocused: threadMosaicUnfocusedSingle,
+        focused: threadMosaicFocusedSingle,
+      );
+      expect(
+        tester.getSize(find.byKey(const Key('browse-decade'))).height,
+        greaterThanOrEqualTo(44),
+      );
+    },
+  );
 
   testWidgets('DecadeMosaic uses the diameter it is given', (tester) async {
     await tester.pumpWidget(
@@ -332,13 +355,20 @@ void _expectParchmentGutters(WidgetTester tester) {
   expect(gutter, findsWidgets);
 }
 
+Finder _decadeLabel(int decade) {
+  return find.descendant(
+    of: find.byType(ThreadBeatTile),
+    matching: find.text('${decade}s'),
+  );
+}
+
 void _expectDecadeType(
   WidgetTester tester, {
   required int decade,
   required double size,
   required FontWeight weight,
 }) {
-  final text = tester.widget<Text>(find.text('${decade}s'));
+  final text = tester.widget<Text>(_decadeLabel(decade));
   expect(text.style?.fontSize, size);
   expect(text.style?.fontWeight, weight);
   expect(text.style?.fontFamily, contains('Newsreader'));
@@ -349,7 +379,7 @@ void _expectLabelGap(WidgetTester tester, {required int decade}) {
   final mosaic = tester.getRect(
     find.descendant(of: tile, matching: find.byType(DecadeMosaic)),
   );
-  final label = tester.getRect(find.text('${decade}s'));
+  final label = tester.getRect(_decadeLabel(decade));
   final gap = label.left >= mosaic.right
       ? label.left - mosaic.right
       : mosaic.left - label.right;

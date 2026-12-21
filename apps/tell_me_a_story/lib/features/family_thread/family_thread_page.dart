@@ -28,8 +28,7 @@ import 'thread_filter.dart';
 import 'thread_focus.dart';
 import 'thread_photo_cache.dart';
 import 'thread_skeleton.dart';
-import 'thread_row_metrics.dart'
-    show threadScrubberExtent, threadSidebarBreakpoint, threadSidebarWidth;
+import 'thread_row_metrics.dart';
 import 'thread_view.dart' show ThreadView, threadPhoneBreakpoint;
 import 'time_scrubber.dart';
 
@@ -892,14 +891,32 @@ class _OverviewCaption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-      child: Text(
-        FamilyThreadCopy.overviewCaption(familyName),
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(fontStyle: FontStyle.italic, color: albumInkDim),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final alternating =
+            threadLayoutMode(constraints.maxWidth) ==
+            ThreadLayoutMode.alternating;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            alternating ? 24 : threadContentLead,
+            0,
+            alternating ? 24 : 16,
+            16,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: Text(
+              FamilyThreadCopy.overviewCaption(familyName),
+              textAlign: alternating ? TextAlign.center : TextAlign.start,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: 13,
+                fontStyle: FontStyle.italic,
+                color: albumInkDim,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

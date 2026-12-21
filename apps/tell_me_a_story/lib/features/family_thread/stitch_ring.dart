@@ -3,7 +3,9 @@ import 'package:flutter/widgets.dart';
 import '../../core/theme/album_theme.dart';
 
 class StitchRing extends StatefulWidget {
-  const StitchRing({super.key});
+  const StitchRing({super.key, this.circle = false});
+
+  final bool circle;
 
   @override
   State<StitchRing> createState() => _StitchRingState();
@@ -44,7 +46,7 @@ class _StitchRingState extends State<StitchRing>
       child: AnimatedBuilder(
         animation: _motion,
         builder: (context, _) => CustomPaint(
-          painter: _StitchPainter(_motion.value),
+          painter: _StitchPainter(_motion.value, circle: widget.circle),
           child: const SizedBox.expand(),
         ),
       ),
@@ -53,18 +55,23 @@ class _StitchRingState extends State<StitchRing>
 }
 
 class _StitchPainter extends CustomPainter {
-  const _StitchPainter(this.progress);
+  const _StitchPainter(this.progress, {required this.circle});
 
   final double progress;
+  final bool circle;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (progress <= 0 || size.isEmpty) return;
     final rect = (Offset.zero & size).deflate(0.5);
-    final path = Path()
-      ..addRRect(
+    final path = Path();
+    if (circle) {
+      path.addOval(rect);
+    } else {
+      path.addRRect(
         RRect.fromRectAndRadius(rect, const Radius.circular(albumCardRadius)),
       );
+    }
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
@@ -81,5 +88,6 @@ class _StitchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StitchPainter old) => old.progress != progress;
+  bool shouldRepaint(_StitchPainter old) =>
+      old.progress != progress || old.circle != circle;
 }

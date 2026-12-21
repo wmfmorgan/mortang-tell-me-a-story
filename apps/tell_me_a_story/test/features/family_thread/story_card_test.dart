@@ -11,6 +11,7 @@ import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_keyboard.dart';
 import 'package:tell_me_a_story/features/family_thread/year_chip.dart';
 
@@ -27,11 +28,22 @@ void main() {
     await tester.tap(find.text('Overview'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('2000s'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ThreadBeatTile),
+        matching: find.text('2000s'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expectOnFocusLine(tester, 'Newest');
-    expect(find.text('2000s'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ThreadBeatTile),
+        matching: find.text('2000s'),
+      ),
+      findsNothing,
+    );
     expect(find.bySemanticsLabel('2000s, 1 story'), findsNothing);
     expect(find.bySemanticsLabel('Showing Read'), findsNothing);
     expect(find.text('Kept the letter'), findsOneWidget);

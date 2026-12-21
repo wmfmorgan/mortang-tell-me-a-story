@@ -64,6 +64,8 @@ abstract final class FamilyThreadCopy {
     return '${decade}s · ${filterCount(matched, total)}';
   }
 
+  static String browseDecade(int decade) => 'Browse the ${decade}s';
+
   static const searchHint = 'Search titles, stories and people';
   static const people = 'People';
   static const places = 'Places';
@@ -118,6 +120,8 @@ abstract final class FamilyThreadCopy {
   }) {
     return 'Timeline scrubber, ${oldest}s to ${newest}s, showing ${showing}s';
   }
+
+  static String stories(int count) => _stories(count);
 
   static String _stories(int count) =>
       count == 1 ? '1 story' : '$count stories';

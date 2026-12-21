@@ -9,19 +9,22 @@ import 'thread_photo.dart';
 import 'thread_photo_cache.dart';
 import 'thread_row_metrics.dart';
 
-const _diameter = threadMosaicFocused;
+const _gutter = 2.0;
+const _ring = 2.0;
 
 class DecadeMosaic extends StatelessWidget {
   const DecadeMosaic({
     super.key,
     required this.stories,
     required this.filter,
+    required this.diameter,
     this.photos,
     this.cache,
   });
 
   final List<Story> stories;
   final ThreadFilter filter;
+  final double diameter;
   final PhotosGateway Function()? photos;
   final ThreadPhotoCache? cache;
 
@@ -32,9 +35,20 @@ class DecadeMosaic extends StatelessWidget {
         if (filter.matches(story)) story,
     ];
     return SizedBox(
-      width: _diameter,
-      height: _diameter,
-      child: ClipOval(child: _split(_cells(matched))),
+      width: diameter,
+      height: diameter,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.fromBorderSide(
+            BorderSide(color: albumTerracotta, width: _ring),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(_ring),
+          child: ClipOval(child: _split(_cells(matched))),
+        ),
+      ),
     );
   }
 
@@ -61,7 +75,7 @@ class DecadeMosaic extends StatelessWidget {
             cache: cache,
             path: lead.path,
             editVersion: lead.version,
-            displayPx: count == 1 ? _diameter.round() : _diameter.round() ~/ 2,
+            displayPx: count == 1 ? diameter.round() : diameter.round() ~/ 2,
             fallback: (_) => mark,
           );
     return KeyedSubtree(key: const Key('decade-mosaic-tile'), child: child);
@@ -100,6 +114,10 @@ Widget _pair(Widget left, Widget right) {
   return Row(
     children: [
       Expanded(child: left),
+      const SizedBox(
+        width: _gutter,
+        child: ColoredBox(color: albumParchment),
+      ),
       Expanded(child: right),
     ],
   );
@@ -109,6 +127,10 @@ Widget _stack(Widget top, Widget bottom) {
   return Column(
     children: [
       Expanded(child: top),
+      const SizedBox(
+        height: _gutter,
+        child: ColoredBox(color: albumParchment),
+      ),
       Expanded(child: bottom),
     ],
   );
