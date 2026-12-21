@@ -65,6 +65,67 @@ class TimeScrubberModel {
 
   bool get isEmpty => _ticks.isEmpty;
 
+  int get firstEligibleIndex => _firstEligible() ?? 0;
+
+  int get lastEligibleIndex =>
+      _lastEligible() ?? (tickCount == 0 ? 0 : tickCount - 1);
+
+  double clampEligibleIndex(double index) {
+    if (_ticks.isEmpty) return 0;
+    return index.clamp(
+      firstEligibleIndex.toDouble(),
+      lastEligibleIndex.toDouble(),
+    );
+  }
+
+  static double indexFromChipCenterDy(double dy, double pitch) {
+    if (pitch <= 0) return 0;
+    return dy / pitch - 0.5;
+  }
+
+  static double chipCenterDyFromIndex(double index, double pitch) {
+    return (index + 0.5) * pitch;
+  }
+
+  double projectedIndex(
+    double releaseIndex,
+    double velocityDyPtPerSec,
+    double pitch,
+  ) {
+    final releasePt = chipCenterDyFromIndex(releaseIndex, pitch);
+    final projectedPt = releasePt + velocityDyPtPerSec * 0.25;
+    return clampEligibleIndex(indexFromChipCenterDy(projectedPt, pitch));
+  }
+
+  int snapEligibleIndex(
+    double index, {
+    required double velocityDyPtPerSec,
+    required double pitch,
+  }) {
+    final target = velocityDyPtPerSec.abs() < 50
+        ? index
+        : projectedIndex(index, velocityDyPtPerSec, pitch);
+    if (_ticks.isEmpty) return 0;
+    return nearestEligibleIndex(target.round().clamp(0, _ticks.length - 1));
+  }
+
+  Duration glideDuration(int fromEligible, int toEligible) {
+    final ms = (250 + 25 * (toEligible - fromEligible).abs()).clamp(250, 450);
+    return Duration(milliseconds: ms);
+  }
+
+  Story? previewStoryAtIndex(double index) {
+    if (_ticks.isEmpty) return null;
+    final slot = nearestEligibleIndex(
+      index.round().clamp(0, _ticks.length - 1),
+    );
+    if (!isEligibleAt(slot)) return null;
+    return ThreadFocus.nearestInTime(
+      _ticks[slot].matchedStories,
+      decadeMidpoint(_ticks[slot].decade),
+    );
+  }
+
   int decadeAt(int index) => _ticks[index].decade;
 
   int totalAt(int index) => _ticks[index].total;
