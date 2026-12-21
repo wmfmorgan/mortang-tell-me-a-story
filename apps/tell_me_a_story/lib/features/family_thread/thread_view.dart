@@ -755,7 +755,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   bool _isWheelScroll(PointerSignalEvent event) {
     if (event is PointerScrollEvent) return true;
-    return event.runtimeType.toString().contains('PointerScrollEvent');
+    return event.runtimeType.toString() == '_TransformedPointerScrollEvent';
   }
 
   bool _onScroll(ScrollNotification notification) {
