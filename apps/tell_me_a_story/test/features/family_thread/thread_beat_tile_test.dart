@@ -4,9 +4,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/hollow_dot.dart';
+import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
 
 void main() {
@@ -104,6 +106,48 @@ void main() {
     expect(title.left - dot.right, closeTo(12, 1));
   });
 
+  testWidgets(
+    'highlighted unfocused browse year uses horizontal stitch ring inset only',
+    (tester) async {
+      await tester.pumpWidget(
+        _browseTile(distance: 1, highlightDistance: 0, title: 'Barn'),
+      );
+
+      expect(find.byType(StitchRing), findsOneWidget);
+      final positioned = tester.widget<Positioned>(
+        find.ancestor(
+          of: find.byType(StitchRing),
+          matching: find.byType(Positioned),
+        ),
+      );
+      expect(positioned.left, -threadBrowseRingOutsetX);
+      expect(positioned.right, -threadBrowseRingOutsetX);
+      expect(positioned.top, 0.0);
+      expect(positioned.bottom, 0.0);
+    },
+  );
+
+  testWidgets(
+    'highlighted compact read card has a uniform stitch ring and row pad',
+    (tester) async {
+      await tester.pumpWidget(
+        _readTile(distance: 1, highlightDistance: 0, title: 'Barn'),
+      );
+
+      expect(find.byType(StitchRing), findsOneWidget);
+      final card = tester.getRect(find.byKey(const Key('thread-compact-card')));
+      final ring = tester.getRect(find.byType(StitchRing));
+      const outset = threadStitchRingOutset;
+      expect(ring.left, closeTo(card.left - outset, 1));
+      expect(ring.top, closeTo(card.top - outset, 1));
+      expect(ring.right, closeTo(card.right + outset, 1));
+      expect(ring.bottom, closeTo(card.bottom + outset, 1));
+
+      final tile = tester.getSize(find.byType(ThreadBeatTile));
+      expect(tile.height, closeTo(card.height + threadCompactRowPad, 1));
+    },
+  );
+
   testWidgets('browse text sits on the side away from the band', (
     tester,
   ) async {
@@ -123,6 +167,70 @@ void _expectTextAwayFromBand(WidgetTester tester, {required bool bandOnLeft}) {
   expect(
     tester.widget<Text>(find.text('Barn')).textAlign,
     bandOnLeft ? TextAlign.start : TextAlign.end,
+  );
+}
+
+Widget _browseTile({
+  required int distance,
+  required int highlightDistance,
+  required String title,
+  double width = 320,
+  bool bandOnLeft = true,
+}) {
+  return MaterialApp(
+    theme: albumTheme(),
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          child: ThreadBeatTile(
+            beat: _year(title: title),
+            columnWidth: width,
+            focusStoryId: 'other',
+            distance: distance,
+            highlightDistance: highlightDistance,
+            bandOnLeft: bandOnLeft,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _readTile({
+  required int distance,
+  required int highlightDistance,
+  required String title,
+  double width = 320,
+}) {
+  return MaterialApp(
+    theme: albumTheme(),
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          child: ThreadBeatTile(
+            beat: StoryBeat(
+              story: Story(
+                id: 'story',
+                familyId: 'fam-1',
+                authorId: 'author',
+                status: StoryStatus.published,
+                timeframeStart: DateTime.utc(1996, 6, 1),
+                datePrecision: StoryDatePrecision.year,
+                title: title,
+              ),
+            ),
+            columnWidth: width,
+            focusStoryId: 'other',
+            distance: distance,
+            highlightDistance: highlightDistance,
+          ),
+        ),
+      ),
+    ),
   );
 }
 
