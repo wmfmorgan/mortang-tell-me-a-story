@@ -215,6 +215,150 @@ void main() {
 
     expect(model.dragPick(0.5)?.id, 'now');
   });
+
+  test('first and last eligible indices skip ineligible ends', () {
+    const filter = ThreadFilter(personIds: {'ada'});
+    final model = TimeScrubberModel.build([
+      _story('old', 1952, personId: 'bea'),
+      _story('first', 1964, personId: 'ada'),
+      _story('last', 2004, personId: 'ada'),
+      _story('new', 2022, personId: 'bea'),
+    ], filter);
+
+    expect(model.decadeAt(0), 1950);
+    expect(model.firstEligibleIndex, 1);
+    expect(model.lastEligibleIndex, 5);
+    expect(model.clampEligibleIndex(-2), 1);
+    expect(model.clampEligibleIndex(9), 5);
+    expect(model.clampEligibleIndex(3.4), closeTo(3.4, 1e-9));
+  });
+
+  test('pointer Y maps to a continuous chip index and back', () {
+    const pitch = 44.0;
+    expect(
+      TimeScrubberModel.indexFromChipCenterDy(22, pitch),
+      closeTo(0, 1e-9),
+    );
+    expect(
+      TimeScrubberModel.indexFromChipCenterDy(66, pitch),
+      closeTo(1, 1e-9),
+    );
+    expect(
+      TimeScrubberModel.indexFromChipCenterDy(44, pitch),
+      closeTo(0.5, 1e-9),
+    );
+    expect(
+      TimeScrubberModel.chipCenterDyFromIndex(0.5, pitch),
+      closeTo(44, 1e-9),
+    );
+    expect(
+      TimeScrubberModel.chipCenterDyFromIndex(
+        TimeScrubberModel.indexFromChipCenterDy(50, pitch),
+        pitch,
+      ),
+      closeTo(50, 1e-9),
+    );
+  });
+
+  test('release under 50 pt/s snaps to the nearest eligible decade', () {
+    const filter = ThreadFilter(personIds: {'ada'});
+    final model = TimeScrubberModel.build([
+      _story('y1950', 1952, personId: 'ada'),
+      _story('gap', 1964, personId: 'bea'),
+      _story('y1970', 1974, personId: 'ada'),
+      _story('y1990', 1994, personId: 'ada'),
+    ], filter);
+
+    expect(model.snapEligibleIndex(1.4, velocityDyPtPerSec: 49, pitch: 44), 0);
+    expect(
+      model.snapEligibleIndex(1.6, velocityDyPtPerSec: -49.9, pitch: 44),
+      2,
+    );
+  });
+
+  test('release at or above 50 pt/s projects v times 0.25 seconds', () {
+    final model = TimeScrubberModel.build([
+      _story('y1950', 1952),
+      _story('y1960', 1964),
+      _story('y1970', 1974),
+      _story('y1980', 1984),
+    ], ThreadFilter.cleared);
+    const pitch = 40.0;
+    const release = 1.0;
+    const velocity = 200.0;
+    final projected = model.projectedIndex(release, velocity, pitch);
+    final releasePt = TimeScrubberModel.chipCenterDyFromIndex(release, pitch);
+    expect(
+      projected,
+      closeTo(
+        model.clampEligibleIndex(
+          TimeScrubberModel.indexFromChipCenterDy(
+            releasePt + velocity * 0.25,
+            pitch,
+          ),
+        ),
+        1e-9,
+      ),
+    );
+    expect(
+      model.snapEligibleIndex(
+        release,
+        velocityDyPtPerSec: velocity,
+        pitch: pitch,
+      ),
+      model.nearestEligibleIndex(projected.round()),
+    );
+    expect(
+      model.snapEligibleIndex(
+        release,
+        velocityDyPtPerSec: velocity,
+        pitch: pitch,
+      ),
+      isNot(1),
+    );
+  });
+
+  test('projection clamps to the first and last eligible decade', () {
+    const filter = ThreadFilter(personIds: {'ada'});
+    final model = TimeScrubberModel.build([
+      _story('old', 1952, personId: 'bea'),
+      _story('first', 1964, personId: 'ada'),
+      _story('last', 2004, personId: 'ada'),
+      _story('new', 2022, personId: 'bea'),
+    ], filter);
+
+    expect(model.projectedIndex(1, -4000, 44), 1);
+    expect(model.projectedIndex(5, 4000, 44), 5);
+  });
+
+  test('glide duration is 250 plus 25 per decade capped at 450 ms', () {
+    final model = TimeScrubberModel.build([
+      _story('a', 1952),
+      _story('b', 2022),
+    ], ThreadFilter.cleared);
+
+    expect(model.glideDuration(0, 0), const Duration(milliseconds: 250));
+    expect(model.glideDuration(0, 1), const Duration(milliseconds: 275));
+    expect(model.glideDuration(0, 8), const Duration(milliseconds: 450));
+    expect(model.glideDuration(7, 0), const Duration(milliseconds: 425));
+  });
+
+  test(
+    'previewStoryAtIndex picks the nearest matching story in that decade',
+    () {
+      const filter = ThreadFilter(personIds: {'ada'});
+      final model = TimeScrubberModel.build([
+        _story('far', 1951, personId: 'ada'),
+        _story('mid', 1955, personId: 'ada'),
+        _story('other', 1964, personId: 'bea'),
+        _story('now', 2022, personId: 'ada'),
+      ], filter);
+
+      expect(model.previewStoryAtIndex(0.2)?.id, 'mid');
+      expect(model.previewStoryAtIndex(1.0)?.id, isNotNull);
+      expect(model.previewStoryAtIndex(7.0)?.id, 'now');
+    },
+  );
 }
 
 Story _story(String id, int year, {String personId = 'ada'}) {
