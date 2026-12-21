@@ -51,6 +51,32 @@ void main() {
     ]);
   });
 
+  testWidgets('each decade slot has equal extent in the lane', (tester) async {
+    final stories = [
+      threadStory('a1', 1952, 'A1'),
+      threadStory('a2', 1958, 'A2'),
+      threadStory('b', 1964, 'B'),
+    ];
+    await tester.pumpWidget(
+      _scrubber(stories: stories, focusId: 'b', vertical: true),
+    );
+    final lane = find.byKey(const Key('scrubber-ticks'));
+    final slots = find.descendant(of: lane, matching: find.byType(Expanded));
+    expect(slots, findsNWidgets(2));
+    final h0 = tester.getSize(slots.at(0)).height;
+    final h1 = tester.getSize(slots.at(1)).height;
+    expect(h0, closeTo(h1, 1));
+
+    await tester.pumpWidget(
+      _scrubber(stories: stories, focusId: 'b', vertical: false),
+    );
+    final slotsH = find.descendant(of: lane, matching: find.byType(Expanded));
+    expect(slotsH, findsNWidgets(2));
+    final w0 = tester.getSize(slotsH.at(0)).width;
+    final w1 = tester.getSize(slotsH.at(1)).width;
+    expect(w0, closeTo(w1, 1));
+  });
+
   testWidgets('handle label shows the focused decade 1990s', (tester) async {
     await tester.pumpWidget(
       _scrubber(
@@ -588,18 +614,19 @@ Widget _scrubber({
   required List<Story> stories,
   required String focusId,
   ThreadFilter filter = ThreadFilter.cleared,
+  bool vertical = true,
 }) {
   return MaterialApp(
     theme: albumTheme(),
     home: Scaffold(
       body: SizedBox(
-        width: 56,
-        height: 480,
+        width: vertical ? 56 : 280,
+        height: vertical ? 480 : 56,
         child: TimeScrubber(
           stories: stories,
           filter: filter,
           focusStoryId: focusId,
-          vertical: true,
+          vertical: vertical,
           onPreview: (_) {},
           onCommit: (_) {},
         ),

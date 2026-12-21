@@ -66,23 +66,20 @@ void main() {
     expect(model.isEligibleAt(model.tickCount - 1), isTrue);
   });
 
-  test(
-    'a tap in a decade with no matches picks the nearest story to its midpoint',
-    () {
-      const filter = ThreadFilter(personIds: {'ada'});
-      final model = TimeScrubberModel.build([
-        _story('far', 1951, personId: 'ada'),
-        _story('mid', 1955, personId: 'ada'),
-        _story('other', 1964, personId: 'bea'),
-        _story('now', 2022, personId: 'ada'),
-      ], filter);
+  test('tap on an ineligible slot picks the nearest eligible decade story', () {
+    const filter = ThreadFilter(personIds: {'ada'});
+    final model = TimeScrubberModel.build([
+      _story('far', 1951, personId: 'ada'),
+      _story('mid', 1955, personId: 'ada'),
+      _story('other', 1964, personId: 'bea'),
+      _story('now', 2022, personId: 'ada'),
+    ], filter);
 
-      final picked = model.tapPick(0.1875, 'now');
+    final picked = model.tapPick(0.1875, 'now');
 
-      expect(picked?.id, 'mid');
-      expect(TimeScrubberModel.decadeMidpoint(1960), DateTime.utc(1965));
-    },
-  );
+    expect(picked?.id, 'mid');
+    expect(TimeScrubberModel.decadeMidpoint(1960), DateTime.utc(1965));
+  });
 
   test('nearest eligible decade is chosen for an ineligible tap', () {
     const filter = ThreadFilter(personIds: {'ada'});

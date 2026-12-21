@@ -86,11 +86,11 @@ class TimeScrubberModel {
     final from = index.clamp(0, _ticks.length - 1);
     if (isEligibleAt(from)) return from;
     var best = from;
-    var bestDistance = 1 << 20;
+    int? bestDistance;
     for (var i = 0; i < _ticks.length; i++) {
       if (!isEligibleAt(i)) continue;
       final distance = (_ticks[i].decade - _ticks[from].decade).abs();
-      if (distance < bestDistance) {
+      if (bestDistance == null || distance < bestDistance) {
         best = i;
         bestDistance = distance;
       }
@@ -103,12 +103,7 @@ class TimeScrubberModel {
     final index = nearestEligibleIndex(_slotAt(t));
     if (!isEligibleAt(index)) return null;
     final tick = _ticks[index];
-    final inside = ThreadFocus.nearestInTime(
-      tick.matchedStories,
-      _anchor(focusId),
-    );
-    if (inside != null) return inside;
-    return ThreadFocus.nearestInTime(_matched, decadeMidpoint(tick.decade));
+    return ThreadFocus.nearestInTime(tick.matchedStories, _anchor(focusId));
   }
 
   Story? dragPick(double t) {
