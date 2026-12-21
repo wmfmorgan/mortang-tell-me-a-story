@@ -76,8 +76,7 @@ class ThreadBeatTile extends StatelessWidget {
     final paint = highlightDistance ?? distance;
     final ink = paint >= 2 ? albumInkDim : albumInk;
     final uniformRing = _browseFocus || beat is StoryBeat;
-    final browseHighlightRing =
-        !uniformRing && beat is YearBeat && paint == 0;
+    final browseHighlightRing = !uniformRing && beat is YearBeat && paint == 0;
     final ringLeft = uniformRing
         ? -threadStitchRingOutset
         : browseHighlightRing
