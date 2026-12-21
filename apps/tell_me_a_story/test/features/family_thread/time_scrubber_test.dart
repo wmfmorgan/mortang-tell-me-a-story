@@ -39,10 +39,19 @@ void main() {
       ),
     );
 
-    expect(_tickLabels(tester), ["'50s", "'60s", "'20s"]);
+    expect(_tickLabels(tester), [
+      '1950s',
+      '1960s',
+      '1970s',
+      '1980s',
+      '1990s',
+      '2000s',
+      '2010s',
+      '2020s',
+    ]);
   });
 
-  testWidgets("handle label shows the focused decade '90s", (tester) async {
+  testWidgets('handle label shows the focused decade 1990s', (tester) async {
     await tester.pumpWidget(
       _scrubber(
         stories: [
@@ -56,7 +65,7 @@ void main() {
 
     expect(
       tester.widget<Text>(find.byKey(const Key('scrubber-handle'))).data,
-      "'90s",
+      '1990s',
     );
   });
 
@@ -76,7 +85,7 @@ void main() {
       expect(_density(tester), FamilyThreadDensity.browse);
       expectOnFocusLine(tester, 'Now');
 
-      await tester.tap(find.text("'50s"));
+      await tester.tap(find.text('1950s'));
       await tester.pumpAndSettle();
 
       expectOnFocusLine(tester, 'Mid');

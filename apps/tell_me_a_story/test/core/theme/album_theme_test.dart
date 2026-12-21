@@ -18,6 +18,7 @@ void main() {
     expect(albumInk, const Color(0xFF2C2416));
     expect(albumInkFaint, const Color(0x332C2416));
     expect(albumInkDim, const Color(0xB32C2416));
+    expect(albumMossInk, const Color(0xFF4A6A2F));
     expect(albumParchmentClear, const Color(0x00FBF7F2));
     expect(albumParchmentClear, isNot(Colors.transparent));
     expect(albumBlush, const Color(0xFFF5DED6));
