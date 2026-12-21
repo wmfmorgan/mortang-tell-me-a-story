@@ -5,10 +5,12 @@ import 'thread_beat_model.dart';
 import 'thread_filter.dart';
 import 'thread_focus.dart';
 
-/// Decade ticks and the story a tap, drag, or key step lands on.
+/// Decade slots and the story a tap, drag, or key step lands on.
 ///
-/// Decades are ordered oldest to newest. The caller can pass stories in any
-/// order. Stories inside one decade keep the order they arrived in.
+/// Every decade from the oldest story decade to the newest gets one slot,
+/// including empty decades. Eligible means at least one matching story.
+/// The caller can pass stories in any order. Stories inside one decade keep
+/// the order they arrived in.
 class TimeScrubberModel {
   TimeScrubberModel._({
     required this._ticks,
@@ -23,13 +25,22 @@ class TimeScrubberModel {
     for (final story in stories) {
       (grouped[threadDecadeOf(story)] ??= <Story>[]).add(story);
     }
+    if (grouped.isEmpty) {
+      return TimeScrubberModel._(
+        ticks: const [],
+        ordered: const [],
+        matched: const [],
+        matchedIds: const {},
+        span: 0,
+      );
+    }
     final decades = grouped.keys.toList()..sort();
     final ticks = <_Tick>[];
     final ordered = <Story>[];
     final matched = <Story>[];
     var span = 0;
-    for (final decade in decades) {
-      final tick = _Tick(decade, grouped[decade]!, filter);
+    for (var decade = decades.first; decade <= decades.last; decade += 10) {
+      final tick = _Tick(decade, grouped[decade] ?? const <Story>[], filter);
       ticks.add(tick);
       ordered.addAll(tick.stories);
       matched.addAll(tick.matchedStories);
@@ -60,15 +71,38 @@ class TimeScrubberModel {
 
   int matchedAt(int index) => _ticks[index].matched;
 
+  bool isEligibleAt(int index) => _ticks[index].matched >= 1;
+
   int showingDecade(String? focusId) => _ticks[_decadeIndex(focusId)].decade;
 
   /// Middle of a decade. 1990 becomes 1 Jan 1995, the anchor when that
   /// decade has no story the filter keeps.
   static DateTime decadeMidpoint(int decade) => DateTime.utc(decade + 5);
 
+  /// Nearest eligible slot to [index] in decade time. Ties pick the older
+  /// decade. Returns [index] when no slot is eligible.
+  int nearestEligibleIndex(int index) {
+    if (_ticks.isEmpty) return 0;
+    final from = index.clamp(0, _ticks.length - 1);
+    if (isEligibleAt(from)) return from;
+    var best = from;
+    var bestDistance = 1 << 20;
+    for (var i = 0; i < _ticks.length; i++) {
+      if (!isEligibleAt(i)) continue;
+      final distance = (_ticks[i].decade - _ticks[from].decade).abs();
+      if (distance < bestDistance) {
+        best = i;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
   Story? tapPick(double t, String? focusId) {
     if (_ticks.isEmpty) return null;
-    final tick = _ticks[_tickSpot(t)];
+    final index = nearestEligibleIndex(_slotAt(t));
+    if (!isEligibleAt(index)) return null;
+    final tick = _ticks[index];
     final inside = ThreadFocus.nearestInTime(
       tick.matchedStories,
       _anchor(focusId),
@@ -86,6 +120,8 @@ class TimeScrubberModel {
 
   String? stepId(String? focusId, int delta) {
     if (_ticks.isEmpty || delta == 0) return null;
+    if (delta == homeDelta) return _eligibleEndId(focusId, oldest: true);
+    if (delta == endDelta) return _eligibleEndId(focusId, oldest: false);
     var index = _decadeIndex(focusId);
     final toward = delta < 0 ? -1 : 1;
     var left = delta.abs();
@@ -102,11 +138,9 @@ class TimeScrubberModel {
   }
 
   double centerFraction(int decade) {
-    if (span == 0) return 0;
-    var before = 0;
-    for (final tick in _ticks) {
-      if (tick.decade == decade) return (before + tick.total / 2) / span;
-      before += tick.total;
+    if (_ticks.isEmpty) return 0;
+    for (var i = 0; i < _ticks.length; i++) {
+      if (_ticks[i].decade == decade) return (i + 0.5) / _ticks.length;
     }
     return 1;
   }
@@ -117,12 +151,17 @@ class TimeScrubberModel {
     return (span * fraction - _handleExtent / 2).clamp(0.0, room);
   }
 
+  static const int homeDelta = -1 << 20;
+  static const int endDelta = 1 << 20;
+
   static int? keyDelta(LogicalKeyboardKey key) {
     return switch (key) {
       LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowLeft => -1,
       LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.arrowRight => 1,
       LogicalKeyboardKey.pageUp => -2,
       LogicalKeyboardKey.pageDown => 2,
+      LogicalKeyboardKey.home => homeDelta,
+      LogicalKeyboardKey.end => endDelta,
       _ => null,
     };
   }
@@ -136,22 +175,41 @@ class TimeScrubberModel {
 
   int? _matchingStep(int index, int toward) {
     var next = index + toward;
-    while (next >= 0 && next < _ticks.length && _ticks[next].matched == 0) {
+    while (next >= 0 && next < _ticks.length && !isEligibleAt(next)) {
       next += toward;
     }
     if (next < 0 || next >= _ticks.length) return null;
     return next;
   }
 
-  int _tickSpot(double t) {
-    if (_ticks.length <= 1 || span <= 1) return 0;
-    var cursor = 0;
-    final target = t.clamp(0.0, 1.0) * span;
+  int _slotAt(double t) {
+    if (_ticks.length <= 1) return 0;
+    final clamped = t.clamp(0.0, 1.0);
+    if (clamped >= 1.0) return _ticks.length - 1;
+    return (clamped * _ticks.length).floor();
+  }
+
+  String? _eligibleEndId(String? focusId, {required bool oldest}) {
+    final index = oldest ? _firstEligible() : _lastEligible();
+    if (index == null) return null;
+    return ThreadFocus.nearestInTime(
+      _ticks[index].matchedStories,
+      _anchor(focusId),
+    )?.id;
+  }
+
+  int? _firstEligible() {
     for (var i = 0; i < _ticks.length; i++) {
-      cursor += _ticks[i].total;
-      if (target < cursor || i == _ticks.length - 1) return i;
+      if (isEligibleAt(i)) return i;
     }
-    return 0;
+    return null;
+  }
+
+  int? _lastEligible() {
+    for (var i = _ticks.length - 1; i >= 0; i--) {
+      if (isEligibleAt(i)) return i;
+    }
+    return null;
   }
 
   DateTime _anchor(String? focusId) {

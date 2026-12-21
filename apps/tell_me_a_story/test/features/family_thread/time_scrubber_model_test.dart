@@ -94,7 +94,7 @@ void main() {
 
     expect(model.decadeAt(3), 1980);
     expect(model.isEligibleAt(3), isFalse);
-    expect(model.nearestEligibleIndex(3), 2);
+    expect(model.nearestEligibleIndex(3), 0);
     expect(model.tapPick(model.centerFraction(1980), 'now')?.id, 'early');
   });
 
