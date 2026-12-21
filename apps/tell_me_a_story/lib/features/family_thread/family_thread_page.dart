@@ -765,10 +765,12 @@ Map<String, String> _placeLabels(List<Story> stories) {
 }
 
 List<Story> _published(Iterable<Story> stories) {
-  return [
+  final rows = [
     for (final story in stories)
       if (story.status == StoryStatus.published) story,
   ];
+  rows.sort(compareStories);
+  return rows;
 }
 
 class _ThreadToolbar extends StatelessWidget {

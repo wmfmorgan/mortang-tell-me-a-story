@@ -50,7 +50,7 @@ void main() {
     expect(_ids((beats[2] as YearBeat).stories), ['d']);
   });
 
-  test('read has one beat per story in listPublished order', () {
+  test('read has one beat per story in chronological order', () {
     final beats = ThreadBeatModel.build([
       _story('a', DateTime.utc(1982, 3, 1)),
       _story('b', DateTime.utc(1982, 11, 1)),
