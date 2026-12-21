@@ -151,6 +151,7 @@ class _TimeScrubberState extends State<TimeScrubber>
             onKeyEvent: _onKey,
             child: Listener(
               onPointerDown: (_) {
+                _dialTapConsumed = false;
                 _pointerCancelled = false;
                 _focus.requestFocus();
                 if (widget.vertical) _catchDial();
@@ -171,7 +172,6 @@ class _TimeScrubberState extends State<TimeScrubber>
         focus: _focus,
         dragging: _dialPhase == _DialPhase.dragging,
         onDialTapUp: _dialTapUp,
-        onCatchPointerDown: _onDialPointerDown,
         onCatchPointerUp: _onDialPointerUp,
         onDialStart: _dialPanStart,
         onDialUpdate: _dialPanUpdate,
@@ -293,13 +293,6 @@ class _TimeScrubberState extends State<TimeScrubber>
     widget.onPreview(null);
   }
 
-  void _onDialPointerDown() {
-    if (_dialPhase == _DialPhase.gliding ||
-        (_dialPhase == _DialPhase.idle && _chip.isAnimating)) {
-      _catchDial();
-    }
-  }
-
   void _onDialPointerUp() {
     if (_caughtMidMotion) {
       _catchTapRelease();
@@ -391,7 +384,7 @@ class _TimeScrubberState extends State<TimeScrubber>
     final cancelled = _pointerCancelled;
     _pointerCancelled = false;
     if (cancelled) {
-      _dialCancel();
+      _dialCancel(pointerCancelled: true);
       return;
     }
     if (_dialPhase != _DialPhase.dragging) return;
@@ -423,9 +416,10 @@ class _TimeScrubberState extends State<TimeScrubber>
     setState(() {});
   }
 
-  void _dialCancel() {
+  void _dialCancel({bool pointerCancelled = false}) {
+    final cancelled = pointerCancelled || _pointerCancelled;
     _pointerCancelled = false;
-    if (_caughtMidMotion) {
+    if (!cancelled && _caughtMidMotion) {
       _catchTapRelease();
       return;
     }
@@ -736,7 +730,6 @@ class _DialTrack extends StatelessWidget {
     required this.focus,
     required this.dragging,
     required this.onDialTapUp,
-    required this.onCatchPointerDown,
     required this.onCatchPointerUp,
     required this.onDialStart,
     required this.onDialUpdate,
@@ -750,7 +743,6 @@ class _DialTrack extends StatelessWidget {
   final FocusNode focus;
   final bool dragging;
   final ValueChanged<double> onDialTapUp;
-  final VoidCallback onCatchPointerDown;
   final VoidCallback onCatchPointerUp;
   final void Function(double index, double pitch) onDialStart;
   final ValueChanged<double> onDialUpdate;
@@ -782,7 +774,6 @@ class _DialTrack extends StatelessWidget {
             onPanCancel: onCancel,
             child: Listener(
               behavior: HitTestBehavior.opaque,
-              onPointerDown: (_) => onCatchPointerDown(),
               onPointerUp: (_) => onCatchPointerUp(),
               onPointerCancel: (_) => onPointerCancel(),
               child: ExcludeSemantics(child: _pill()),

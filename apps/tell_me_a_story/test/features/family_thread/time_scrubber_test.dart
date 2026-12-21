@@ -1726,6 +1726,74 @@ void main() {
     },
   );
 
+  testWidgets(
+    'catch release outside pill does not swallow the next normal tap',
+    (tester) async {
+      final commits = <String>[];
+      await tester.pumpWidget(_liveDial(onCommit: commits.add));
+      await tester.fling(
+        find.byKey(const Key('scrubber-handle')),
+        const Offset(0, 160),
+        900,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(commits, isEmpty);
+      final pressAt1950 = _tickCenter(tester, '1950s');
+      final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+      final gesture = await tester.startGesture(pressAt1950);
+      await tester.pump();
+      final outside = Offset(pill.right + 24, pressAt1950.dy);
+      await gesture.moveTo(outside);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(commits, hasLength(1));
+
+      await tester.tap(find.text('1950s'));
+      await tester.pumpAndSettle();
+      expect(commits, hasLength(2));
+      expect(commits.last, 'old');
+    },
+  );
+
+  testWidgets(
+    'pointer cancel right after catching glide returns to showing decade',
+    (tester) async {
+      final commits = <String>[];
+      await tester.pumpWidget(_liveDial(onCommit: commits.add));
+      final showingY = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      await tester.fling(
+        find.byKey(const Key('scrubber-handle')),
+        const Offset(0, 160),
+        900,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(commits, isEmpty);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+      );
+      await tester.pump();
+      await gesture.cancel();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(commits, isEmpty);
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        greaterThan(showingY + 1),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(showingY, 2),
+      );
+      expect(commits, isEmpty);
+    },
+  );
+
   testWidgets('pointer cancel returns chip in 200 ms with no commit', (
     tester,
   ) async {
