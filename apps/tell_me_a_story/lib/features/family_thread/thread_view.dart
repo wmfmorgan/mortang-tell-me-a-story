@@ -200,6 +200,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       heldAnchor: heldAnchor,
       pinnedSides: pinnedSides,
     );
+    if (focusChanged && widget.focusStoryId != previousFocus) {
+      _announcement = _settledLabel();
+    }
   }
 
   @override
@@ -626,7 +629,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
               return Padding(
                 padding: EdgeInsets.fromLTRB(
                   alternating ? 24 : threadContentLead,
-                  0,
+                  30,
                   alternating ? 24 : 16,
                   16,
                 ),

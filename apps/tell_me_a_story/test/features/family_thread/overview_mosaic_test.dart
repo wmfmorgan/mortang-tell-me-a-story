@@ -351,6 +351,29 @@ void main() {
     expect(find.bySemanticsLabel('Focused 1980s, 1 story'), findsOneWidget);
   });
 
+  testWidgets('tapping an unfocused decade updates Focused announcement', (
+    tester,
+  ) async {
+    await _pumpOverview(tester, size: const Size(1280, 900));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Focused 1980s, 1 story'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(ThreadBeatTile, '1990s'),
+        matching: find.byType(DecadeMosaic),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Focused 1980s, 1 story'), findsNothing);
+    expect(find.bySemanticsLabel('Focused 1990s, 2 stories'), findsOneWidget);
+    expect(find.text('Browse the 1990s'), findsOneWidget);
+  });
+
   testWidgets(
     '200% text at 390 Overview keeps mosaic sizes and Browse target',
     (tester) async {
