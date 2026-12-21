@@ -71,10 +71,7 @@ class _JumpToYearDialogState extends State<JumpToYearDialog> {
   @override
   Widget build(BuildContext context) {
     return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _cancel,
-        const SingleActivator(LogicalKeyboardKey.enter): _submit,
-      },
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _cancel},
       child: Center(child: _shell()),
     );
   }
@@ -112,11 +109,14 @@ class _JumpToYearDialogState extends State<JumpToYearDialog> {
         ),
         const SizedBox(height: 16),
         Text(FamilyThreadCopy.jumpYearLabel),
-        TextField(
-          controller: _year,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          onSubmitted: (_) => _submit(),
+        CallbackShortcuts(
+          bindings: {const SingleActivator(LogicalKeyboardKey.enter): _submit},
+          child: TextField(
+            controller: _year,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            onSubmitted: (_) => _submit(),
+          ),
         ),
         const SizedBox(height: 8),
         Text(FamilyThreadCopy.jumpYearRange(widget.minYear, widget.maxYear)),

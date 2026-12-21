@@ -178,12 +178,24 @@ class _TimeScrubberState extends State<TimeScrubber>
       context,
       minYear: model.minYear,
       maxYear: model.maxYear,
-      resolveStoryId: model.jumpStoryIdForYear,
+      resolveStoryId: (year) => _model.jumpStoryIdForYear(year),
     );
     if (!mounted) return;
-    _jumpFocus.requestFocus();
+    _scheduleJumpFocus();
     if (id == null) return;
-    widget.onCommit(id);
+    _commitTo(id);
+    _scheduleJumpFocus();
+  }
+
+  /// Route pop and thread commit can move primary focus on later frames.
+  void _scheduleJumpFocus() {
+    _jumpFocus.requestFocus();
+    for (var pass = 0; pass < 3; pass++) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _jumpFocus.requestFocus();
+      });
+    }
   }
 
   Widget _live(TimeScrubberModel model) {

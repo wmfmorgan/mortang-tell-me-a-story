@@ -192,11 +192,72 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(JumpToYearDialog), findsNothing);
-    final node = tester
-        .widget<JumpToYearButton>(find.byType(JumpToYearButton))
-        .focusNode;
-    expect(node.hasFocus, isTrue);
+    _expectJumpButtonFocused(tester);
   });
+
+  testWidgets(
+    'cancel closes without commit and focus returns to Jump to year',
+    (tester) async {
+      var committed = false;
+      await tester.pumpWidget(_dial(onCommit: (_) => committed = true));
+      await tester.tap(find.byType(JumpToYearButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(FamilyThreadCopy.jumpCancel));
+      await tester.pumpAndSettle();
+      expect(find.byType(JumpToYearDialog), findsNothing);
+      expect(committed, isFalse);
+      _expectJumpButtonFocused(tester);
+    },
+  );
+
+  testWidgets(
+    'tab to Cancel and enter closes without commit and restores Jump focus',
+    (tester) async {
+      var committed = false;
+      await tester.pumpWidget(_dial(onCommit: (_) => committed = true));
+      await _openDialog(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(JumpToYearDialog), findsNothing);
+      expect(committed, isFalse);
+      _expectJumpButtonFocused(tester);
+    },
+  );
+
+  testWidgets(
+    'valid go restores Jump to year focus after route and scroll settle',
+    (tester) async {
+      await tester.pumpWidget(_dial());
+      tester
+          .widget<JumpToYearButton>(find.byType(JumpToYearButton))
+          .focusNode
+          .requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '1975');
+      await tester.tap(find.text(FamilyThreadCopy.jumpGo));
+      await tester.pumpAndSettle();
+      expect(find.byType(JumpToYearDialog), findsNothing);
+      _expectJumpButtonFocused(tester);
+    },
+  );
+
+  testWidgets(
+    'valid year enter in field commits and restores Jump to year focus',
+    (tester) async {
+      await tester.pumpWidget(_dial());
+      await tester.tap(find.byType(JumpToYearButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '1975');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(JumpToYearDialog), findsNothing);
+      _expectJumpButtonFocused(tester);
+    },
+  );
 
   testWidgets('1800 clamps to the oldest matching story', (tester) async {
     await tester.pumpWidget(
@@ -364,8 +425,37 @@ void main() {
           .hasFocus,
       isFalse,
     );
-    expect(find.byType(ThreadView), findsOneWidget);
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    expect(focusContext, isNotNull);
+    expect(
+      focusContext!.findAncestorWidgetOfExactType<ThreadView>(),
+      isNotNull,
+    );
   });
+}
+
+void _expectJumpButtonFocused(WidgetTester tester) {
+  final node = tester
+      .widget<JumpToYearButton>(find.byType(JumpToYearButton))
+      .focusNode;
+  expect(node.hasPrimaryFocus, isTrue);
+  final rings = find.descendant(
+    of: find.byType(JumpToYearButton),
+    matching: find.byType(DecoratedBox),
+  );
+  var foundTerracottaRing = false;
+  for (final match in rings.evaluate()) {
+    final box = match.widget as DecoratedBox;
+    final decoration = box.decoration;
+    if (decoration is! BoxDecoration) continue;
+    final border = decoration.border;
+    if (border is! Border) continue;
+    if (border.top.width == 2 && border.top.color == albumTerracotta) {
+      foundTerracottaRing = true;
+      break;
+    }
+  }
+  expect(foundTerracottaRing, isTrue);
 }
 
 Future<void> _openDialog(
