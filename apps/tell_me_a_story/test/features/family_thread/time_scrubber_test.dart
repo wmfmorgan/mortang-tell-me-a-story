@@ -61,7 +61,7 @@ void main() {
       _scrubber(stories: stories, focusId: 'b', vertical: true),
     );
     final lane = find.byKey(const Key('scrubber-ticks'));
-    final slots = find.descendant(of: lane, matching: find.byType(Expanded));
+    final slots = find.descendant(of: lane, matching: find.byType(SizedBox));
     expect(slots, findsNWidgets(2));
     final h0 = tester.getSize(slots.at(0)).height;
     final h1 = tester.getSize(slots.at(1)).height;
@@ -90,7 +90,14 @@ void main() {
     );
 
     expect(
-      tester.widget<Text>(find.byKey(const Key('scrubber-handle'))).data,
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('scrubber-handle')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
       '1990s',
     );
   });
