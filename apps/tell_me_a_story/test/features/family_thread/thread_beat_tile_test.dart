@@ -107,6 +107,27 @@ void main() {
   });
 
   testWidgets(
+    'highlighted unfocused browse year uses horizontal stitch ring inset only',
+    (tester) async {
+      await tester.pumpWidget(
+        _browseTile(distance: 1, highlightDistance: 0, title: 'Barn'),
+      );
+
+      expect(find.byType(StitchRing), findsOneWidget);
+      final positioned = tester.widget<Positioned>(
+        find.ancestor(
+          of: find.byType(StitchRing),
+          matching: find.byType(Positioned),
+        ),
+      );
+      expect(positioned.left, -threadBrowseRingOutsetX);
+      expect(positioned.right, -threadBrowseRingOutsetX);
+      expect(positioned.top, 0.0);
+      expect(positioned.bottom, 0.0);
+    },
+  );
+
+  testWidgets(
     'highlighted compact read card has a uniform stitch ring and row pad',
     (tester) async {
       await tester.pumpWidget(
@@ -146,6 +167,34 @@ void _expectTextAwayFromBand(WidgetTester tester, {required bool bandOnLeft}) {
   expect(
     tester.widget<Text>(find.text('Barn')).textAlign,
     bandOnLeft ? TextAlign.start : TextAlign.end,
+  );
+}
+
+Widget _browseTile({
+  required int distance,
+  required int highlightDistance,
+  required String title,
+  double width = 320,
+  bool bandOnLeft = true,
+}) {
+  return MaterialApp(
+    theme: albumTheme(),
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          child: ThreadBeatTile(
+            beat: _year(title: title),
+            columnWidth: width,
+            focusStoryId: 'other',
+            distance: distance,
+            highlightDistance: highlightDistance,
+            bandOnLeft: bandOnLeft,
+          ),
+        ),
+      ),
+    ),
   );
 }
 

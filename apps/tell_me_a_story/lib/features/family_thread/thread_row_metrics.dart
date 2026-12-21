@@ -40,6 +40,7 @@ const threadExpandedWidthInset = 48.0;
 const threadPhotoAspect = 4 / 3;
 const threadBrowseFocusPad = 32.0;
 const threadStitchRingOutset = 6.0;
+const threadBrowseRingOutsetX = 12.0;
 const threadCompactRowPad = 24.0;
 const threadExpandedRowPad = 64.0;
 const threadExpandedLead = 32.0;
