@@ -75,9 +75,17 @@ class ThreadBeatTile extends StatelessWidget {
     }
     final paint = highlightDistance ?? distance;
     final ink = paint >= 2 ? albumInkDim : albumInk;
-    final ringOut = _browseFocus || beat is StoryBeat
+    final uniformRing = _browseFocus || beat is StoryBeat;
+    final browseHighlightRing =
+        !uniformRing && beat is YearBeat && paint == 0;
+    final ringLeft = uniformRing
         ? -threadStitchRingOutset
+        : browseHighlightRing
+        ? -threadBrowseRingOutsetX
         : 0.0;
+    final ringRight = ringLeft;
+    final ringTop = uniformRing ? -threadStitchRingOutset : 0.0;
+    final ringBottom = uniformRing ? -threadStitchRingOutset : 0.0;
     final overviewFocus = paint == 0 && beat is DecadeBeat;
     final child = Stack(
       fit: StackFit.loose,
@@ -86,10 +94,10 @@ class ThreadBeatTile extends StatelessWidget {
         _main(ink),
         if (paint == 0 && !overviewFocus)
           Positioned(
-            left: ringOut,
-            top: ringOut,
-            right: ringOut,
-            bottom: ringOut,
+            left: ringLeft,
+            top: ringTop,
+            right: ringRight,
+            bottom: ringBottom,
             child: StitchRing(key: ValueKey<int>(ringToken)),
           ),
       ],
