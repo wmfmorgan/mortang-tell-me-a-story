@@ -193,7 +193,6 @@ class _Track extends StatelessWidget {
       children: [
         for (var i = 0; i < model.tickCount; i++)
           Expanded(
-            flex: model.totalAt(i),
             child: _Bump(
               label: FamilyThreadCopy.scrubberTick(model.decadeAt(i)),
               total: model.totalAt(i),
@@ -327,6 +326,7 @@ class _Handle extends StatelessWidget {
         Text(
           label,
           key: const Key('scrubber-handle'),
+          maxLines: 1,
           style: _tickStyle(context),
         ),
       ],

@@ -101,10 +101,7 @@ abstract final class FamilyThreadCopy {
     return '$trimmed, $label';
   }
 
-  static String scrubberTick(int decade) {
-    final yy = (decade.abs() % 100).toString().padLeft(2, '0');
-    return "'${yy}s";
-  }
+  static String scrubberTick(int decade) => '${decade}s';
 
   static String scrubberSlider({
     required int oldest,

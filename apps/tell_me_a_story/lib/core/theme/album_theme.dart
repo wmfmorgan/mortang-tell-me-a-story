@@ -18,6 +18,9 @@ const branchMoss = Color(0xFF5B7F3A);
 const albumInk = Color(0xFF2C2416);
 const albumInkFaint = Color(0x332C2416);
 const albumInkDim = Color(0xB32C2416);
+
+/// Eligible dial-scrubber labels only (UX §6.1c). Bill approved 2026-11-25.
+const albumMossInk = Color(0xFF4A6A2F);
 const albumDialogSurface = Color(0xFFFFF8F6);
 const albumBackdropClear = Colors.transparent;
 const albumBlush = Color(0xFFF5DED6);
