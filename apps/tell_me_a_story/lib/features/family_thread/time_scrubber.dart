@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/album_theme.dart';
 import '../../data/stories_api.dart';
@@ -16,6 +17,7 @@ class TimeScrubber extends StatefulWidget {
     required this.onPreview,
     required this.onCommit,
     this.filter = ThreadFilter.cleared,
+    this.loading = false,
   });
 
   final List<Story> stories;
@@ -24,6 +26,7 @@ class TimeScrubber extends StatefulWidget {
   final bool vertical;
   final ValueChanged<String?> onPreview;
   final ValueChanged<String> onCommit;
+  final bool loading;
 
   @override
   State<TimeScrubber> createState() => _TimeScrubberState();
@@ -52,8 +55,13 @@ class _TimeScrubberState extends State<TimeScrubber> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.loading && widget.vertical) return const _EmptyDialPill();
     final model = _model;
     if (model.isEmpty) return const SizedBox.shrink();
+    return _live(model);
+  }
+
+  Widget _live(TimeScrubberModel model) {
     final showing = model.showingDecade(widget.focusStoryId);
     return Semantics(
       container: true,
@@ -73,18 +81,34 @@ class _TimeScrubberState extends State<TimeScrubber> {
             _pointerCancelled = false;
             _focus.requestFocus();
           },
-          child: _Track(
-            model: model,
-            vertical: widget.vertical,
-            showing: showing,
-            onTap: _tap,
-            onDrag: _drag,
-            onFinish: _finishDrag,
-            onCancel: _cancelDrag,
-            onPointerCancel: () => _pointerCancelled = true,
-          ),
+          child: _track(model, showing),
         ),
       ),
+    );
+  }
+
+  Widget _track(TimeScrubberModel model, int showing) {
+    if (widget.vertical) {
+      return _DialTrack(
+        model: model,
+        showing: showing,
+        focus: _focus,
+        onTap: _tap,
+        onDrag: _drag,
+        onFinish: _finishDrag,
+        onCancel: _cancelDrag,
+        onPointerCancel: () => _pointerCancelled = true,
+      );
+    }
+    return _Track(
+      model: model,
+      vertical: false,
+      showing: showing,
+      onTap: _tap,
+      onDrag: _drag,
+      onFinish: _finishDrag,
+      onCancel: _cancelDrag,
+      onPointerCancel: () => _pointerCancelled = true,
     );
   }
 
@@ -335,7 +359,238 @@ class _Handle extends StatelessWidget {
 }
 
 const _handleExtent = 44.0;
+const _pillWidth = 48.0;
+const _pillTop = 12.0;
+const _pillBottom = 56.0;
+const _innerPad = 8.0;
+const _chipWidth = 44.0;
+const _chipHeight = 28.0;
+const _dotExtent = 4.0;
+const _ringOutset = 4.0;
+const _pillDecoration = ShapeDecoration(
+  color: albumPillFill,
+  shape: StadiumBorder(side: BorderSide(color: albumPillBorder, width: 1)),
+);
 
 TextStyle? _tickStyle(BuildContext context) {
   return Theme.of(context).textTheme.labelSmall?.copyWith(color: albumInkDim);
+}
+
+class _EmptyDialPill extends StatelessWidget {
+  const _EmptyDialPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(4, _pillTop, 4, _pillBottom),
+      child: DecoratedBox(
+        key: Key('scrubber-pill'),
+        decoration: _pillDecoration,
+        child: SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+class _DialTrack extends StatelessWidget {
+  const _DialTrack({
+    required this.model,
+    required this.showing,
+    required this.focus,
+    required this.onTap,
+    required this.onDrag,
+    required this.onFinish,
+    required this.onCancel,
+    required this.onPointerCancel,
+  });
+
+  final TimeScrubberModel model;
+  final int showing;
+  final FocusNode focus;
+  final ValueChanged<double> onTap;
+  final ValueChanged<double> onDrag;
+  final VoidCallback onFinish;
+  final VoidCallback onCancel;
+  final VoidCallback onPointerCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) => onTap(_fraction(details.localPosition, size)),
+          onPanStart: (details) =>
+              onDrag(_fraction(details.localPosition, size)),
+          onPanUpdate: (details) =>
+              onDrag(_fraction(details.localPosition, size)),
+          onPanEnd: (_) => onFinish(),
+          onPanCancel: onCancel,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerCancel: (_) => onPointerCancel(),
+            child: ExcludeSemantics(child: _pill()),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _pill() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, _pillTop, 4, _pillBottom),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: -_ringOutset,
+            right: -_ringOutset,
+            top: -_ringOutset,
+            bottom: -_ringOutset,
+            child: ListenableBuilder(
+              listenable: focus,
+              builder: (context, _) => _ring(),
+            ),
+          ),
+          DecoratedBox(
+            key: const Key('scrubber-pill'),
+            decoration: _pillDecoration,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: _innerPad),
+              child: _DialSlots(model: model, showing: showing),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ring() {
+    return IgnorePointer(
+      child: DecoratedBox(
+        key: const Key('scrubber-pill-ring'),
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: focus.hasFocus ? albumTerracotta : albumBackdropClear,
+              width: 2,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _fraction(Offset local, Size size) {
+    final top = _pillTop + _innerPad;
+    final inner = size.height - top - _pillBottom - _innerPad;
+    if (inner <= 0) return 0;
+    return ((local.dy - top) / inner).clamp(0.0, 1.0);
+  }
+}
+
+class _DialSlots extends StatelessWidget {
+  const _DialSlots({required this.model, required this.showing});
+
+  final TimeScrubberModel model;
+  final int showing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pitch = constraints.maxHeight / model.tickCount;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [_labels(pitch), ..._dots(pitch), _chip(pitch)],
+        );
+      },
+    );
+  }
+
+  Widget _labels(double pitch) {
+    return Column(
+      key: const Key('scrubber-ticks'),
+      children: [
+        for (var i = 0; i < model.tickCount; i++)
+          SizedBox(
+            height: pitch,
+            child: Center(child: _label(i)),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _dots(double pitch) {
+    return [
+      for (var i = 0; i < model.tickCount - 1; i++)
+        Positioned(
+          top: (i + 1) * pitch - _dotExtent / 2,
+          left: (_pillWidth - _dotExtent) / 2,
+          child: const ExcludeSemantics(
+            child: DecoratedBox(
+              key: Key('scrubber-gap-dot'),
+              decoration: BoxDecoration(
+                color: albumInkFaint,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox(width: _dotExtent, height: _dotExtent),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  Widget _chip(double pitch) {
+    var index = 0;
+    for (var i = 0; i < model.tickCount; i++) {
+      if (model.decadeAt(i) == showing) index = i;
+    }
+    return Positioned(
+      top: index * pitch + (pitch - _chipHeight) / 2,
+      left: (_pillWidth - _chipWidth) / 2,
+      child: _chipFace(FamilyThreadCopy.scrubberTick(showing)),
+    );
+  }
+
+  Widget _label(int index) {
+    final eligible = model.matchedAt(index) > 0;
+    return Text(
+      FamilyThreadCopy.scrubberTick(model.decadeAt(index)),
+      maxLines: 1,
+      softWrap: false,
+      style: GoogleFonts.sourceSans3(
+        fontSize: 12,
+        fontWeight: eligible ? FontWeight.w600 : FontWeight.w400,
+        color: eligible ? albumMossInk : albumInkDim,
+      ),
+    );
+  }
+}
+
+Widget _chipFace(String label) {
+  return SizedBox(
+    width: _chipWidth,
+    height: _chipHeight,
+    child: DecoratedBox(
+      key: const Key('scrubber-handle'),
+      decoration: const ShapeDecoration(
+        color: albumTerracotta,
+        shape: StadiumBorder(),
+      ),
+      child: Center(
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          style: GoogleFonts.sourceSans3(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: albumWhite,
+          ),
+        ),
+      ),
+    ),
+  );
 }

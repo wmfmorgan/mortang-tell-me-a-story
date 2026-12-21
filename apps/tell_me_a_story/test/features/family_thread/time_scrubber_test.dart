@@ -61,7 +61,7 @@ void main() {
       _scrubber(stories: stories, focusId: 'b', vertical: true),
     );
     final lane = find.byKey(const Key('scrubber-ticks'));
-    final slots = find.descendant(of: lane, matching: find.byType(Expanded));
+    final slots = find.descendant(of: lane, matching: find.byType(SizedBox));
     expect(slots, findsNWidgets(2));
     final h0 = tester.getSize(slots.at(0)).height;
     final h1 = tester.getSize(slots.at(1)).height;
@@ -90,7 +90,14 @@ void main() {
     );
 
     expect(
-      tester.widget<Text>(find.byKey(const Key('scrubber-handle'))).data,
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('scrubber-handle')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
       '1990s',
     );
   });
@@ -516,6 +523,230 @@ void main() {
     expect(card.right, closeTo(view.right - 24, 1));
   });
 
+  testWidgets('pill is 48 wide centred in the 56 column', (tester) async {
+    await tester.pumpWidget(_dial());
+    final column = tester.getRect(find.byType(TimeScrubber));
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    expect(column.width, closeTo(threadScrubberExtent, 0.5));
+    expect(pill.width, closeTo(48, 0.5));
+    expect(pill.center.dx, closeTo(column.center.dx, 0.5));
+  });
+
+  testWidgets('pill is 12 from the column top', (tester) async {
+    await tester.pumpWidget(_dial());
+    final column = tester.getRect(find.byType(TimeScrubber));
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    expect(pill.top - column.top, closeTo(12, 0.5));
+  });
+
+  testWidgets('pill is 12 above the Jump to year slot', (tester) async {
+    await tester.pumpWidget(_dial());
+    final column = tester.getRect(find.byType(TimeScrubber));
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    expect(column.bottom - pill.bottom, closeTo(12 + 44, 0.5));
+  });
+
+  testWidgets(
+    'pill fill is albumPillFill with 1px albumPillBorder and stadium ends',
+    (tester) async {
+      await tester.pumpWidget(_dial());
+      final decoration = _shapeOf(tester, 'scrubber-pill');
+      expect(decoration.color, albumPillFill);
+      expect(decoration.shape, isA<StadiumBorder>());
+      final side = (decoration.shape as StadiumBorder).side;
+      expect(side.width, 1);
+      expect(side.color, albumPillBorder);
+    },
+  );
+
+  testWidgets('inner padding is 8 at each end', (tester) async {
+    await tester.pumpWidget(_dial());
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    final ticks = tester.getRect(find.byKey(const Key('scrubber-ticks')));
+    expect(ticks.top - pill.top, closeTo(8, 0.5));
+    expect(pill.bottom - ticks.bottom, closeTo(8, 0.5));
+  });
+
+  testWidgets('slot pitch is inner length divided by decades and at least 44', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_dial());
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    final inner = pill.height - 16;
+    const decades = 8;
+    final pitch = inner / decades;
+    expect(pitch, greaterThanOrEqualTo(44));
+    final y0 = tester.getCenter(find.text('1950s')).dy;
+    final y1 = tester.getCenter(find.text('1960s')).dy;
+    expect(y1 - y0, closeTo(pitch, 1));
+  });
+
+  testWidgets('eligible label is Source Sans 3 12 w600 albumMossInk', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_dial());
+    final label = _tickText(tester, '1950s');
+    expect(label.style?.fontFamily, contains('SourceSans3'));
+    expect(label.style?.fontSize, 12);
+    expect(label.style?.fontWeight, FontWeight.w600);
+    expect(label.style?.color, albumMossInk);
+    expect(label.maxLines, 1);
+    expect(label.softWrap, isFalse);
+    expect(label.overflow, isNot(TextOverflow.ellipsis));
+  });
+
+  testWidgets('ineligible label is Source Sans 3 12 w400 albumInkDim', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _dial(
+        stories: [
+          _person('a', 1952, 'A', 'ada'),
+          _person('b', 1964, 'B', 'bea'),
+        ],
+        focusId: 'a',
+        filter: const ThreadFilter(personIds: {'ada'}),
+      ),
+    );
+    final label = _tickText(tester, '1960s');
+    expect(label.style?.fontFamily, contains('SourceSans3'));
+    expect(label.style?.fontSize, 12);
+    expect(label.style?.fontWeight, FontWeight.w400);
+    expect(label.style?.color, albumInkDim);
+  });
+
+  testWidgets('one 4pt albumInkFaint dot sits in each gap', (tester) async {
+    await tester.pumpWidget(_dial());
+    final dots = find.byKey(const Key('scrubber-gap-dot'));
+    expect(dots, findsNWidgets(7));
+    for (var i = 0; i < 7; i++) {
+      final size = tester.getSize(dots.at(i));
+      expect(size.width, closeTo(4, 0.5));
+      expect(size.height, closeTo(4, 0.5));
+      final box = tester.widget<DecoratedBox>(dots.at(i));
+      final decoration = box.decoration as BoxDecoration;
+      expect(decoration.color, albumInkFaint);
+      expect(decoration.shape, BoxShape.circle);
+    }
+    final y0 = tester.getCenter(find.text('1950s')).dy;
+    final y1 = tester.getCenter(find.text('1960s')).dy;
+    expect(tester.getCenter(dots.at(0)).dy, closeTo((y0 + y1) / 2, 1));
+    expect(
+      find.ancestor(of: dots.first, matching: find.byType(ExcludeSemantics)),
+      findsWidgets,
+    );
+  });
+
+  testWidgets(
+    'focused chip is 44 by 28 stadium albumTerracotta with 13 w700 albumWhite',
+    (tester) async {
+      await tester.pumpWidget(_dial());
+      final chip = tester.getRect(find.byKey(const Key('scrubber-handle')));
+      expect(chip.width, closeTo(44, 0.5));
+      expect(chip.height, closeTo(28, 0.5));
+      final decoration = _shapeOf(tester, 'scrubber-handle');
+      expect(decoration.color, albumTerracotta);
+      expect(decoration.shape, isA<StadiumBorder>());
+      final label = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('scrubber-handle')),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(label.data, '1990s');
+      expect(label.style?.fontFamily, contains('SourceSans3'));
+      expect(label.style?.fontSize, 13);
+      expect(label.style?.fontWeight, FontWeight.w700);
+      expect(label.style?.color, albumWhite);
+    },
+  );
+
+  testWidgets('chip covers the label of the decade it sits on', (tester) async {
+    await tester.pumpWidget(_dial());
+    final chip = tester.getRect(find.byKey(const Key('scrubber-handle')));
+    final label = tester.getRect(
+      find.descendant(
+        of: find.byKey(const Key('scrubber-ticks')),
+        matching: find.text('1990s'),
+      ),
+    );
+    expect(chip.contains(label.topLeft), isTrue);
+    expect(chip.contains(label.bottomRight - const Offset(0.5, 0.5)), isTrue);
+  });
+
+  testWidgets(
+    'focus ring is 2px albumTerracotta with 2px offset around the whole pill',
+    (tester) async {
+      await tester.pumpWidget(_dial());
+      await tester.tap(find.byType(TimeScrubber));
+      await tester.pump();
+      final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+      final ring = tester.getRect(find.byKey(const Key('scrubber-pill-ring')));
+      expect(pill.left - ring.left, closeTo(4, 0.5));
+      expect(pill.top - ring.top, closeTo(4, 0.5));
+      expect(ring.right - pill.right, closeTo(4, 0.5));
+      expect(ring.bottom - pill.bottom, closeTo(4, 0.5));
+      final decoration = _shapeOf(tester, 'scrubber-pill-ring');
+      expect(decoration.shape, isA<StadiumBorder>());
+      final side = (decoration.shape as StadiumBorder).side;
+      expect(side.width, 2);
+      expect(side.color, albumTerracotta);
+    },
+  );
+
+  testWidgets('story counts are not drawn on the scrubber', (tester) async {
+    await tester.pumpWidget(_dial());
+    expect(find.text('1'), findsNothing);
+    expect(find.text('2'), findsNothing);
+    expect(find.textContaining('stories'), findsNothing);
+  });
+
+  testWidgets('loading shows an empty pill', (tester) async {
+    await tester.pumpWidget(_dial(stories: const [], loading: true));
+    final decoration = _shapeOf(tester, 'scrubber-pill');
+    expect(decoration.color, albumPillFill);
+    expect(decoration.shape, isA<StadiumBorder>());
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    expect(pill.width, closeTo(48, 0.5));
+    expect(find.byKey(const Key('scrubber-handle')), findsNothing);
+    expect(find.byKey(const Key('scrubber-gap-dot')), findsNothing);
+    expect(find.text('1950s'), findsNothing);
+    expect(find.byType(Text), findsNothing);
+  });
+
+  testWidgets(
+    'at 200% textScaler labels stay full {yyyy}s with no wrap, ellipsis, or scale-down',
+    (tester) async {
+      await tester.pumpWidget(_dial(textScaler: const TextScaler.linear(2)));
+      for (final label in [
+        '1950s',
+        '1960s',
+        '1970s',
+        '1980s',
+        '1990s',
+        '2000s',
+        '2010s',
+        '2020s',
+      ]) {
+        final text = _tickText(tester, label);
+        expect(text.data, label);
+        expect(text.maxLines, 1);
+        expect(text.softWrap, isFalse);
+        expect(text.overflow, isNot(TextOverflow.ellipsis));
+        expect(
+          find.ancestor(
+            of: find.descendant(
+              of: find.byKey(const Key('scrubber-ticks')),
+              matching: find.text(label),
+            ),
+            matching: find.byType(FittedBox),
+          ),
+          findsNothing,
+        );
+      }
+    },
+  );
+
   testWidgets('single-side tail follows window width at 599 versus 600', (
     tester,
   ) async {
@@ -573,6 +804,23 @@ List<String?> _tickLabels(WidgetTester tester) {
       .toList();
 }
 
+Text _tickText(WidgetTester tester, String label) {
+  return tester.widget<Text>(
+    find.descendant(
+      of: find.byKey(const Key('scrubber-ticks')),
+      matching: find.text(label),
+    ),
+  );
+}
+
+ShapeDecoration _shapeOf(WidgetTester tester, String key) {
+  final finder = find.byKey(Key(key));
+  final widget = tester.widget(finder);
+  if (widget is DecoratedBox) return widget.decoration as ShapeDecoration;
+  if (widget is Container) return widget.decoration! as ShapeDecoration;
+  throw StateError('no shape on $key');
+}
+
 Future<TestGesture> _dragToTop(WidgetTester tester) async {
   final scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
   final gesture = await tester.startGesture(
@@ -610,23 +858,56 @@ FamilyThreadDensity _density(WidgetTester tester) {
       .groupValue!;
 }
 
+Widget _dial({
+  List<Story>? stories,
+  String focusId = 'focus',
+  ThreadFilter filter = ThreadFilter.cleared,
+  bool loading = false,
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
+  return _scrubber(
+    stories:
+        stories ??
+        [
+          threadStory('old', 1952, 'Old'),
+          threadStory('focus', 1994, 'Focus'),
+          threadStory('now', 2022, 'Now'),
+        ],
+    focusId: focusId,
+    filter: filter,
+    loading: loading,
+    textScaler: textScaler,
+    height: 560,
+  );
+}
+
 Widget _scrubber({
   required List<Story> stories,
   required String focusId,
   ThreadFilter filter = ThreadFilter.cleared,
   bool vertical = true,
+  bool loading = false,
+  TextScaler textScaler = TextScaler.noScaling,
+  double? height,
 }) {
   return MaterialApp(
     theme: albumTheme(),
+    builder: (context, child) {
+      return MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+        child: child!,
+      );
+    },
     home: Scaffold(
       body: SizedBox(
         width: vertical ? 56 : 280,
-        height: vertical ? 480 : 56,
+        height: vertical ? (height ?? 480) : 56,
         child: TimeScrubber(
           stories: stories,
           filter: filter,
           focusStoryId: focusId,
           vertical: vertical,
+          loading: loading,
           onPreview: (_) {},
           onCommit: (_) {},
         ),
