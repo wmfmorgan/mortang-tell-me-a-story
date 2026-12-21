@@ -24,7 +24,6 @@ const threadBandLaneSingle = 28.0;
 const threadSpineWidth = 2.0;
 const threadKnotDiameter = 8.0;
 const threadKnotDrop = 8.0;
-const threadDashUnit = 10.0;
 const threadSampleStep = 1.0;
 const threadSlopeDelta = 0.001;
 const threadArcSearchStep = 0.5;
@@ -332,7 +331,7 @@ class ThreadSceneBandPainter extends CustomPainter {
     canvas.drawPath(path, bandPaint);
     final spinePaint = _spinePaint();
     debugOnSpineStroke?.call(spinePaint);
-    canvas.drawPath(_dashedSpine(path, line.knotArc), spinePaint);
+    canvas.drawPath(path, spinePaint);
 
     final knot = _knotOnPath(path, line.knotArc);
     if (knot != null) {
@@ -349,7 +348,7 @@ class ThreadSceneBandPainter extends CustomPainter {
       ..color = albumTerracotta
       ..style = PaintingStyle.stroke
       ..strokeWidth = threadSpineWidth
-      ..strokeCap = StrokeCap.butt;
+      ..strokeCap = StrokeCap.round;
   }
 
   ({Path path, double knotArc})? _centerline(RenderBox stackBox, Size size) {
@@ -511,26 +510,6 @@ class ThreadSceneBandPainter extends CustomPainter {
     final box = context.renderObject;
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero, ancestor: stackBox).dy;
-  }
-
-  Path _dashedSpine(Path line, double knotArc) {
-    final dashed = Path();
-    const period = threadDashUnit;
-    final dash = period / 2;
-    for (final metric in line.computeMetrics()) {
-      final length = metric.length;
-      if (length <= 0) continue;
-      var offset = knotArc % period;
-      if (offset < 0) offset += period;
-      while (offset < length) {
-        final end = math.min(offset + dash, length);
-        if (end > offset) {
-          dashed.addPath(metric.extractPath(offset, end), Offset.zero);
-        }
-        offset += period;
-      }
-    }
-    return dashed;
   }
 
   @override
