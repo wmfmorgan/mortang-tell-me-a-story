@@ -225,11 +225,11 @@ void main() {
   testWidgets(
     '200% text at 390 Overview keeps mosaic sizes and Browse target',
     (tester) async {
-    await _pumpOverview(
-      tester,
-      size: const Size(390, 1600),
-      textScaler: const TextScaler.linear(2),
-    );
+      await _pumpOverview(
+        tester,
+        size: const Size(390, 1600),
+        textScaler: const TextScaler.linear(2),
+      );
       expect(tester.takeException(), isNull);
       _expectMosaicSizes(
         tester,
