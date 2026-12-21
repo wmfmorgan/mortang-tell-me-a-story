@@ -832,6 +832,8 @@ class _ThreadToolbar extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             alignment: WrapAlignment.spaceBetween,
+            runAlignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [filters, densitySlot],
           ),
         );

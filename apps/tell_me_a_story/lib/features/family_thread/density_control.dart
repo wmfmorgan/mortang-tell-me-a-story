@@ -23,14 +23,8 @@ class DensityControl extends StatefulWidget {
 
 class _DensityControlState extends State<DensityControl>
     with SingleTickerProviderStateMixin {
-  final _nodes = List<FocusNode>.generate(
-    FamilyThreadDensity.values.length,
-    (_) => FocusNode(),
-  );
-  final _keys = List<GlobalKey>.generate(
-    FamilyThreadDensity.values.length,
-    (_) => GlobalKey(),
-  );
+  final _nodes = [for (final _ in FamilyThreadDensity.values) FocusNode()];
+  final _keys = [for (final _ in FamilyThreadDensity.values) GlobalKey()];
   final _stackKey = GlobalKey();
   final _rects = List<Rect?>.filled(FamilyThreadDensity.values.length, null);
   late final AnimationController _slide;
@@ -104,6 +98,7 @@ class _DensityControlState extends State<DensityControl>
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Stack(
             key: _stackKey,
+            clipBehavior: Clip.none,
             children: [if (_to != null) _thumb(), _stops(context, fill)],
           ),
         ),
@@ -220,6 +215,7 @@ class _StopFace extends StatelessWidget {
       height: 44,
       width: fill ? double.infinity : null,
       child: Stack(
+        clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
           if (enabled && state.states.contains(WidgetState.focused))

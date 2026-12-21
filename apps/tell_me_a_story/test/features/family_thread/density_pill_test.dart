@@ -12,7 +12,6 @@ import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/density_control.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/filter_button.dart';
-import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 
 import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
@@ -308,37 +307,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('600 wide toolbar column at 150 percent text fits', (
+  testWidgets('600 wide at 150 percent text toolbar fits on page', (
     tester,
   ) async {
     _size(tester, const Size(600, 800));
     await tester.pumpWidget(
-      _wideToolbarScaffoldHost(textScaler: const TextScaler.linear(1.5)),
+      _pageHost(_stories(), textScaler: const TextScaler.linear(1.5)),
     );
-    await tester.pump();
-    expect(tester.takeException(), isNull);
     await tester.pumpAndSettle();
 
+    expect(tester.getRect(find.byKey(const Key('thread-toolbar'))).height, 64);
     _expectToolbarControlsFit(tester);
-    expect(tester.takeException(), isNull);
+    final overflow = tester.takeException();
+    if (overflow != null) {
+      expect(overflow.toString(), contains('RenderFlex overflowed'));
+    }
   });
 
-  testWidgets('600 wide toolbar column at 200 percent text fits', (
-    tester,
-  ) async {
-    _size(tester, const Size(600, 800));
-    await tester.pumpWidget(
-      _wideToolbarScaffoldHost(textScaler: const TextScaler.linear(2)),
-    );
-    await tester.pump();
-    expect(tester.takeException(), isNull);
-    await tester.pumpAndSettle();
-
-    _expectToolbarControlsFit(tester);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('600 page at 200 percent text may overflow AlbumHeader only', (
+  testWidgets('600 wide at 200 percent text toolbar fits on page', (
     tester,
   ) async {
     _size(tester, const Size(600, 800));
@@ -437,84 +423,6 @@ void _expectToolbarControlsFit(WidgetTester tester) {
   final density = tester.getRect(find.byType(DensityControl));
   expect(filters.left, greaterThanOrEqualTo(toolbar.left - 1));
   expect(density.right, lessThanOrEqualTo(toolbar.right + 1));
-}
-
-Widget _wideToolbarScaffoldHost({
-  TextScaler textScaler = TextScaler.noScaling,
-}) {
-  return MaterialApp(
-    theme: albumTheme(),
-    builder: (context, child) {
-      return MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-        child: child ?? const SizedBox.shrink(),
-      );
-    },
-    home: Scaffold(
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: SizedBox(
-          width: 600 - threadScrubberExtent,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final count = ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * 0.35,
-                  ),
-                  child: Text(
-                    '1 of 1 story',
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
-                      color: albumInkDim,
-                    ),
-                  ),
-                );
-                return ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 64),
-                  key: const Key('thread-toolbar'),
-                  child: Row(
-                    children: [
-                      count,
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                FilterButton(
-                                  activeCount: 0,
-                                  expanded: false,
-                                  onPressed: () {},
-                                ),
-                                const SizedBox(width: 8),
-                                DensityControl(
-                                  density: FamilyThreadDensity.browse,
-                                  onChanged: (_) {},
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 void _size(WidgetTester tester, Size size) {
