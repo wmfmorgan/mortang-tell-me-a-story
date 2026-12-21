@@ -152,7 +152,7 @@ void main() {
     expect(store.writes, isEmpty);
 
     await gesture.up();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(store.writes, ['early']);
     expectOnFocusLine(tester, 'Early');
@@ -301,7 +301,7 @@ void main() {
 
       final commit = await _dragToTop(tester);
       await commit.up();
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(store.writes, ['early']);
       expectOnFocusLine(tester, 'Early');
 
@@ -1367,6 +1367,500 @@ void main() {
       expect(tail24, closeTo(view.left + 520, 1), reason: '$density @600');
     }
   });
+
+  testWidgets('drag moves chip continuously at a mid slot position', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveDial());
+    final y1990 = _tickCenter(tester, '1990s').dy;
+    final y2000 = _tickCenter(tester, '2000s').dy;
+    final mid = (y1990 + y2000) / 2;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+    );
+    await gesture.moveTo(
+      Offset(tester.getCenter(find.byKey(const Key('scrubber-pill'))).dx, mid),
+    );
+    await tester.pump();
+    final chipY = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    expect(chipY, greaterThan(y1990 + 1));
+    expect(chipY, lessThan(y2000 - 1));
+    expect(chipY, closeTo(mid, 2));
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'drag clamps chip between oldest and newest eligible decade centres',
+    (tester) async {
+      await tester.pumpWidget(
+        _liveDial(
+          stories: [
+            _person('old', 1952, 'Old', 'bea'),
+            _person('first', 1964, 'First', 'ada'),
+            _person('last', 2004, 'Last', 'ada'),
+            _person('new', 2022, 'New', 'bea'),
+          ],
+          focusId: 'first',
+          filter: const ThreadFilter(personIds: {'ada'}),
+        ),
+      );
+      final first = _tickCenter(tester, '1960s').dy;
+      final last = _tickCenter(tester, '2000s').dy;
+      final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+      );
+      await gesture.moveTo(Offset(pill.center.dx, pill.top + 2));
+      await tester.pump();
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(first, 2),
+      );
+      await gesture.moveTo(Offset(pill.center.dx, pill.bottom - 2));
+      await tester.pump();
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(last, 2),
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('release under 50 pt per s snaps to nearest eligible decade', (
+    tester,
+  ) async {
+    final commits = <String>[];
+    await tester.pumpWidget(_liveDial(focusId: 'old', onCommit: commits.add));
+    final from = _tickCenter(tester, '1950s');
+    final next = _tickCenter(tester, '1960s');
+    final gesture = await tester.startGesture(from);
+    await gesture.moveTo(Offset(from.dx, from.dy + (next.dy - from.dy) * 0.4));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(commits, ['old']);
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(from.dy, 1),
+    );
+  });
+
+  testWidgets(
+    'release at or above 50 pt per s projects v times 0 point 25 seconds',
+    (tester) async {
+      final commits = <String>[];
+      await tester.pumpWidget(
+        _liveDial(
+          stories: [
+            threadStory('y1950', 1950, 'A'),
+            threadStory('y1960', 1960, 'B'),
+            threadStory('y1970', 1970, 'C'),
+            threadStory('y1980', 1980, 'D'),
+            threadStory('y1990', 1990, 'E'),
+          ],
+          focusId: 'y1950',
+          onCommit: commits.add,
+        ),
+      );
+      await tester.fling(
+        find.byKey(const Key('scrubber-handle')),
+        const Offset(0, 80),
+        800,
+      );
+      await tester.pumpAndSettle();
+      expect(commits, hasLength(1));
+      expect(commits.single, isNot('y1950'));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        greaterThan(_tickCenter(tester, '1960s').dy - 1),
+      );
+    },
+  );
+
+  testWidgets(
+    'glide uses easeOutCubic over 250 plus 25 per decade capped at 450 ms',
+    (tester) async {
+      await tester.pumpWidget(_liveDial(focusId: 'old'));
+      final from = _tickCenter(tester, '1950s').dy;
+      final target = _tickCenter(tester, '1990s').dy;
+      final gesture = await tester.startGesture(_tickCenter(tester, '1950s'));
+      await gesture.moveTo(
+        Offset(_tickCenter(tester, '1950s').dx, from + (target - from) * 0.7),
+      );
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+      expect(mid, greaterThan(from + 1));
+      expect(mid, lessThan(target - 1));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(target, 1),
+      );
+    },
+  );
+
+  testWidgets('glide does not overshoot the snap decade', (tester) async {
+    await tester.pumpWidget(_liveDial(focusId: 'old'));
+    final target = _tickCenter(tester, '1990s').dy;
+    final from = _tickCenter(tester, '1950s').dy;
+    final gesture = await tester.startGesture(_tickCenter(tester, '1950s'));
+    await gesture.moveTo(
+      Offset(_tickCenter(tester, '1950s').dx, from + (target - from) * 0.7),
+    );
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    for (var ms = 0; ms < 400; ms += 50) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        lessThanOrEqualTo(target + 1),
+      );
+    }
+  });
+
+  testWidgets('fling ends with one onCommit', (tester) async {
+    final commits = <String>[];
+    await tester.pumpWidget(_liveDial(onCommit: commits.add));
+    await tester.fling(
+      find.byKey(const Key('scrubber-handle')),
+      const Offset(0, -120),
+      1000,
+    );
+    await tester.pump();
+    expect(commits, isEmpty);
+    await tester.pumpAndSettle();
+    expect(commits, hasLength(1));
+  });
+
+  testWidgets(
+    'drag and glide fire onPreview once per eligible decade crossed',
+    (tester) async {
+      final preview = <String?>[];
+      await tester.pumpWidget(
+        _liveDial(
+          stories: [
+            threadStory('y1950', 1950, 'A'),
+            threadStory('y1960', 1960, 'B'),
+            threadStory('y1970', 1970, 'C'),
+            threadStory('y1980', 1980, 'D'),
+          ],
+          focusId: 'y1950',
+          onPreview: preview.add,
+        ),
+      );
+      final gesture = await tester.startGesture(_tickCenter(tester, '1950s'));
+      await gesture.moveTo(_tickCenter(tester, '1960s'));
+      await tester.pump();
+      await gesture.moveTo(_tickCenter(tester, '1970s'));
+      await tester.pump();
+      await gesture.moveTo(_tickCenter(tester, '1980s'));
+      await tester.pump();
+      expect(preview.whereType<String>().toList(), ['y1960', 'y1970', 'y1980']);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      preview.clear();
+      await tester.fling(
+        find.byKey(const Key('scrubber-handle')),
+        const Offset(0, -90),
+        900,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(preview.whereType<String>(), isNotEmpty);
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'press during glide stops without commit then drag commits once',
+    (tester) async {
+      final commits = <String>[];
+      await tester.pumpWidget(_liveDial(focusId: 'old', onCommit: commits.add));
+      await tester.fling(
+        find.byKey(const Key('scrubber-handle')),
+        const Offset(0, 160),
+        900,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(commits, isEmpty);
+      final held = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+      );
+      await gesture.moveBy(const Offset(0, 24));
+      await tester.pump();
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(held, 4),
+      );
+      expect(commits, isEmpty);
+      await gesture.moveTo(_tickCenter(tester, '1950s'));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(commits, ['old']);
+    },
+  );
+
+  testWidgets('pointer cancel returns chip in 200 ms with no commit', (
+    tester,
+  ) async {
+    final commits = <String>[];
+    await tester.pumpWidget(_liveDial(onCommit: commits.add));
+    final committed = tester
+        .getCenter(find.byKey(const Key('scrubber-handle')))
+        .dy;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+    );
+    await gesture.moveTo(_tickCenter(tester, '1950s'));
+    await tester.pump();
+    await gesture.cancel();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    expect(mid, lessThan(committed - 1));
+    expect(commits, isEmpty);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(committed, 1),
+    );
+    expect(commits, isEmpty);
+  });
+
+  testWidgets('detent crossing invokes selectionClick', (tester) async {
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          haptics.add(call.arguments);
+        }
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+    await tester.pumpWidget(_liveDial(focusId: 'old'));
+    final gesture = await tester.startGesture(_tickCenter(tester, '1950s'));
+    await gesture.moveTo(_tickCenter(tester, '1990s'));
+    await tester.pump();
+    expect(haptics, isNotEmpty);
+    expect(haptics, contains('HapticFeedbackType.selectionClick'));
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('pill shows grab cursor and grabbing while dragging', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveDial());
+    MouseRegion region() {
+      return tester.widget<MouseRegion>(
+        find.descendant(
+          of: find.byType(TimeScrubber),
+          matching: find.byType(MouseRegion),
+        ),
+      );
+    }
+
+    expect(region().cursor, SystemMouseCursors.grab);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+    );
+    await gesture.moveBy(const Offset(0, 24));
+    await tester.pump();
+    expect(region().cursor, SystemMouseCursors.grabbing);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(region().cursor, SystemMouseCursors.grab);
+  });
+
+  testWidgets('reduced motion drag still follows pointer one to one', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveDial(disableAnimations: true));
+    final y1990 = _tickCenter(tester, '1990s').dy;
+    final y2000 = _tickCenter(tester, '2000s').dy;
+    final mid = (y1990 + y2000) / 2;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+    );
+    await gesture.moveTo(
+      Offset(tester.getCenter(find.byKey(const Key('scrubber-pill'))).dx, mid),
+    );
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(mid, 2),
+    );
+    await gesture.up();
+    await tester.pump();
+  });
+
+  testWidgets('reduced motion release snap has no glide frames', (
+    tester,
+  ) async {
+    final commits = <String>[];
+    await tester.pumpWidget(
+      _liveDial(disableAnimations: true, onCommit: commits.add),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+    );
+    await gesture.moveTo(_tickCenter(tester, '1950s'));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(commits, ['old']);
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(_tickCenter(tester, '1950s').dy, 1),
+    );
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('reduced motion pointer cancel is instant', (tester) async {
+    final commits = <String>[];
+    await tester.pumpWidget(
+      _liveDial(disableAnimations: true, onCommit: commits.add),
+    );
+    final committed = tester
+        .getCenter(find.byKey(const Key('scrubber-handle')))
+        .dy;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+    );
+    await gesture.moveTo(_tickCenter(tester, '1950s'));
+    await tester.pump();
+    await gesture.cancel();
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(committed, 1),
+    );
+    expect(commits, isEmpty);
+  });
+
+  testWidgets('one decade drag does not change preview or commit', (
+    tester,
+  ) async {
+    final preview = <String?>[];
+    final commits = <String>[];
+    await tester.pumpWidget(
+      _liveDial(
+        stories: [threadStory('only', 1994, 'Only')],
+        focusId: 'only',
+        onPreview: preview.add,
+        onCommit: commits.add,
+      ),
+    );
+    final start = tester.getCenter(find.byKey(const Key('scrubber-handle')));
+    final gesture = await tester.startGesture(start);
+    await gesture.moveBy(const Offset(0, 40));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(preview, isEmpty);
+    expect(commits, isEmpty);
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(start.dy, 1),
+    );
+    expect(
+      tester.getSemantics(find.byType(TimeScrubber)).flagsCollection.isSlider,
+      isTrue,
+    );
+  });
+
+  testWidgets('ineligible decades at ends are not reachable by drag', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _liveDial(
+        stories: [
+          _person('old', 1952, 'Old', 'bea'),
+          _person('first', 1964, 'First', 'ada'),
+          _person('last', 2004, 'Last', 'ada'),
+          _person('new', 2022, 'New', 'bea'),
+        ],
+        focusId: 'first',
+        filter: const ThreadFilter(personIds: {'ada'}),
+      ),
+    );
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+    );
+    await gesture.moveTo(Offset(pill.center.dx, pill.top + 1));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(_tickCenter(tester, '1960s').dy, 2),
+    );
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      isNot(closeTo(_tickCenter(tester, '1950s').dy, 2)),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('drag during tap animation retargets from current chip', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveDial());
+    await tester.tap(find.text('1950s'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+    );
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(mid, 3),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('drag during key animation retargets from current chip', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveDial(focusId: 'old'));
+    await tester.tap(find.byKey(const Key('scrubber-handle')));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))),
+    );
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(mid, 3),
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
 }
 
 List<String?> _tickLabels(WidgetTester tester) {
@@ -1483,6 +1977,8 @@ Widget _liveDial({
   List<Story>? stories,
   String focusId = 'focus',
   bool disableAnimations = false,
+  ThreadFilter filter = ThreadFilter.cleared,
+  ValueChanged<String?>? onPreview,
   ValueChanged<String>? onCommit,
 }) {
   var focus = focusId;
@@ -1510,9 +2006,10 @@ Widget _liveDial({
             height: 560,
             child: TimeScrubber(
               stories: rows,
+              filter: filter,
               focusStoryId: focus,
               vertical: true,
-              onPreview: (_) {},
+              onPreview: onPreview ?? (_) {},
               onCommit: (id) {
                 onCommit?.call(id);
                 setState(() => focus = id);
