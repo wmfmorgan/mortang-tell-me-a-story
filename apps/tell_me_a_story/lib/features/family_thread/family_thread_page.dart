@@ -92,6 +92,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   var _ticket = 0;
   var _ringToken = 0;
   var _focusRequest = 0;
+  var _scrubberJump = 0;
   var _density = FamilyThreadDensity.browse;
   var _filter = ThreadFilter.cleared;
   var _panelOpen = true;
@@ -418,8 +419,16 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   }
 
   void _commitScrub(String storyId) {
-    setState(() => _scrubId = null);
-    _focusStory(storyId);
+    final focus = _focusOf(_stories, storyId, null);
+    final changed = focus.id != null && focus.id != _focusId;
+    setState(() {
+      _scrubId = null;
+      _scrubberJump += 1;
+      if (!changed) return;
+      _focusId = focus.id;
+      _focusStart = focus.start;
+    });
+    if (changed) _persist();
   }
 
   Widget _toolbar(bool sidebar, {required bool wide}) {
@@ -528,6 +537,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
         now: widget.now,
         ringToken: _ringToken,
         focusRequest: _focusRequest,
+        scrubberJump: _scrubberJump,
         onBeat: _onBeat,
         onCard: _onCard,
         onOpen: () => _openReader(_focusId),

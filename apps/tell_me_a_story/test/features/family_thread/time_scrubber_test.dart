@@ -1175,7 +1175,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         _page([
-          threadStory('old', 1990, 'Older'),
+          threadStory('old', 1980, 'Older'),
           threadStory('mid', 1996, 'Middle'),
           threadStory('now', 2004, 'Newest'),
         ]),
@@ -1183,39 +1183,23 @@ void main() {
       await tester.pumpAndSettle();
       expectOnFocusLine(tester, 'Newest');
 
-      await tester.tap(find.text('1990s'));
+      await tester.tap(find.text('1980s'));
       await tester.pump();
-      await tester.pump();
-      final start = tester
-          .getRect(find.widgetWithText(ThreadBeatTile, 'Older'))
-          .center
-          .dy;
+      final start = _threadPixels(tester);
       await tester.pump(const Duration(milliseconds: 200));
-      final at200 = tester
+      final at200 = _threadPixels(tester);
+      expect((at200 - start).abs(), greaterThan(1));
+      expect(find.widgetWithText(ThreadBeatTile, 'Older'), findsOneWidget);
+      final line = tester.getRect(find.byType(ThreadView)).center.dy;
+      final olderY = tester
           .getRect(find.widgetWithText(ThreadBeatTile, 'Older'))
           .center
           .dy;
-      final line = tester.getRect(find.byType(ThreadView)).center.dy;
-      expect((at200 - line).abs(), greaterThan(1));
-      expect((at200 - start).abs(), greaterThan(1));
+      expect((olderY - line).abs(), greaterThan(1));
 
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump();
       expectOnFocusLine(tester, 'Older');
-
-      await tester.tap(find.byType(ThreadView));
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      final midSettle = tester
-          .getRect(find.widgetWithText(ThreadBeatTile, 'Middle'))
-          .center
-          .dy;
-      expect((midSettle - line).abs(), greaterThan(1));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump();
-      expectOnFocusLine(tester, 'Middle');
     },
   );
 
@@ -1322,6 +1306,18 @@ Future<TestGesture> _dragToBottom(WidgetTester tester) async {
   await tester.pump();
   await tester.pump();
   return gesture;
+}
+
+double _threadPixels(WidgetTester tester) {
+  return tester
+      .state<ScrollableState>(
+        find.descendant(
+          of: find.byType(ThreadView),
+          matching: find.byType(Scrollable),
+        ),
+      )
+      .position
+      .pixels;
 }
 
 double _singleSideContentRight(WidgetTester tester) {

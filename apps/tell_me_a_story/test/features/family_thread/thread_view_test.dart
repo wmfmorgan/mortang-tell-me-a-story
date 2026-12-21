@@ -896,6 +896,74 @@ void main() {
     },
   );
 
+  testWidgets('scrubber jump uses 250ms and the next settle stays 200ms', (
+    tester,
+  ) async {
+    var focus = 'now';
+    var jump = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() {
+                      focus = 'old';
+                      jump += 1;
+                    }),
+                    child: const Text('jump'),
+                  ),
+                  Expanded(
+                    child: ThreadView(
+                      stories: [
+                        _story('old', 1980, 'Older'),
+                        _story('mid', 1996, 'Middle'),
+                        _story('now', 2004, 'Newest'),
+                      ],
+                      focusStoryId: focus,
+                      scrubberJump: jump,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _expectOnLine(tester, 'Newest');
+
+    await tester.tap(find.text('jump'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      (_tileCenter(tester, 'Older') -
+              tester.getRect(find.byType(ThreadView)).center.dy)
+          .abs(),
+      greaterThan(1),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+    _expectOnLine(tester, 'Older');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      (_tileCenter(tester, 'Middle') -
+              tester.getRect(find.byType(ThreadView)).center.dy)
+          .abs(),
+      greaterThan(1),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    _expectOnLine(tester, 'Middle');
+  });
+
   testWidgets('read settle eases heights in one 200ms ease-out', (
     tester,
   ) async {

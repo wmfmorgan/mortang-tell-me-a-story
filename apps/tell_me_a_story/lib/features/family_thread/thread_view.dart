@@ -51,6 +51,7 @@ const _phoneContentInset =
     _phoneContentStart - _phoneLeadWidth - threadBandLaneSingle;
 const _fadeDuration = Duration(milliseconds: 150);
 const _settleDuration = Duration(milliseconds: 200);
+const _scrubberJumpDuration = Duration(milliseconds: 250);
 
 /// How close settle.value must be to 0 or 1 to count as that edge.
 const _settleEdgeSlack = 0.001;
@@ -69,6 +70,7 @@ class ThreadView extends StatefulWidget {
     this.onMore,
     this.ringToken = 0,
     this.focusRequest = 0,
+    this.scrubberJump = 0,
     this.now,
     this.filter = ThreadFilter.cleared,
     this.onClearFilter,
@@ -94,6 +96,9 @@ class ThreadView extends StatefulWidget {
   final ValueChanged<ThreadBeat>? onMore;
   final int ringToken;
   final int focusRequest;
+
+  /// Increments on a scrubber tap or key commit so the next settle uses 250ms.
+  final int scrubberJump;
   final Duration Function()? now;
   final ThreadFilter filter;
   final VoidCallback? onClearFilter;
@@ -136,6 +141,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   double? _collapsingFrom;
   double? _focusFrom;
   var _revealSpan = _settleDuration;
+  Curve _settleCurve = Curves.easeOut;
   _SettleDrive? _drive;
 
   @override
@@ -158,7 +164,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     final densityChanged = oldWidget.density != widget.density;
     final focusChanged = oldWidget.focusStoryId != widget.focusStoryId;
     final filterChanged = oldWidget.filter != widget.filter;
-    if (!storiesChanged && !densityChanged && !focusChanged && !filterChanged) {
+    final jumpChanged = oldWidget.scrubberJump != widget.scrubberJump;
+    if (!storiesChanged &&
+        !densityChanged &&
+        !focusChanged &&
+        !filterChanged &&
+        !jumpChanged) {
       return;
     }
     final previousFocus = _focusId;
@@ -177,6 +188,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       densityChanged: densityChanged,
       focusChanged: focusChanged,
       filterChanged: filterChanged,
+      jumpChanged: jumpChanged,
       previousFocus: previousFocus,
       heldFocus: heldFocus,
       heldAnchor: heldAnchor,
@@ -210,6 +222,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     required bool densityChanged,
     required bool focusChanged,
     required bool filterChanged,
+    required bool jumpChanged,
     required String? previousFocus,
     required String? heldFocus,
     required String? heldAnchor,
@@ -234,9 +247,31 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     }
     _livePin = false;
     _pinnedSide = null;
+    if (_tryScrubberJump(jumpChanged, focusChanged)) return;
+    _settleCurve = Curves.easeOut;
     if (storiesChanged || jump) {
       _reanchor(target: _beats[_indexOfFocus()]);
     }
+  }
+
+  bool _tryScrubberJump(bool jumpChanged, bool focusChanged) {
+    if (!jumpChanged || !focusChanged) return false;
+    if (MediaQuery.disableAnimationsOf(context)) return false;
+    return _beginScrubberJump();
+  }
+
+  bool _beginScrubberJump() {
+    if (_beats.isEmpty) return false;
+    final target = _indexOfFocus();
+    final row = _rowContext(target);
+    if (row == null) return false;
+    _armSettle(_focusIndex, target);
+    _focusIndex = target;
+    _settleCurve = Curves.easeInOutCubic;
+    _revealSpan = _scrubberJumpDuration;
+    _runSettle();
+    _drive ??= _measureDrive();
+    return true;
   }
 
   int _beatIndex(String? id) {
@@ -683,7 +718,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (duration <= Duration.zero) return false;
     _revealing = true;
     _userMoved = false;
-    _scroll.animateTo(target, duration: duration, curve: Curves.easeOut);
+    _scroll.animateTo(target, duration: duration, curve: _settleCurve);
     return true;
   }
 
@@ -1125,9 +1160,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     _drive = null;
-    _revealSpan = _settleDuration;
+    if (_settleCurve != Curves.easeInOutCubic) {
+      _revealSpan = _settleDuration;
+      _settleCurve = Curves.easeOut;
+    }
     _settle.value = 0;
-    _settle.animateTo(1, duration: _revealSpan, curve: Curves.easeOut);
+    _settle.animateTo(1, duration: _revealSpan, curve: _settleCurve);
     final token = ++_revealToken;
     WidgetsBinding.instance.addPostFrameCallback((_) => _captureDrive(token));
   }
@@ -1209,12 +1247,15 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     final left = (1 - _settle.value).clamp(0.0, 1.0);
-    _revealSpan = _settleDuration * left;
+    final span = _settleCurve == Curves.easeInOutCubic
+        ? _scrubberJumpDuration
+        : _settleDuration;
+    _revealSpan = span * left;
     if (_revealSpan <= Duration.zero) {
       _settle.value = 1;
       return;
     }
-    _settle.animateTo(1, duration: _revealSpan, curve: Curves.easeOut);
+    _settle.animateTo(1, duration: _revealSpan, curve: _settleCurve);
   }
 
   void _onSettleDone(AnimationStatus status) {
@@ -1223,6 +1264,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     final pending =
         _focusFrom != null || _collapsing != null || _collapsingFrom != null;
     _drive = null;
+    _settleCurve = Curves.easeOut;
     final held =
         _collapsing != null || _collapsingFrom != null || _focusFrom != null;
     final idle = driven && _atRest;
