@@ -2545,19 +2545,18 @@ void main() {
     },
   );
 
-  testWidgets(
-    'desktop pitch below 44 switches to vertical centred dial',
-    (tester) async {
-      await tester.pumpWidget(_fallbackDial(focusId: 'old'));
-      final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
-      expect((pill.height - 16) / 8, lessThan(44));
-      expect(
-        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
-        closeTo(pill.center.dy, 0.5),
-      );
-      expect(_tickCenter(tester, '1950s').dy, closeTo(pill.center.dy, 1));
-    },
-  );
+  testWidgets('desktop pitch below 44 switches to vertical centred dial', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_fallbackDial(focusId: 'old'));
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    expect((pill.height - 16) / 8, lessThan(44));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(pill.center.dy, 0.5),
+    );
+    expect(_tickCenter(tester, '1950s').dy, closeTo(pill.center.dy, 1));
+  });
 
   testWidgets(
     'desktop fallback keeps 48pt pill 12 from top and 12 above jump slot',
@@ -2590,64 +2589,69 @@ void main() {
     },
   );
 
-  testWidgets(
-    'desktop fallback pitch is 44pt with one 4pt dot per gap',
-    (tester) async {
-      await tester.pumpWidget(_fallbackDial());
-      final y1950 = _tickCenter(tester, '1950s').dy;
-      final y1960 = _tickCenter(tester, '1960s').dy;
-      expect(y1960 - y1950, closeTo(44, 0.5));
-      final dots = find.byKey(const Key('scrubber-gap-dot'));
-      expect(dots, findsNWidgets(7));
-      expect(tester.getSize(dots.first), const Size(4, 4));
-      expect(
-        tester.getCenter(dots.at(0)).dy,
-        closeTo((y1950 + y1960) / 2, 1),
-      );
-    },
-  );
+  testWidgets('desktop fallback pitch is 44pt with one 4pt dot per gap', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_fallbackDial());
+    final y1950 = _tickCenter(tester, '1950s').dy;
+    final y1960 = _tickCenter(tester, '1960s').dy;
+    expect(y1960 - y1950, closeTo(44, 0.5));
+    final dots = find.byKey(const Key('scrubber-gap-dot'));
+    expect(dots, findsNWidgets(7));
+    expect(tester.getSize(dots.first), const Size(4, 4));
+    expect(tester.getCenter(dots.at(0)).dy, closeTo((y1950 + y1960) / 2, 1));
+  });
 
-  testWidgets(
-    'desktop fallback drag up brings newer decade to centre chip',
-    (tester) async {
-      await tester.pumpWidget(_liveFallbackDial(focusId: 'old'));
-      final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
-      expect(
-        tester
-            .widget<Text>(
-              find.descendant(
-                of: find.byKey(const Key('scrubber-handle')),
-                matching: find.byType(Text),
-              ),
-            )
-            .data,
-        '1950s',
-      );
+  testWidgets('desktop fallback drag up brings newer decade to centre chip', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _liveFallbackDial(
+        focusId: 'old',
+        stories: [
+          threadStory('old', 1952, 'Old'),
+          threadStory('next', 1964, 'Next'),
+          threadStory('focus', 1994, 'Focus'),
+          threadStory('now', 2022, 'Now'),
+        ],
+      ),
+    );
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('scrubber-handle')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      '1950s',
+    );
 
-      final gesture = await tester.startGesture(pill.center);
-      await gesture.moveBy(const Offset(0, -20));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, -24));
-      await tester.pump();
-      expect(
-        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
-        closeTo(pill.center.dy, 0.5),
-      );
-      expect(
-        tester
-            .widget<Text>(
-              find.descendant(
-                of: find.byKey(const Key('scrubber-handle')),
-                matching: find.byType(Text),
-              ),
-            )
-            .data,
-        '1960s',
-      );
-      await gesture.up();
-      await tester.pumpAndSettle();
-    },
-  );
+    final gesture = await tester.startGesture(pill.center);
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, -44));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(pill.center.dy, 0.5),
+    );
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('scrubber-handle')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      '1960s',
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
 
   testWidgets(
     'desktop fallback drag down brings oldest decade to centre chip',
@@ -2713,22 +2717,21 @@ void main() {
     },
   );
 
-  testWidgets(
-    'desktop fallback wheel moves labels one pt per scroll delta',
-    (tester) async {
-      await tester.pumpWidget(_liveFallbackDial());
-      final start = _tickCenter(tester, '1990s').dy;
-      await _wheelOnPill(tester, const Offset(0, 20));
-      expect(_tickCenter(tester, '1990s').dy, closeTo(start - 20, 1));
-      expect(
-        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
-        closeTo(
-          tester.getRect(find.byKey(const Key('scrubber-pill'))).center.dy,
-          0.5,
-        ),
-      );
-    },
-  );
+  testWidgets('desktop fallback wheel moves labels one pt per scroll delta', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveFallbackDial());
+    final start = _tickCenter(tester, '1990s').dy;
+    await _wheelOnPill(tester, const Offset(0, 20));
+    expect(_tickCenter(tester, '1990s').dy, closeTo(start - 20, 1));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(
+        tester.getRect(find.byKey(const Key('scrubber-pill'))).center.dy,
+        0.5,
+      ),
+    );
+  });
 
   testWidgets(
     'desktop fallback wheel snap runs 150 ms after last event then commits once',
@@ -2744,21 +2747,20 @@ void main() {
     },
   );
 
-  testWidgets(
-    'desktop fallback ctrl and meta wheel do not move labels',
-    (tester) async {
-      await tester.pumpWidget(_liveFallbackDial());
-      final start = _tickCenter(tester, '1990s').dy;
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await _wheelOnPill(tester, const Offset(0, 40));
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      expect(_tickCenter(tester, '1990s').dy, closeTo(start, 1));
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await _wheelOnPill(tester, const Offset(0, 40));
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-      expect(_tickCenter(tester, '1990s').dy, closeTo(start, 1));
-    },
-  );
+  testWidgets('desktop fallback ctrl and meta wheel do not move labels', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveFallbackDial());
+    final start = _tickCenter(tester, '1990s').dy;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await _wheelOnPill(tester, const Offset(0, 40));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(_tickCenter(tester, '1990s').dy, closeTo(start, 1));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await _wheelOnPill(tester, const Offset(0, 40));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    expect(_tickCenter(tester, '1990s').dy, closeTo(start, 1));
+  });
 
   testWidgets(
     'desktop fallback filters dim labels and clamp drag to eligible decades',
