@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -48,6 +51,7 @@ class _TimeScrubberState extends State<TimeScrubber>
   String? _pendingCommitId;
   var _caughtMidMotion = false;
   var _dialTapConsumed = false;
+  Timer? _wheelTimer;
 
   // An accepted pan reports pointer cancel as onPanEnd, not onPanCancel.
   var _pointerCancelled = false;
@@ -110,6 +114,7 @@ class _TimeScrubberState extends State<TimeScrubber>
 
   @override
   void dispose() {
+    _wheelTimer?.cancel();
     final preview = widget.onPreview;
     final pending = _dragId != null;
     _dragId = null;
@@ -178,6 +183,7 @@ class _TimeScrubberState extends State<TimeScrubber>
         onDialEnd: _dialPanEnd,
         onCancel: _dialCancel,
         onPointerCancel: () => _pointerCancelled = true,
+        onPointerSignal: _onDialPointerSignal,
       );
     }
     return _Track(
@@ -199,6 +205,7 @@ class _TimeScrubberState extends State<TimeScrubber>
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
     final delta = TimeScrubberModel.keyDelta(event.logicalKey);
     if (delta == null) return KeyEventResult.ignored;
+    _cancelWheelTimer();
     _commitStep(delta);
     return KeyEventResult.handled;
   }
@@ -209,6 +216,7 @@ class _TimeScrubberState extends State<TimeScrubber>
   }
 
   void _tap(double t) {
+    _cancelWheelTimer();
     if (widget.vertical) {
       if (_dialPhase != _DialPhase.idle) {
         _chip.stop();
@@ -300,6 +308,7 @@ class _TimeScrubberState extends State<TimeScrubber>
   }
 
   void _catchDial() {
+    _cancelWheelTimer();
     if (_model.firstEligibleIndex == _model.lastEligibleIndex) return;
     if (_dialPhase == _DialPhase.idle && !_chip.isAnimating) return;
     final held = _chipIndex;
@@ -348,6 +357,7 @@ class _TimeScrubberState extends State<TimeScrubber>
   }
 
   void _dialPanStart(double index, double pitch) {
+    _cancelWheelTimer();
     final model = _model;
     if (model.firstEligibleIndex == model.lastEligibleIndex) return;
     if (_dialPhase == _DialPhase.gliding ||
@@ -417,6 +427,7 @@ class _TimeScrubberState extends State<TimeScrubber>
   }
 
   void _dialCancel({bool pointerCancelled = false}) {
+    _cancelWheelTimer();
     final cancelled = pointerCancelled || _pointerCancelled;
     _pointerCancelled = false;
     if (!cancelled && _caughtMidMotion) {
@@ -484,6 +495,69 @@ class _TimeScrubberState extends State<TimeScrubber>
     if (id == null) return;
     _selfId = id;
     widget.onCommit(id);
+  }
+
+  void _cancelWheelTimer() {
+    _wheelTimer?.cancel();
+    _wheelTimer = null;
+  }
+
+  void _onDialPointerSignal(PointerSignalEvent event, double pitch) {
+    if (event is! PointerScrollEvent) return;
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isMetaPressed) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
+      _applyDialWheel(resolved as PointerScrollEvent, pitch);
+    });
+  }
+
+  void _applyDialWheel(PointerScrollEvent event, double pitch) {
+    event.respond(allowPlatformDefault: false);
+    final model = _model;
+    if (model.firstEligibleIndex == model.lastEligibleIndex) return;
+    if (!mounted) return;
+    _dialPitch = pitch;
+    if (_chip.isAnimating || _dialPhase != _DialPhase.idle) {
+      final held = _chipIndex;
+      _chip.stop();
+      _pendingCommitId = null;
+      _snapChip(held);
+    }
+    final pt = TimeScrubberModel.chipCenterDyFromIndex(_chipIndex, pitch);
+    final next = model.clampEligibleIndex(
+      TimeScrubberModel.indexFromChipCenterDy(pt + event.scrollDelta.dy, pitch),
+    );
+    _dialPhase = _DialPhase.dragging;
+    _snapChip(next);
+    _emitDetent(next);
+    _wheelTimer?.cancel();
+    _wheelTimer = Timer(_wheelSettleDelay, _settleWheel);
+    setState(() {});
+  }
+
+  void _settleWheel() {
+    _wheelTimer = null;
+    if (!mounted) return;
+    final model = _model;
+    final release = _chipIndex;
+    final snap = _reduceMotion
+        ? model.nearestEligibleIndex(
+            release.round().clamp(0, model.tickCount - 1),
+          )
+        : model.snapEligibleIndex(
+            release,
+            velocityDyPtPerSec: 0,
+            pitch: _dialPitch,
+          );
+    _pendingCommitId = model.previewStoryAtIndex(snap.toDouble())?.id;
+    if (_reduceMotion || (release - snap).abs() < 0.001) {
+      _snapChip(snap.toDouble());
+      _settleDial();
+      return;
+    }
+    _dialPhase = _DialPhase.gliding;
+    _moveChip(snap.toDouble(), _tapDuration, Curves.easeOutCubic);
+    setState(() {});
   }
 }
 
@@ -692,6 +766,7 @@ const _handleExtent = 44.0;
 const _pillTop = 12.0;
 const _tapDuration = Duration(milliseconds: 250);
 const _followDuration = Duration(milliseconds: 200);
+const _wheelSettleDelay = Duration(milliseconds: 150);
 const _pillBottom = 56.0;
 const _innerPad = 8.0;
 const _chipWidth = 44.0;
@@ -736,6 +811,7 @@ class _DialTrack extends StatelessWidget {
     required this.onDialEnd,
     required this.onCancel,
     required this.onPointerCancel,
+    required this.onPointerSignal,
   });
 
   final TimeScrubberModel model;
@@ -749,6 +825,7 @@ class _DialTrack extends StatelessWidget {
   final ValueChanged<double> onDialEnd;
   final VoidCallback onCancel;
   final VoidCallback onPointerCancel;
+  final void Function(PointerSignalEvent event, double pitch) onPointerSignal;
 
   @override
   Widget build(BuildContext context) {
@@ -776,6 +853,7 @@ class _DialTrack extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onPointerUp: (_) => onCatchPointerUp(),
               onPointerCancel: (_) => onPointerCancel(),
+              onPointerSignal: (event) => onPointerSignal(event, _pitch(size)),
               child: ExcludeSemantics(child: _pill()),
             ),
           ),
