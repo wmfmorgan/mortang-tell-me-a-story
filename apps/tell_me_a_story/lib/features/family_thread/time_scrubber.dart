@@ -128,7 +128,7 @@ class _TimeScrubberState extends State<TimeScrubber>
 
   @override
   Widget build(BuildContext context) {
-    if (widget.loading && widget.vertical) return const _EmptyDialPill();
+    if (widget.loading) return _EmptyDialPill(vertical: widget.vertical);
     final model = _model;
     if (model.isEmpty) return const SizedBox.shrink();
     return _live(model);
@@ -160,7 +160,7 @@ class _TimeScrubberState extends State<TimeScrubber>
                 _dialTapConsumed = false;
                 _pointerCancelled = false;
                 _focus.requestFocus();
-                if (widget.vertical) _catchDial();
+                _catchDial();
               },
               child: _track(model, showing),
             ),
@@ -187,16 +187,25 @@ class _TimeScrubberState extends State<TimeScrubber>
         onPointerSignal: _onDialPointerSignal,
       );
     }
-    return _Track(
+    return _CentredDialTrack(
       model: model,
-      vertical: false,
-      showing: showing,
-      onTap: _tap,
-      onDrag: _drag,
-      onFinish: _finishDrag,
-      onCancel: _cancelDrag,
+      chipIndex: _chipIndex,
+      axis: Axis.horizontal,
+      pitch: _phonePitch,
+      chipWidth: _phoneChipWidth,
+      focus: _focus,
+      onDialTapUp: _dialTapUp,
+      onCatchPointerUp: _onDialPointerUp,
+      onDialStart: _dialPanStart,
+      onDialDelta: _centredPanDelta,
+      onDialEnd: _dialPanEnd,
+      onCancel: _dialCancel,
       onPointerCancel: () => _pointerCancelled = true,
     );
+  }
+
+  void _centredPanDelta(double dx) {
+    _dialPanUpdate(_model.clampEligibleIndex(_chipIndex - dx / _phonePitch));
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -218,15 +227,13 @@ class _TimeScrubberState extends State<TimeScrubber>
 
   void _tap(double t) {
     _cancelWheelTimer();
-    if (widget.vertical) {
-      if (_dialPhase != _DialPhase.idle) {
-        _chip.stop();
-        _pendingCommitId = null;
-        _dragId = null;
-        _lastDetent = null;
-        _dialPhase = _DialPhase.idle;
-        setState(() {});
-      }
+    if (_dialPhase != _DialPhase.idle) {
+      _chip.stop();
+      _pendingCommitId = null;
+      _dragId = null;
+      _lastDetent = null;
+      _dialPhase = _DialPhase.idle;
+      setState(() {});
     }
     final id = _model.tapPick(t, widget.focusStoryId)?.id;
     if (id != null) _commitTo(id);
@@ -255,8 +262,7 @@ class _TimeScrubberState extends State<TimeScrubber>
     _fromIndex = current;
     _toIndex = target;
     _chipCurve = curve;
-    final cut =
-        !widget.vertical || _reduceMotion || (current - target).abs() < 0.001;
+    final cut = _reduceMotion || (current - target).abs() < 0.001;
     if (cut) {
       _snapChip(target);
       return;
@@ -333,9 +339,8 @@ class _TimeScrubberState extends State<TimeScrubber>
       _dialTapConsumed = false;
       return;
     }
-    if (widget.vertical &&
-        (_dialPhase == _DialPhase.gliding ||
-            (_dialPhase == _DialPhase.idle && _chip.isAnimating))) {
+    if (_dialPhase == _DialPhase.gliding ||
+        (_dialPhase == _DialPhase.idle && _chip.isAnimating)) {
       _catchDial();
     }
     if (_caughtMidMotion) {
@@ -791,6 +796,12 @@ const _pillBottom = 56.0;
 const _innerPad = 8.0;
 const _chipWidth = 44.0;
 const _chipHeight = 28.0;
+const _phoneChipWidth = 56.0;
+const _phonePitch = 64.0;
+const _phonePillHeight = 44.0;
+const _phonePillLeft = 16.0;
+const _phoneJumpSlot = 44.0;
+const _phonePillRight = 16.0 + _phoneJumpSlot + 8.0;
 const _dotExtent = 4.0;
 const _ringOutset = 4.0;
 const _pillDecoration = ShapeDecoration(
@@ -803,13 +814,17 @@ TextStyle? _tickStyle(BuildContext context) {
 }
 
 class _EmptyDialPill extends StatelessWidget {
-  const _EmptyDialPill();
+  const _EmptyDialPill({required this.vertical});
+
+  final bool vertical;
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(4, _pillTop, 4, _pillBottom),
-      child: DecoratedBox(
+    return Padding(
+      padding: vertical
+          ? const EdgeInsets.fromLTRB(4, _pillTop, 4, _pillBottom)
+          : const EdgeInsets.fromLTRB(_phonePillLeft, 6, _phonePillRight, 6),
+      child: const DecoratedBox(
         key: Key('scrubber-pill'),
         decoration: _pillDecoration,
         child: SizedBox.expand(),
@@ -895,7 +910,7 @@ class _DialTrack extends StatelessWidget {
             bottom: -_ringOutset,
             child: ListenableBuilder(
               listenable: focus,
-              builder: (context, _) => _ring(),
+              builder: (context, _) => _pillRing(focus),
             ),
           ),
           DecoratedBox(
@@ -907,22 +922,6 @@ class _DialTrack extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _ring() {
-    return IgnorePointer(
-      child: DecoratedBox(
-        key: const Key('scrubber-pill-ring'),
-        decoration: ShapeDecoration(
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: focus.hasFocus ? albumTerracotta : albumBackdropClear,
-              width: 2,
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1033,9 +1032,247 @@ class _DialSlots extends StatelessWidget {
   }
 }
 
-Widget _chipFace(String label) {
+class _CentredDialTrack extends StatelessWidget {
+  const _CentredDialTrack({
+    required this.model,
+    required this.chipIndex,
+    required this.axis,
+    required this.pitch,
+    required this.chipWidth,
+    required this.focus,
+    required this.onDialTapUp,
+    required this.onCatchPointerUp,
+    required this.onDialStart,
+    required this.onDialDelta,
+    required this.onDialEnd,
+    required this.onCancel,
+    required this.onPointerCancel,
+  });
+
+  final TimeScrubberModel model;
+  final double chipIndex;
+  final Axis axis;
+  final double pitch;
+  final double chipWidth;
+  final FocusNode focus;
+  final ValueChanged<double> onDialTapUp;
+  final VoidCallback onCatchPointerUp;
+  final void Function(double index, double pitch) onDialStart;
+  final ValueChanged<double> onDialDelta;
+  final ValueChanged<double> onDialEnd;
+  final VoidCallback onCancel;
+  final VoidCallback onPointerCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) =>
+              onDialTapUp(_fraction(details.localPosition, size)),
+          onPanStart: (_) => onDialStart(chipIndex, pitch),
+          onPanUpdate: (details) => onDialDelta(details.delta.dx),
+          onPanEnd: (details) =>
+              onDialEnd(-details.velocity.pixelsPerSecond.dx),
+          onPanCancel: onCancel,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerUp: (_) => onCatchPointerUp(),
+            onPointerCancel: (_) => onPointerCancel(),
+            child: ExcludeSemantics(child: _pill()),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _pill() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(_phonePillLeft, 6, _phonePillRight, 6),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: -_ringOutset,
+            right: -_ringOutset,
+            top: -_ringOutset,
+            bottom: -_ringOutset,
+            child: ListenableBuilder(
+              listenable: focus,
+              builder: (context, _) => _pillRing(focus),
+            ),
+          ),
+          DecoratedBox(
+            key: const Key('scrubber-pill'),
+            decoration: _pillDecoration,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(_phonePillHeight / 2),
+              clipBehavior: Clip.hardEdge,
+              child: _CentredDialSlots(
+                model: model,
+                chipIndex: chipIndex,
+                axis: axis,
+                pitch: pitch,
+                chipWidth: chipWidth,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  double _fraction(Offset local, Size size) {
+    final centre =
+        _phonePillLeft + (size.width - _phonePillLeft - _phonePillRight) / 2;
+    final index = TimeScrubberModel.indexFromCentredTap(
+      local: local.dx,
+      centre: centre,
+      chipIndex: chipIndex,
+      pitch: pitch,
+    );
+    if (model.tickCount <= 1) return 0;
+    return ((index + 0.5) / model.tickCount).clamp(0.0, 1.0);
+  }
+}
+
+class _CentredDialSlots extends StatelessWidget {
+  const _CentredDialSlots({
+    required this.model,
+    required this.chipIndex,
+    required this.axis,
+    required this.pitch,
+    required this.chipWidth,
+  });
+
+  final TimeScrubberModel model;
+  final double chipIndex;
+  final Axis axis;
+  final double pitch;
+  final double chipWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final shift = TimeScrubberModel.centredDialShift(chipIndex, pitch);
+        final along = axis == Axis.horizontal
+            ? constraints.maxWidth / 2 + shift
+            : constraints.maxHeight / 2 + shift;
+        return Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            _row(along, constraints.biggest),
+            Center(child: _chip()),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _row(double along, Size size) {
+    final length = pitch * model.tickCount;
+    final row = axis == Axis.horizontal
+        ? SizedBox(width: length, height: size.height, child: _slots())
+        : SizedBox(width: size.width, height: length, child: _slots());
+    return Positioned(
+      left: axis == Axis.horizontal ? along : 0,
+      top: axis == Axis.horizontal ? 0 : along,
+      child: row,
+    );
+  }
+
+  Widget _slots() {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Flex(
+          key: const Key('scrubber-ticks'),
+          direction: axis,
+          children: [
+            for (var i = 0; i < model.tickCount; i++)
+              SizedBox(
+                width: axis == Axis.horizontal ? pitch : null,
+                height: axis == Axis.vertical ? pitch : null,
+                child: Center(child: _label(i)),
+              ),
+          ],
+        ),
+        ..._dots(),
+      ],
+    );
+  }
+
+  List<Widget> _dots() {
+    return [
+      for (var i = 0; i < model.tickCount - 1; i++)
+        Positioned(
+          left: axis == Axis.horizontal ? (i + 1) * pitch - _dotExtent / 2 : 0,
+          right: axis == Axis.horizontal ? null : 0,
+          top: axis == Axis.vertical ? (i + 1) * pitch - _dotExtent / 2 : 0,
+          bottom: axis == Axis.vertical ? null : 0,
+          child: Center(child: _dot()),
+        ),
+    ];
+  }
+
+  Widget _dot() {
+    return const ExcludeSemantics(
+      child: DecoratedBox(
+        key: Key('scrubber-gap-dot'),
+        decoration: BoxDecoration(color: albumInkFaint, shape: BoxShape.circle),
+        child: SizedBox(width: _dotExtent, height: _dotExtent),
+      ),
+    );
+  }
+
+  Widget _chip() {
+    final index = chipIndex.clamp(0, (model.tickCount - 1).toDouble());
+    final slot = model.nearestEligibleIndex(
+      index.round().clamp(0, model.tickCount - 1),
+    );
+    return _chipFace(
+      FamilyThreadCopy.scrubberTick(model.decadeAt(slot)),
+      width: chipWidth,
+    );
+  }
+
+  Widget _label(int index) {
+    final eligible = model.isEligibleAt(index);
+    return Text(
+      FamilyThreadCopy.scrubberTick(model.decadeAt(index)),
+      maxLines: 1,
+      softWrap: false,
+      style: GoogleFonts.sourceSans3(
+        fontSize: 12,
+        fontWeight: eligible ? FontWeight.w600 : FontWeight.w400,
+        color: eligible ? albumMossInk : albumInkDim,
+      ),
+    );
+  }
+}
+
+Widget _pillRing(FocusNode focus) {
+  return IgnorePointer(
+    child: DecoratedBox(
+      key: const Key('scrubber-pill-ring'),
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: focus.hasFocus ? albumTerracotta : albumBackdropClear,
+            width: 2,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _chipFace(String label, {double width = _chipWidth}) {
   return SizedBox(
-    width: _chipWidth,
+    width: width,
     height: _chipHeight,
     child: DecoratedBox(
       key: const Key('scrubber-handle'),

@@ -87,6 +87,21 @@ class TimeScrubberModel {
     return (index + 0.5) * pitch;
   }
 
+  /// Centred-dial row shift so [chipIndex] sits on the pill centre.
+  static double centredDialShift(double chipIndex, double pitch) {
+    return -(chipIndex + 0.5) * pitch;
+  }
+
+  static double indexFromCentredTap({
+    required double local,
+    required double centre,
+    required double chipIndex,
+    required double pitch,
+  }) {
+    if (pitch <= 0) return chipIndex;
+    return chipIndex + (local - centre) / pitch;
+  }
+
   double projectedIndex(
     double releaseIndex,
     double velocityDyPtPerSec,

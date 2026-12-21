@@ -72,11 +72,12 @@ void main() {
     await tester.pumpWidget(
       _scrubber(stories: stories, focusId: 'b', vertical: false),
     );
-    final slotsH = find.descendant(of: lane, matching: find.byType(Expanded));
+    final slotsH = find.descendant(of: lane, matching: find.byType(SizedBox));
     expect(slotsH, findsNWidgets(2));
     final w0 = tester.getSize(slotsH.at(0)).width;
     final w1 = tester.getSize(slotsH.at(1)).width;
     expect(w0, closeTo(w1, 1));
+    expect(w0, closeTo(64, 0.5));
   });
 
   testWidgets('handle label shows the focused decade 1990s', (tester) async {
@@ -2305,6 +2306,224 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 200));
   });
+
+  testWidgets('phone bottom strip is 56pt tall at 390px width', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _page([
+        threadStory('old', 1952, 'Old'),
+        threadStory('now', 2022, 'Now'),
+      ], window: const Size(390, 844)),
+    );
+    await tester.pumpAndSettle();
+    final strip = tester.getRect(find.byKey(const Key('time-scrubber')));
+    expect(strip.height, closeTo(56, 0.5));
+    expect(strip.width, closeTo(390, 0.5));
+  });
+
+  testWidgets(
+    'phone pill is 44pt tall from 16pt left to 8pt before jump slot',
+    (tester) async {
+      await tester.pumpWidget(_phoneDial());
+      final strip = tester.getRect(find.byType(TimeScrubber));
+      final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+      expect(pill.height, closeTo(44, 0.5));
+      expect(pill.left - strip.left, closeTo(16, 0.5));
+      expect(strip.right - pill.right, closeTo(16 + 44 + 8, 0.5));
+      expect(pill.center.dy, closeTo(strip.center.dy, 0.5));
+    },
+  );
+
+  testWidgets(
+    'phone centred chip is 56 by 28 stadium at pill horizontal centre',
+    (tester) async {
+      await tester.pumpWidget(_phoneDial());
+      final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+      final chip = tester.getRect(find.byKey(const Key('scrubber-handle')));
+      expect(chip.width, closeTo(56, 0.5));
+      expect(chip.height, closeTo(28, 0.5));
+      expect(chip.center.dx, closeTo(pill.center.dx, 0.5));
+      expect(chip.center.dy, closeTo(pill.center.dy, 0.5));
+      final decoration = _shapeOf(tester, 'scrubber-handle');
+      expect(decoration.color, albumTerracotta);
+      expect(decoration.shape, isA<StadiumBorder>());
+    },
+  );
+
+  testWidgets('phone label pitch is 64pt with one 4pt dot per gap', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_phoneDial());
+    final x1950 = _tickCenter(tester, '1950s').dx;
+    final x1960 = _tickCenter(tester, '1960s').dx;
+    expect(x1960 - x1950, closeTo(64, 0.5));
+    final dots = find.byKey(const Key('scrubber-gap-dot'));
+    expect(dots, findsNWidgets(7));
+    expect(tester.getSize(dots.first), const Size(4, 4));
+  });
+
+  testWidgets('phone drag left brings newer decade to centre chip', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _livePhoneDial(
+        focusId: 'old',
+        stories: [
+          threadStory('old', 1952, 'Old'),
+          threadStory('next', 1964, 'Next'),
+          threadStory('focus', 1994, 'Focus'),
+          threadStory('now', 2022, 'Now'),
+        ],
+      ),
+    );
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    final chip = tester.getRect(find.byKey(const Key('scrubber-handle')));
+    expect(chip.center.dx, closeTo(pill.center.dx, 0.5));
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('scrubber-handle')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      '1950s',
+    );
+
+    final gesture = await tester.startGesture(pill.center);
+    await gesture.moveBy(const Offset(-20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-44, 0));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dx,
+      closeTo(pill.center.dx, 0.5),
+    );
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('scrubber-handle')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      '1960s',
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('phone drag right brings oldest decade to centre chip', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_livePhoneDial());
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    final gesture = await tester.startGesture(pill.center);
+    await gesture.moveBy(const Offset(20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(64 * 8 - 20, 0));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dx,
+      closeTo(pill.center.dx, 0.5),
+    );
+    expect(_tickCenter(tester, '1950s').dx, closeTo(pill.center.dx, 1));
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('scrubber-handle')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      '1950s',
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'phone horizontal drag on strip does not scroll the thread at 390px',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _page([
+          threadStory('early', 1952, 'Early'),
+          threadStory('middle', 1994, 'Middle'),
+          threadStory('now', 2022, 'Now'),
+        ], window: const Size(390, 844)),
+      );
+      await tester.pumpAndSettle();
+      final before = _threadPixels(tester);
+      final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+      final gesture = await tester.startGesture(pill.center);
+      await gesture.moveBy(const Offset(-12, 0));
+      await tester.pump();
+      expect(_threadPixels(tester), closeTo(before, 0.5));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_threadPixels(tester), closeTo(before, 0.5));
+    },
+  );
+
+  testWidgets('phone tap on visible label animates 250ms easeInOutCubic', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _livePhoneDial(
+        stories: [
+          threadStory('old', 1952, 'Old'),
+          threadStory('focus', 1994, 'Focus'),
+          threadStory('mid', 2014, 'Mid'),
+          threadStory('now', 2022, 'Now'),
+        ],
+      ),
+    );
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    final from = _tickCenter(tester, '2010s').dx;
+    expect(from, lessThan(pill.center.dx - 1));
+
+    await tester.tap(find.text('2010s'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 125));
+    final mid = _tickCenter(tester, '2010s').dx;
+    expect(mid, greaterThan(from + 1));
+    expect(mid, lessThan(pill.center.dx - 1));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dx,
+      closeTo(pill.center.dx, 0.5),
+    );
+
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(_tickCenter(tester, '2010s').dx, closeTo(pill.center.dx, 1));
+  });
+
+  testWidgets('phone loading shows empty horizontal pill without labels', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _scrubber(
+        stories: const [],
+        focusId: 'none',
+        vertical: false,
+        loading: true,
+      ),
+    );
+    final decoration = _shapeOf(tester, 'scrubber-pill');
+    expect(decoration.color, albumPillFill);
+    expect(decoration.shape, isA<StadiumBorder>());
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
+    expect(pill.height, closeTo(44, 0.5));
+    expect(find.byKey(const Key('scrubber-handle')), findsNothing);
+    expect(find.byKey(const Key('scrubber-gap-dot')), findsNothing);
+    expect(find.text('1950s'), findsNothing);
+    expect(find.byType(Text), findsNothing);
+  });
 }
 
 List<String?> _tickLabels(WidgetTester tester) {
@@ -2476,6 +2695,72 @@ Widget _liveDial({
   );
 }
 
+Widget _phoneDial({
+  List<Story>? stories,
+  String focusId = 'focus',
+  bool loading = false,
+}) {
+  return _scrubber(
+    stories:
+        stories ??
+        [
+          threadStory('old', 1952, 'Old'),
+          threadStory('focus', 1994, 'Focus'),
+          threadStory('now', 2022, 'Now'),
+        ],
+    focusId: focusId,
+    loading: loading,
+    vertical: false,
+    width: 390,
+  );
+}
+
+Widget _livePhoneDial({
+  List<Story>? stories,
+  String focusId = 'now',
+  bool disableAnimations = false,
+  ValueChanged<String>? onCommit,
+}) {
+  var focus = focusId;
+  final rows =
+      stories ??
+      [
+        threadStory('old', 1952, 'Old'),
+        threadStory('focus', 1994, 'Focus'),
+        threadStory('now', 2022, 'Now'),
+      ];
+  return MaterialApp(
+    theme: albumTheme(),
+    builder: (context, child) {
+      return MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: disableAnimations),
+        child: child!,
+      );
+    },
+    home: Scaffold(
+      body: StatefulBuilder(
+        builder: (context, setState) {
+          return SizedBox(
+            width: 390,
+            height: 56,
+            child: TimeScrubber(
+              stories: rows,
+              focusStoryId: focus,
+              vertical: false,
+              onPreview: (_) {},
+              onCommit: (id) {
+                onCommit?.call(id);
+                setState(() => focus = id);
+              },
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
 Widget _scrubber({
   required List<Story> stories,
   required String focusId,
@@ -2484,6 +2769,7 @@ Widget _scrubber({
   bool loading = false,
   TextScaler textScaler = TextScaler.noScaling,
   double? height,
+  double? width,
 }) {
   return MaterialApp(
     theme: albumTheme(),
@@ -2495,7 +2781,7 @@ Widget _scrubber({
     },
     home: Scaffold(
       body: SizedBox(
-        width: vertical ? 56 : 280,
+        width: width ?? (vertical ? 56 : 280),
         height: vertical ? (height ?? 480) : 56,
         child: TimeScrubber(
           stories: stories,
