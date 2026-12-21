@@ -13,7 +13,9 @@ import '../../support/family_thread_surface.dart';
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('snaps nearest beat after scroll end', (tester) async {
+  testWidgets('scroll offset stays put after scroll end and 150ms rest', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _host([
         threadStory('old', 1980, 'Old'),
@@ -30,18 +32,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
     await gesture.up();
     await tester.pump();
-    await tester.pump();
     final release = _offset(tester);
-    await tester.pump(const Duration(milliseconds: 100));
-    final mid = _offset(tester);
-    await tester.pump(const Duration(milliseconds: 100));
-    final at200 = _offset(tester);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_offset(tester), closeTo(release, 0.5));
     await tester.pumpAndSettle();
-
-    expect(mid, greaterThan(_lesser(release, at200)));
-    expect(mid, lessThan(_greater(release, at200)));
-    expect(_offset(tester), closeTo(at200, 0.5));
-    expectOnFocusLine(tester, 'Newest');
+    expect(_offset(tester), closeTo(release, 0.5));
   });
 
   testWidgets('does not snap during an active drag', (tester) async {
@@ -78,10 +73,10 @@ void main() {
     expect(find.bySemanticsLabel('Focused 1996, Tractor'), findsNothing);
 
     await _drag(tester, threadOneRowDrag);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
 
     expect(find.bySemanticsLabel('Focused 1996, Tractor'), findsOneWidget);
-    expectOnFocusLine(tester, 'Tractor');
   });
 
   testWidgets('Focused 1990s, 3 stories', (tester) async {
@@ -96,13 +91,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await _drag(tester, const Offset(0, 300));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
 
     expect(find.bySemanticsLabel('Focused 1990s, 3 stories'), findsOneWidget);
-    expectOnFocusLine(tester, '1990s');
   });
 
-  testWidgets('snaps onto the beat with reduced motion', (tester) async {
+  testWidgets('reduced motion scroll rest does not move the offset', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _host([
         threadStory('old', 1980, 'Old'),
@@ -126,9 +123,8 @@ void main() {
     await gesture.up();
     await tester.pump();
 
-    expectOnFocusLine(tester, 'Mid');
     final landed = _offset(tester);
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 150));
     expect(_offset(tester), closeTo(landed, 0.5));
   });
 
@@ -213,61 +209,37 @@ void main() {
     'keeps the newer title on a settled year and reports the oldest from another year',
     (tester) async {
       final reported = <String>[];
-      String? focusId = 'tractor';
+      const focusId = 'tractor';
       final stories = [
         _dated('barn', 1996, 1, 'Barn'),
         _dated('tractor', 1996, 6, 'Tractor'),
         threadStory('later', 2004, 'Later'),
       ];
       await tester.pumpWidget(
-        _host(
-          stories,
-          focusStoryId: focusId,
-          onFocusChanged: (id) {
-            reported.add(id);
-            focusId = id;
-          },
-        ),
+        _host(stories, focusStoryId: focusId, onRestPersist: reported.add),
       );
       await tester.pumpAndSettle();
       expect(find.text('Tractor'), findsOneWidget);
       expect(find.text('Barn'), findsNothing);
 
       await _drag(tester, const Offset(0, 20));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
       expect(find.text('Tractor'), findsOneWidget);
-      expect(reported, isEmpty);
+      expect(reported.where((id) => id != 'tractor'), isEmpty);
 
-      await tester.pumpWidget(
-        _host(
-          stories,
-          focusStoryId: focusId,
-          onFocusChanged: (id) {
-            reported.add(id);
-            focusId = id;
-          },
-        ),
-      );
       await _drag(tester, -threadOneRowDrag);
-      await tester.pumpAndSettle();
-      expect(reported, ['later']);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(reported.last, 'later');
+      expect(find.text('Tractor'), findsOneWidget);
 
-      await tester.pumpWidget(
-        _host(
-          stories,
-          focusStoryId: focusId,
-          onFocusChanged: (id) {
-            reported.add(id);
-            focusId = id;
-          },
-        ),
-      );
-      await _drag(tester, threadOneRowDrag);
-      await tester.pumpAndSettle();
+      await _drag(tester, const Offset(0, 560));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
 
-      expect(reported.last, 'barn');
-      expect(find.text('Barn'), findsOneWidget);
-      expect(find.text('Tractor'), findsNothing);
+      expect(reported.last, 'tractor');
+      expect(find.text('Tractor'), findsOneWidget);
     },
   );
 }
@@ -289,10 +261,6 @@ double _offset(WidgetTester tester) {
   return tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
 }
 
-double _lesser(double a, double b) => a < b ? a : b;
-
-double _greater(double a, double b) => a > b ? a : b;
-
 Color? _color(WidgetTester tester, String title) {
   final tile = find.widgetWithText(ThreadBeatTile, title);
   return tester
@@ -306,6 +274,7 @@ Widget _host(
   FamilyThreadDensity density = FamilyThreadDensity.browse,
   String? focusStoryId,
   ValueChanged<String>? onFocusChanged,
+  ValueChanged<String>? onRestPersist,
   bool animations = true,
   TextScaler? textScaler,
 }) {
@@ -325,6 +294,7 @@ Widget _host(
         density: density,
         focusStoryId: focusStoryId,
         onFocusChanged: onFocusChanged,
+        onRestPersist: onRestPersist,
       ),
     ),
   );

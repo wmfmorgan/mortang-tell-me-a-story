@@ -395,6 +395,11 @@ void main() {
     expect(_pixels(tester), closeTo(held, 0.5));
 
     await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_pixels(tester), closeTo(held, 0.5));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
     await tester.pumpAndSettle();
     _expectCentred(tester, 'Newest');
 
@@ -413,6 +418,7 @@ void main() {
         .getSize(find.widgetWithText(ThreadBeatTile, 'Newest'))
         .height;
     expect(after, greaterThan(before + 1));
+    await tester.pumpAndSettle();
     _expectCentred(tester, 'Newest');
   });
 
@@ -868,7 +874,7 @@ void main() {
   );
 
   testWidgets(
-    'browse drag settles 1996 on the line and swaps card and medallion',
+    'browse drag highlights 1996 without swapping the expanded card',
     (tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.binding.setSurfaceSize(const Size(1280, 800));
@@ -884,12 +890,10 @@ void main() {
         return _lineOutsideRow(tester, 'y1989') &&
             _closerToLine(tester, 'Ninety', 'Nineteen');
       });
-      await _elapse(tester, 200);
-      await tester.pump(const Duration(milliseconds: 32));
+      await tester.pump(const Duration(milliseconds: 150));
 
-      _expectOnLine(tester, 'Ninety');
-      expect(_card('y1996'), findsOneWidget);
-      expect(_medallion('y1989'), findsOneWidget);
+      expect(_card('y1989'), findsOneWidget);
+      expect(_medallion('y1996'), findsOneWidget);
       final centre = _tileCenter(tester, 'Ninety');
       await tester.pump(const Duration(milliseconds: 32));
       expect(_tileCenter(tester, 'Ninety'), closeTo(centre, 0.5));
@@ -1014,23 +1018,10 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.pump();
-      final view = tester.getRect(find.byType(ThreadView));
-      final older = find.widgetWithText(ThreadBeatTile, 'Older');
-      final middle = find.widgetWithText(ThreadBeatTile, 'Middle');
-      final newest = find.widgetWithText(ThreadBeatTile, 'Newest');
-      final onLine =
-          [
-            if (older.evaluate().isNotEmpty) 'Older',
-            if (middle.evaluate().isNotEmpty) 'Middle',
-            if (newest.evaluate().isNotEmpty) 'Newest',
-          ].where((title) {
-            return (_tileCenter(tester, title) - view.center.dy).abs() <= 1;
-          });
-      expect(onLine, isNotEmpty);
+      await tester.tap(find.byType(ThreadView));
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      _expectOnLine(tester, 'Older');
     },
   );
 
@@ -1173,7 +1164,7 @@ void main() {
     expect(_lineInside(tester, 'new'), isTrue);
   });
 
-  testWidgets('a drag that ends on the same row re-anchors that row at rest', (
+  testWidgets('a drag that ends on the same row leaves that row in place', (
     tester,
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1201,10 +1192,10 @@ void main() {
     }
     expect(onBeat, isTrue);
     await gesture.up();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
 
-    expect(_centreHolds(tester, 'new'), isTrue);
-    _expectOnLine(tester, 'Ninety');
+    expect(_lineInside(tester, 'new'), isTrue);
   });
 
   testWidgets('grabbing during a settle freezes row heights', (tester) async {
@@ -1247,52 +1238,51 @@ void main() {
     expect(_rowHeight(tester, 'old'), closeTo(frozenOld, 0.5));
     expect(_rowHeight(tester, 'new'), closeTo(frozenNew, 0.5));
     await gesture.up();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
 
-    expect(_rowHeight(tester, 'old'), closeTo(to, 0.5));
-    expect(_rowHeight(tester, 'new'), closeTo(from, 0.5));
-    _expectOnLine(tester, 'Ninety');
+    expect(_rowHeight(tester, 'old'), closeTo(frozenOld, 0.5));
+    expect(_rowHeight(tester, 'new'), closeTo(frozenNew, 0.5));
   });
 
-  testWidgets(
-    'focus line inside the expanded row keeps that beat and recentres',
-    (tester) async {
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.binding.setSurfaceSize(const Size(1280, 800));
-      await tester.pumpWidget(
-        _host(
-          [
-            _story(
-              'old',
-              1996,
-              'Nineteen',
-              body:
-                  'The lane was long and the tractor was older than the gate.\n'
-                  'It stayed in the yard.',
-            ),
-            _story('new', 1998, 'Ninety'),
-          ],
-          focusStoryId: 'old',
-          density: FamilyThreadDensity.read,
-        ),
-      );
-      await tester.pumpAndSettle();
-      final focused = _rowHeight(tester, 'old');
-      final other = _rowHeight(tester, 'new');
+  testWidgets('a short drag keeps the expanded row height and does not snap', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpWidget(
+      _host(
+        [
+          _story(
+            'old',
+            1996,
+            'Nineteen',
+            body:
+                'The lane was long and the tractor was older than the gate.\n'
+                'It stayed in the yard.',
+          ),
+          _story('new', 1998, 'Ninety'),
+        ],
+        focusStoryId: 'old',
+        density: FamilyThreadDensity.read,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final focused = _rowHeight(tester, 'old');
+    final other = _rowHeight(tester, 'new');
 
-      final gesture = await tester.startGesture(_scrollCenter(tester));
-      await gesture.moveBy(const Offset(0, -24));
-      await tester.pump();
-      expect(_lineInside(tester, 'old'), isTrue);
-      await gesture.up();
-      await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(_scrollCenter(tester));
+    await gesture.moveBy(const Offset(0, -24));
+    await tester.pump();
+    expect(_lineInside(tester, 'old'), isTrue);
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
 
-      _expectOnLine(tester, 'Nineteen');
-      expect(_rowHeight(tester, 'old'), closeTo(focused, 0.5));
-      expect(_rowHeight(tester, 'new'), closeTo(other, 0.5));
-      expect(_card('old'), findsOneWidget);
-    },
-  );
+    expect(_rowHeight(tester, 'old'), closeTo(focused, 0.5));
+    expect(_rowHeight(tester, 'new'), closeTo(other, 0.5));
+    expect(_card('old'), findsOneWidget);
+  });
 
   testWidgets('reduced motion settles in one frame', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));

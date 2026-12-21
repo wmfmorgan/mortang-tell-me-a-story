@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
@@ -44,7 +45,7 @@ void main() {
     await tester.pumpWidget(_host(stories, live));
     await tester.pumpAndSettle();
 
-    await tester.drag(_threadScroll(), const Offset(0, 2000));
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Early');
 
@@ -176,9 +177,18 @@ void main() {
 
       await gesture.up();
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      final held = tester
+          .state<ScrollableState>(_threadScroll())
+          .position
+          .pixels;
+      await tester.pump(const Duration(milliseconds: 150));
 
-      expectOnFocusLine(tester, 'Newest');
+      expect(find.text('Newest'), findsWidgets);
+      expect(
+        tester.state<ScrollableState>(_threadScroll()).position.pixels,
+        closeTo(held, 0.5),
+      );
     },
   );
 
@@ -221,9 +231,9 @@ void main() {
 
       await gesture.up();
       await tester.pump();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 150));
 
-      expectOnFocusLine(tester, 'Newest');
+      expect(find.text('Newest'), findsWidgets);
     },
   );
 

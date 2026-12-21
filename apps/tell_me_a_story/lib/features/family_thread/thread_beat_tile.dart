@@ -28,6 +28,7 @@ class ThreadBeatTile extends StatelessWidget {
     this.areaHeight = 0,
     this.bandOnLeft = true,
     this.distance = 0,
+    this.highlightDistance,
     this.ringToken = 0,
     this.onBeat,
     this.onCard,
@@ -52,6 +53,7 @@ class ThreadBeatTile extends StatelessWidget {
   /// Medallion sits on the band side of an unfocused Browse row.
   final bool bandOnLeft;
   final int distance;
+  final int? highlightDistance;
   final int ringToken;
   final void Function({required bool focused})? onBeat;
   final VoidCallback? onCard;
@@ -71,15 +73,16 @@ class ThreadBeatTile extends StatelessWidget {
         bandOnLeft: bandOnLeft,
       );
     }
-    final ink = distance >= 2 ? albumInkDim : albumInk;
+    final paint = highlightDistance ?? distance;
+    final ink = paint >= 2 ? albumInkDim : albumInk;
     final ringOut = _browseFocus || _readFocus ? -threadStitchRingOutset : 0.0;
-    final overviewFocus = distance == 0 && beat is DecadeBeat;
+    final overviewFocus = paint == 0 && beat is DecadeBeat;
     final child = Stack(
       fit: StackFit.loose,
       clipBehavior: Clip.none,
       children: [
         _main(ink),
-        if (distance == 0 && !overviewFocus)
+        if (paint == 0 && !overviewFocus)
           Positioned(
             left: ringOut,
             top: ringOut,
@@ -170,7 +173,7 @@ class ThreadBeatTile extends StatelessWidget {
         ink: ink,
         columnWidth: columnWidth,
         singleSide: phone,
-        distance: distance,
+        distance: highlightDistance ?? distance,
         photos: photos,
         cache: cache,
       ),
@@ -197,7 +200,7 @@ class ThreadBeatTile extends StatelessWidget {
 
   Widget _medallion(YearBeat beat) {
     return _ImageFade(
-      distance: distance,
+      distance: highlightDistance ?? distance,
       child: YearMedallion(
         beat: beat,
         filter: filter,
@@ -210,7 +213,7 @@ class ThreadBeatTile extends StatelessWidget {
   Widget _mosaic(DecadeBeat beat) {
     final diameter = _mosaicDiameter();
     final mosaic = _ImageFade(
-      distance: distance,
+      distance: highlightDistance ?? distance,
       child: DecadeMosaic(
         stories: beat.stories,
         filter: filter,
@@ -219,7 +222,7 @@ class ThreadBeatTile extends StatelessWidget {
         cache: cache,
       ),
     );
-    if (distance != 0) return mosaic;
+    if ((highlightDistance ?? distance) != 0) return mosaic;
     return SizedBox(
       width: diameter,
       height: diameter,

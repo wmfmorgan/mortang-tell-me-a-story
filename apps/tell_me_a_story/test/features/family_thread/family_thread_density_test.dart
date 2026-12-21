@@ -138,8 +138,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.drag(_threadScroll(), const Offset(0, 2000));
-    await tester.pumpAndSettle();
-    expectOnFocusLine(tester, 'Old');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('Old'), findsWidgets);
 
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
