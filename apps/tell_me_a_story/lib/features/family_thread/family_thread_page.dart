@@ -100,6 +100,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   String? _originId;
   String? _focusId;
   String? _scrubId;
+  String? _highlightPreviewId;
+  String? _restStoryId;
   DateTime? _focusStart;
   var _familyName = FamilyThreadCopy.fallbackFamily;
   List<MemberFamily> _families = const [];
@@ -201,16 +203,20 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       _stories = stories;
       _focusId = focus.id;
       _focusStart = focus.start;
+      _highlightPreviewId = null;
+      _restStoryId = null;
       _announce = false;
     });
   }
 
   void _applyStories(List<Story> stories) {
     _stories = stories;
-    final focus = _focusOf(stories, _focusId, _focusStart);
+    final focus = _focusOf(stories, _restStoryId ?? _focusId, _focusStart);
     _focusId = focus.id;
     _focusStart = focus.start;
     _scrubId = _presentStory(_scrubId, stories);
+    _highlightPreviewId = _presentStory(_highlightPreviewId, stories);
+    _restStoryId = _presentStory(_restStoryId, stories);
   }
 
   void _watch(String? familyId) {
@@ -234,6 +240,12 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   void _setDensity(FamilyThreadDensity density) {
     if (density == _density) return;
     setState(() {
+      final rested = _restStoryId;
+      if (rested != null) {
+        _focusId = rested;
+        _restStoryId = null;
+        _highlightPreviewId = null;
+      }
       _density = density;
       _announce = true;
     });
@@ -393,7 +405,9 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       key: const Key('time-scrubber'),
       stories: _loading ? const [] : _stories,
       filter: _filter,
-      focusStoryId: _loading ? null : (_scrubId ?? _focusId),
+      focusStoryId: _loading
+          ? null
+          : (_scrubId ?? _highlightPreviewId ?? _focusId),
       vertical: vertical,
       loading: _loading,
       onPreview: _previewScrub,
@@ -424,6 +438,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     final changed = focus.id != null && focus.id != _focusId;
     setState(() {
       _scrubId = null;
+      _highlightPreviewId = null;
+      _restStoryId = null;
       _scrubberJump += 1;
       if (!changed) return;
       _focusId = focus.id;
@@ -513,6 +529,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     setState(() {
       _filter = next;
       _scrubId = null;
+      _highlightPreviewId = null;
     });
   }
 
@@ -537,6 +554,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
         density: _density,
         focusStoryId: _scrubId ?? _focusId,
         onFocusChanged: _focusStory,
+        onHighlightChanged: _previewHighlight,
+        onRestPersist: _persistRest,
         onDensityDelta: _nudgeDensity,
         now: widget.now,
         ringToken: _ringToken,
@@ -566,6 +585,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       _ready = false;
       _filter = ThreadFilter.cleared;
       _scrubId = null;
+      _highlightPreviewId = null;
+      _restStoryId = null;
     });
     _load();
   }
@@ -602,12 +623,26 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     }
   }
 
+  void _previewHighlight(String storyId) {
+    if (!mounted || storyId == _highlightPreviewId) return;
+    setState(() => _highlightPreviewId = storyId);
+  }
+
+  void _persistRest(String storyId) {
+    final focus = _focusOf(_stories, storyId, null);
+    if (focus.id == null) return;
+    _restStoryId = focus.id;
+    _persist();
+  }
+
   void _focusStory(String? storyId) {
     final focus = _focusOf(_stories, storyId, null);
     if (focus.id == null || focus.id == _focusId) return;
     setState(() {
       _focusId = focus.id;
       _focusStart = focus.start;
+      _highlightPreviewId = null;
+      _restStoryId = null;
     });
     _persist();
   }
@@ -619,7 +654,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
 
   void _persist() {
     final familyId = _familyId;
-    final storyId = _focusId;
+    final storyId = _restStoryId ?? _focusId;
     if (!_member || familyId == null || storyId == null) return;
     unawaited(
       _store.write(

@@ -1,6 +1,6 @@
 # Family Thread (timeline rebuild): UX
 
-**Status: LOCKED rev 1.6 (2026-12-12).** Rev 1.6 is a delta: it records Mugatu's UX rulings of 2026-12-12 at 5:05 PM CT for the B1 curved band (architecture by Gilfoyle at `b8673f9`): how the wave is painted, the nominal row pitches, tall-row stretch and dash spacing, the mode thresholds by density, and the phone spine centre. Nothing else changes. Previous lock: rev 1.5. **Rev 1.5** was a delta: it syncs the expanded Read card rules to Bill's no-height-cap ruling (2026-12-12, 8:00 AM CT, relayed by Erlich; shipped in PR #307, merged 2026-12-12 at 9:32 AM CT at `1c28fc9`), records Mugatu's photo-fan rulings for §7.1, and applies the CQ-277-01/02 doc nits. Nothing else changes. Previous lock: rev 1.4. **Rev 1.4:** Bill approved it as written, including Mugatu's picks on Q3 to Q8, on 2026-11-25 at 5:29 PM CT (relayed by Erlich). The lock before that was rev 1.3 (2026-11-25, 4:57 PM CT). Rev 1.4 is a full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan (relayed by Erlich): the shipped page is to match R1–R8. [§6.1](#61-dial-scrubber-rev-11) (the dial scrubber) is unchanged from rev 1.3 except for cross-links. The copy strings it adds (FT-38 to FT-40) go to Jared for his stamp. History: rev 1.0 was approved by Bill as written on 2026-11-22 at 6:33 AM CT. Rev 1.1 to 1.3 are lane 2 deltas to the time scrubber only, from Bill's 4:50 PM CT ask via Erlich: "the scrubber should look like this, and it should move smoothly like a dial." Written by Mugatu (UXD) from the approved milestone scope rev 4, Bill's density decisions (6:14 PM CT), mockups R1–R8 and the draft PR #249 learnings. The doc then goes to Gilfoyle (SAD) and Big Head (impl spec).
+**Status: LOCKED rev 1.7 (2026-12-21).** Rev 1.7 is a delta: it records Bill-approved free-scroll (SAD Rev 1.13). Scrolling no longer snaps on release. A paint-only highlight tracks the nearest matching beat, rest-persist and the polite announcement fire 150ms after scroll rests, and the dial chip previews that highlight over 200ms. Intentional jumps are unchanged. Slice B adds in-place tap expand. Previous lock: rev 1.6. **Rev 1.6** is a delta: it records Mugatu's UX rulings of 2026-12-12 at 5:05 PM CT for the B1 curved band (architecture by Gilfoyle at `b8673f9`): how the wave is painted, the nominal row pitches, tall-row stretch and dash spacing, the mode thresholds by density, and the phone spine centre. Nothing else changes. Previous lock: rev 1.5. **Rev 1.5** was a delta: it syncs the expanded Read card rules to Bill's no-height-cap ruling (2026-12-12, 8:00 AM CT, relayed by Erlich; shipped in PR #307, merged 2026-12-12 at 9:32 AM CT at `1c28fc9`), records Mugatu's photo-fan rulings for §7.1, and applies the CQ-277-01/02 doc nits. Nothing else changes. Previous lock: rev 1.4. **Rev 1.4:** Bill approved it as written, including Mugatu's picks on Q3 to Q8, on 2026-11-25 at 5:29 PM CT (relayed by Erlich). The lock before that was rev 1.3 (2026-11-25, 4:57 PM CT). Rev 1.4 is a full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan (relayed by Erlich): the shipped page is to match R1–R8. [§6.1](#61-dial-scrubber-rev-11) (the dial scrubber) is unchanged from rev 1.3 except for cross-links. The copy strings it adds (FT-38 to FT-40) go to Jared for his stamp. History: rev 1.0 was approved by Bill as written on 2026-11-22 at 6:33 AM CT. Rev 1.1 to 1.3 are lane 2 deltas to the time scrubber only, from Bill's 4:50 PM CT ask via Erlich: "the scrubber should look like this, and it should move smoothly like a dial." Written by Mugatu (UXD) from the approved milestone scope rev 4, Bill's density decisions (6:14 PM CT), mockups R1–R8 and the draft PR #249 learnings. The doc then goes to Gilfoyle (SAD) and Big Head (impl spec).
 
 - **Scope source:** PRD, section **"Family Thread — milestone scope"**, rev 4, APPROVED 2026-11-21 8:31 PM CT by Bill and stamped by Jared: https://app.notion.com/p/3e0c4bcef238813e843af14d12c9a4b2. It supersedes the "Timeline page concepts — scope note" rev 1.
 - **Stitch:** project `13933817203770823979`, screens R1–R8. See [Stitch screens](#stitch-screens) and [Stitch cleanup](#stitch-cleanup-rev-14). The contact sheet is committed at [`docs/ux/assets/family-thread/R1-R8-contact.jpg`](assets/family-thread/R1-R8-contact.jpg).
@@ -168,7 +168,7 @@ Adopts the year chips on the band from R2, R3 and R6. New in rev 1.4.
 | Connector | a 1px horizontal line from the chip's edge to the medallion or card edge at the chip's height. **albumPillBorder** for unfocused beats, **albumTerracotta** for the focused beat. Not drawn for the Read alternating expanded card (the chip sits above it). |
 | Overview node | 12 circle on the spine: fill **albumPillFill**, 1.5px **albumInkFaint** outline. Focused: 12 filled **albumTerracotta**, no outline. Non-matching decade: the rev 1.0 hollow dot ([§8](#8-filters-190-rules-248-panel)). |
 | Text size | at 200% text the chip grows with its label. It never truncates or wraps. |
-| Change of focus | the chip colours swap when focus settles ([§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14)). With reduced motion it's a cut; otherwise a 150ms colour cross-fade. |
+| Change of focus | the chip colours swap when focus settles ([§4.1](#41-free-scroll-highlight-and-focus-with-variable-row-heights-rev-17)). With reduced motion it's a cut; otherwise a 150ms colour cross-fade. |
 
 - **Not a separate control.** A chip is part of its beat's tap area. Tapping it does what tapping the beat does ([§5](#5-anchored-drill-down-and-back)). It adds no tab stop and needs no target of its own.
 - **Screen readers don't hear the chip.** It's excluded from semantics because every beat label already starts with the year (FT-31, FT-33). The year is read once.
@@ -178,7 +178,7 @@ Adopts the year chips on the band from R2, R3 and R6. New in rev 1.4.
 
 ### 2.4 Rows, cards and variable heights (rev 1.4)
 
-Adopts the Stitch card sizes from R2, R3, R5 and R6. **Rows no longer share one fixed height.** Each row is as tall as its content, and the focused row is much taller than the others. This replaces impl spec P1c's fixed row heights (64 / 112 / 124pt), which forced the focused card into a sideways layout. **Big Head will restamp the impl spec to drop the fixed item extent after Bill approves this rev.** Snapping and centring with variable heights are defined in [§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14).
+Adopts the Stitch card sizes from R2, R3, R5 and R6. **Rows no longer share one fixed height.** Each row is as tall as its content, and the focused row is much taller than the others. This replaces impl spec P1c's fixed row heights (64 / 112 / 124pt), which forced the focused card into a sideways layout. **Big Head will restamp the impl spec to drop the fixed item extent after Bill approves this rev.** Snapping and centring with variable heights are defined in [§4.1](#41-free-scroll-highlight-and-focus-with-variable-row-heights-rev-17).
 
 **Columns** (cards and medallions don't follow the wave):
 - **Alternating mode:** content sits beside the band's 76-wide space with a 24 gap, so each side's content starts 62 from the thread area's centre line. The **side column** is (thread area width − 76) ÷ 2 − 24 − 16 (the 16 is the outer margin). At 1280 with the sidebar open, the thread area is 944 and the side column is 394. At the 720 minimum in Overview and Browse it's 282. Beats alternate sides, oldest on the left.
@@ -287,38 +287,40 @@ The scope sets three fixed stops with nothing in between. The page is one screen
 
 ## 4. Focus, scroll and fade
 
-- Scrolling or swiping moves along the thread. When scrolling stops, the nearest *matching* beat **snaps** to the focus line (200ms ease-out, instant with reduced motion) and becomes focused. Snap never fights a drag that's still in progress.
-- Screen readers hear a polite announcement when focus settles: "Focused 1996, The new tractor". In Overview it's "Focused 1990s, 3 stories".
-- **Fade by distance** applies to **images only**: photos, medallion art and mosaics. Opacity is 100% at the focused beat, 60% one beat away, and 30% two or more away.
+- **Rev 1.7:** scrolling or swiping moves freely along the thread in Browse, Read and Overview. Release does **not** snap. The scroll offset stays where the gesture left it.
+- While the thread moves, a **paint-only highlight** follows the nearest *matching* beat to the viewport midpoint, clamped at the top and bottom scroll edges. The highlight is the terracotta year chip (`#8B5E4B` / albumWhite), a 1px terracotta connector, image fade, ring distance, and the Overview decade highlight. It never changes row height. The expanded card stays on the story that was expanded by a tap or an intentional jump.
+- 150ms after scroll rests, the highlighted story is persisted and screen readers hear a polite announcement: "Focused 1996, The new tractor". In Overview it's "Focused 1990s, 3 stories". Rest does not move the scroll offset.
+- The dial chip previews the highlight decade over 200ms during free-scroll and does not persist mid-scroll.
+- **Fade by distance** applies to **images only**: photos, medallion art and mosaics. Opacity is 100% at the highlighted beat, 60% one beat away, and 30% two or more away.
   - **Text never fades below albumInkDim.** Titles and labels of the focused beat and its neighbours use albumInk. Beats two or more away use albumInkDim (5.6:1 on parchment). This replaces the concept's fade-everything, which failed contrast.
   - With reduced motion on, there's no fade at all: every image shows at 100%.
 
-### 4.1 Snap and focus with variable row heights (rev 1.4)
+### 4.1 Free-scroll, highlight and focus with variable row heights (rev 1.7)
 
-Rows now have different heights, and the focused row is the tallest ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). These rules keep snapping, centring and the anchoring rule in [§3](#3-density-model) working.
+Rows now have different heights, and the expanded row is the tallest ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). These rules keep free-scroll, highlight, centring of intentional jumps, and the anchoring rule in [§3](#3-density-model) working.
 
-1. **Focus line:** unchanged. It's the vertical centre of the thread area. A settled focused row has its centre on the focus line, except an expanded Read card that is taller than the thread area, which aligns its top so the focus ring's top edge stays visible (rev 1.5, [§2.4](#24-rows-cards-and-variable-heights-rev-14)).
-2. **Sizes freeze while the thread moves.** During a drag, a fling, a scrubber drag or glide, or a keyboard or jump scroll, no row changes height. The row that was focused stays expanded as you scroll past it. That way the content under your finger never jumps.
-3. **Picking the beat when scrolling stops:** if the focus line is inside the expanded row, that beat stays focused and re-centres. Otherwise the matching beat whose row centre is nearest the focus line is picked, using the row positions on screen at that moment.
-4. **Settle:** the picked row snaps to the focus line. If focus changed, the old row collapses and the new row expands **in the same 200ms ease-out**. The new focused row is **pinned**: its centre ends exactly on the focus line, rows above it move up and rows below it move down. Nothing moves after that. Reduced motion: one cut to the final layout.
-5. **Jumps to a known beat** (↑/↓, Home/End, scrubber commit, Jump to year, drill-down, density change, Back, and restoring the open state): the layout is worked out with the target row already expanded, and the scroll lands with it centred. There is no visible step where the target is small and then grows. ↑/↓ runs the same 200ms snap, or a cut with reduced motion.
+1. **Focus line:** unchanged. It's the vertical centre of the thread area. An expanded row placed by an intentional jump has its centre on the focus line, except an expanded Read card that is taller than the thread area, which aligns its top so the focus ring's top edge stays visible (rev 1.5, [§2.4](#24-rows-cards-and-variable-heights-rev-14)).
+2. **Sizes freeze while the thread moves.** During a drag, a fling, a scrubber drag or glide, or a keyboard or jump scroll, no row changes height. The row that was expanded stays expanded as you scroll past it. Passive highlight is paint-only.
+3. **Picking the highlight while scrolling:** the matching beat whose row centre is nearest the viewport midpoint is highlighted, using the row positions on screen at that moment, clamped at the top and bottom edges. Non-matching beats are skipped.
+4. **Rest:** 150ms after scrolling stops, persist the highlighted story and announce it. Do not snap, re-centre, expand or collapse. Reduced motion does not change rest: there is still no scroll movement.
+5. **Jumps to a known beat** (↑/↓, Home/End, scrubber commit, Jump to year, drill-down, density change, Back, and restoring the open state): the layout is worked out with the target row already expanded, and the scroll lands with it centred in 200–250ms ease-out. There is no visible step where the target is small and then grows. Reduced motion: a cut.
 6. **Heights are known before they're drawn.** Photo areas reserve their size from the card width and aspect ratio before the image arrives. A photo loading, failing (the quote fills the same area, [§11](#11-loading-empty-error)) or fading never changes a row's height.
-7. **Live updates and corrections:** when a story is added or removed, or the height of an off-screen row turns out different from what was assumed, the focused row stays pinned on the focus line and the change happens off screen or below it.
-8. **Fade by distance** still counts beats, not points ([§4](#4-focus-scroll-and-fade)).
-9. **Snap never fights a drag** (unchanged), and no row grows or shrinks under a finger that's still down.
+7. **Live updates and corrections:** when a story is added or removed, or the height of an off-screen row turns out different from what was assumed, the expanded row stays pinned on the focus line and the change happens off screen or below it.
+8. **Fade by distance** still counts beats, not points, from the highlight ([§4](#4-focus-scroll-and-fade)).
+9. **Free-scroll never fights a drag**, and no row grows or shrinks under a finger that's still down.
 
-**Visual check (§4.1):** a screen recording at 1280 Browse, next to **R2** as the end state. Scroll from 1989 to 1996 and let go. The 1996 card must end centred and upright like R2, and the 1989 row must collapse back to a medallion row. There's no jump while dragging. With reduced motion on, the change must be a single cut. Run the same check at 390 Read against **R6**.
+**Visual check (§4.1):** a screen recording at 1280 Browse, next to **R2**. Scroll from 1989 to 1996 and let go. The thread stays where it stopped. The 1996 chip turns terracotta and the 1989 expanded card stays expanded until a tap or jump. There's no jump while dragging. Run the same check at 390 Read against **R6**.
 
 ## 5. Anchored drill-down and Back
 
 | You tap | At | Result |
 |---|---|---|
 | a decade mosaic, or the focused decade's "Browse the {decade}s →" link (rev 1.4) | Overview | Browse, anchored on that decade. The focus story is unchanged if it's in that decade, otherwise the decade's oldest story. |
-| an unfocused year medallion | Browse | It snaps to focus and its card opens. Density doesn't change. |
+| an unfocused year medallion | Browse | Slice A keeps today's centre-and-open. Slice B expands that year in place and holds the tapped row's top. Density doesn't change. |
 | the **focused** year medallion | Browse | Read, anchored on the card's story |
 | the year card's "{k} more in {year}" | Browse | Read, anchored on that year's first story after the card's story |
 | a story card or **Open story** | Browse / Read | the full story at `/stories/:id`, as today |
-| an unfocused compact card | Read | It snaps to focus and expands ([§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14)). |
+| an unfocused compact card | Read | Slice A keeps today's centre-and-expand. Slice B expands in place over 200ms (cut under reduced motion) and holds the tapped row's top ([§4.1](#41-free-scroll-highlight-and-focus-with-variable-row-heights-rev-17)). |
 | the focused, expanded card | Read | the full story |
 
 - **Back** from the full story returns to Family Thread at **the same density and focus story, with the same filters, search text and scroll position**. The card you left gets the stitch ring again ([§18](#18-delight-pass)). Back is session navigation, so filters survive it. Filters are *not* restored when you open the screen fresh ([§9](#9-open-state-a5)).
@@ -508,7 +510,7 @@ Adopts the print sizes from R3, R6 and R7. The rev 1.0 rules in 7a–7d (crop, r
 
 This section describes behaviour only. The storage mechanism is Gilfoyle's call.
 
-- **What's remembered**, **per family, on this device:** the last **density** and the **focus story**. It's saved whenever focus settles or density changes, so a crash or kill loses at most the last settle.
+- **What's remembered**, **per family, on this device:** the last **density** and the **focus story**. It's saved 150ms after free-scroll rests, on an intentional jump, or when density changes, so a crash or kill loses at most the last rest.
 - **On open:** restore the density, then centre the focus story.
   - **The story is gone** (unpublished, deleted or no longer visible): open at the same density on the **nearest story in time**. When two are equally near, the newer one wins.
   - **Nothing saved** (first visit, new device, a family never opened here, or storage unavailable such as private browsing): open at **Browse**, centred on the **newest published story**.
@@ -522,7 +524,7 @@ This section describes behaviour only. The storage mechanism is Gilfoyle's call.
 
 | Input | Effect |
 |---|---|
-| Scroll wheel, trackpad two-finger scroll, touch swipe | moves along the thread, then snaps |
+| Scroll wheel, trackpad two-finger scroll, touch swipe | moves freely along the thread; highlight follows; rest-persist after 150ms |
 | **Density control** (segmented radio group) | sets the stop |
 | **Pinch** (iOS touch, web touch, trackpad pinch) | one stop per gesture: pinch in → coarser, pinch out → finer |
 | **Ctrl/⌘ + wheel** (web) | **One density step per gesture, and it does NOT scroll** (see below) |
@@ -547,20 +549,24 @@ This section describes behaviour only. The storage mechanism is Gilfoyle's call.
 - **Loading:** the toolbar and scrubber frame render, with the density pill in its disabled look ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)). The thread band (the wave and solid spine) shows 5 skeleton beats: albumPaleRose circles and lines, with no shimmer when reduced motion is on. Screen readers hear "Loading stories". The density control is disabled until the thread is ready.
 - **Empty family** (0 published stories): reuse the current `/timeline` empty state, copy and action **verbatim**. No new copy. The scrubber, density control and Filters are hidden.
 - **Load error:** the existing sentence **"Couldn't load stories."** + **Retry**, centred where the thread would be. There's no automatic retry.
-- **A photo fails to load:** that card falls back to the no-photo quote card ([§7c](#7-photo-cards-and-medallions)), and a medallion falls back to the initial. No error toast. Rev 1.4: the quote fills the photo's reserved area, so the row's height doesn't change ([§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14)).
+- **A photo fails to load:** that card falls back to the no-photo quote card ([§7c](#7-photo-cards-and-medallions)), and a medallion falls back to the initial. No error toast. Rev 1.4: the quote fills the photo's reserved area, so the row's height doesn't change ([§4.1](#41-free-scroll-highlight-and-focus-with-variable-row-heights-rev-17)).
 
 ## 12. Motion (and reduced motion)
 
 | Motion | Default | Reduced motion |
 |---|---|---|
-| Snap to focus line | 200ms ease-out | instant |
+| Intentional jump to focus line (rev 1.7) | 200–250ms ease-out | instant |
+| Paint-only highlight (rev 1.7) | chip and connector cross-fade 150ms | cut |
+| Rest persist and announce (rev 1.7) | 150ms after scroll rests; no scroll move | same |
+| Dial chip preview of thread highlight (rev 1.7) | 200ms | cut |
 | Density rebuild | new beats fade in over 150ms (opacity only) | instant swap |
 | Fade by distance | 100 / 60 / 30% on images | none, all at 100% |
 | Stitch ring on focus | draws once over 400ms, then stays still | static ring, no animation |
 | Scrubber tap jump | 250ms scroll | cut, no animation |
 | Scrubber chip on tap / key step (rev 1.1) | 250ms easeInOutCubic, in sync with the thread | cut |
 | Scrubber release glide (rev 1.1) | easeOutCubic, 250ms + 25ms per decade, max 450ms, no overshoot | none: instant snap to nearest decade |
-| Row expand / collapse on settle (rev 1.4) | 200ms ease-out, in the same motion as the snap, with the focused row pinned | cut |
+| Row expand / collapse on intentional jump (rev 1.4) | 200ms ease-out, with the focused row pinned | cut |
+| Slice B in-place tap expand | 200ms height-only settle; tapped row top held | cut |
 | Density pill selected fill (rev 1.4) | slides 150ms ease-out | cut |
 | Year chip focus colours (rev 1.4) | 150ms cross-fade | cut |
 | Drawer | platform sheet motion | no slide; appears in place |
@@ -776,7 +782,7 @@ These are not UX decisions. Each one is a UX requirement whose mechanism Gilfoyl
 - **Performance:** smooth snapping and centring for large families (L10).
 - **Live updates:** keep the same live-update behaviour as the current `/timeline`. No new UX is required either way.
 - **Stories with no recorded year:** not expected for published stories. Confirm against the data model rather than designing for it.
-- **Rev 1.4, variable row heights (Big Head, then Gilfoyle):** after Bill approves rev 1.4, Big Head restamps impl spec P1c to drop the fixed item extent (64 / 112 / 124pt) and its sideways card layout. The UX requirements are in [§2.4](#24-rows-cards-and-variable-heights-rev-14) and [§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14): sizes frozen while the thread moves, the pinned focused row on settle, the target already expanded on jumps, photo areas reserving their size before the image arrives, and no jump when an off-screen height estimate is corrected. How heights are measured, estimated and cached, and how the list keeps its anchor, is Gilfoyle's call. The L10 smoothness bar for families with hundreds of stories still applies.
+- **Rev 1.4, variable row heights (Big Head, then Gilfoyle):** after Bill approves rev 1.4, Big Head restamps impl spec P1c to drop the fixed item extent (64 / 112 / 124pt) and its sideways card layout. The UX requirements are in [§2.4](#24-rows-cards-and-variable-heights-rev-14) and [§4.1](#41-free-scroll-highlight-and-focus-with-variable-row-heights-rev-17): sizes frozen while the thread moves, the pinned focused row on settle, the target already expanded on jumps, photo areas reserving their size before the image arrives, and no jump when an off-screen height estimate is corrected. How heights are measured, estimated and cached, and how the list keeps its anchor, is Gilfoyle's call. The L10 smoothness bar for families with hundreds of stories still applies.
 - **Rev 1.4, wave band painting:** the sage band and solid terracotta spine follow the same centre-line path for the visible range (plus a margin). Don't rebuild them on every scroll frame. Rev 1.6 (B1, Gilfoyle's `b8673f9`): draw it as per-row slices of one analytic curve over a fixed nominal axis, with each slice stretched to its row's live height and the slices meeting at the row edges ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)). The wave's offset must be a pure function of distance from the oldest beat ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)), so a row inserted far away doesn't reshape the band on screen. There are no shadows, blurs or transparency layers, so no offscreen compositing is needed.
 - **Rev 1.4, density pill:** the build can use a custom widget or a themed platform segmented control, but it must have no check mark, no Material grey or tonal fill and no ripple that leaves a grey wash. Semantics stay one radio group with three radios (FT-02 to FT-05).
 - **Rev 1.4, Filters pill:** exposes button semantics with an expanded or collapsed state tied to the sidebar or drawer. Its accessible name contains the visible text "Filters" or "Filters · {k}" (WCAG 2.5.3).
@@ -826,7 +832,7 @@ Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, refere
   - No other sections changed. No new token, and Stitch R1–R8 are unchanged.
 - **rev 1.5 LOCKED (2026-12-12):** delta to sync the doc with Bill's ruling of 2026-12-12 at 8:00 AM CT (relayed by Erlich), shipped in PR #307 (merged 2026-12-12 at 9:32 AM CT at `1c28fc9`).
   - [§2.4](#24-rows-cards-and-variable-heights-rev-14): the expanded Read card **Height cap** bullet is replaced by **No height cap**. The card has no height cap at any thread width; the row grows to its natural height and the thread scrolls. The photo is capped at 45% of the thread area height ([§7.1](#71-full-size-photos-rev-14)). The min-160 photo shrink, the 2-line excerpt fallback and the pin-24 step are removed. A card taller than the thread area aligns its top so the focus ring's top edge stays visible. Added the quote-card intrinsic-height rule and the padded tap target (≥ 44 real hit area). The expanded card width cell now states the #307 placement: centred at a thread area of 944 or wider; 720–943 uses the single-side full column, 72 from the spine side and 16 from the edge. The §2.4 phone visual check notes the taller-than-thread case.
-  - [§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14) item 1: the "taller than the thread area minus 48, top-aligns 24 below" exception is replaced by the top-align rule above.
+  - [§4.1](#41-free-scroll-highlight-and-focus-with-variable-row-heights-rev-17) item 1: the "taller than the thread area minus 48, top-aligns 24 below" exception is replaced by the top-align rule above.
   - [§7.1](#71-full-size-photos-rev-14): Mugatu's rulings on the PR #315 spec tensions. (1) The fan keeps 4:3; at the W = 200 floor the front print is 200×150, with no separate 160-tall minimum. (2) The back-print rule is "at least 8 visible on two edges", and the offset is tuned to meet it; 6 is the mat width. (3) The available content width beats the floor: in a narrower column the fan scales below W = 200 to fit, keeps 4:3, and never overflows or clips. Added the quote-card intrinsic-height note.
   - Doc nits from PR #277: CQ-277-01, the contact sheet in the status block is now a real relative link (`assets/family-thread/R1-R8-contact.jpg`). CQ-277-02, the box-local `/workspace/...` paths (Sources, §6.1, Stitch screens, Stitch cleanup) are labelled as box-only, not in the repo.
   - **Fixed by #315 (full-size fan):** before #315, the PhotoFan was undersized (about 127×83 against §7.1's 400×300) and left-aligned. This predates #307.
@@ -834,7 +840,7 @@ Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, refere
 - **rev 1.4 LOCKED (2026-11-25, 5:31 PM CT):** Bill approved rev 1.4 as written at 5:29 PM CT, via Erlich. Q3 to Q8 are closed as (a). Only the status lines and §20 changed.
 - **rev 1.4 DRAFT (2026-11-25, 5:30 PM CT), awaiting Bill's approval. Baseline: locked rev 1.3.** A full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan, relayed by Erlich, so the shipped page matches R1–R8. It closes Erlich's seven gaps:
   1. The wavy band with a solid spine ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)).
-  2. Stitch-size cards with variable row heights, and the snap and centring rules for them ([§2.4](#24-rows-cards-and-variable-heights-rev-14), [§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14)). Big Head restamps P1c after approval.
+  2. Stitch-size cards with variable row heights, and the snap and centring rules for them ([§2.4](#24-rows-cards-and-variable-heights-rev-14), [§4.1](#41-free-scroll-highlight-and-focus-with-variable-row-heights-rev-17)). Big Head restamps P1c after approval.
   3. The full-size photo fan ([§7.1](#71-full-size-photos-rev-14)).
   4. The segmented density pill with radio semantics, and 5. the Filters pill with the tune icon and an active state ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)).
   6. Year chips on the band ([§2.3](#23-year-chips-and-beat-nodes-rev-14)).

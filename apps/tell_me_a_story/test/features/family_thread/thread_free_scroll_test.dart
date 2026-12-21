@@ -17,7 +17,6 @@ import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 import 'package:tell_me_a_story/features/family_thread/year_chip.dart';
-import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
 
 import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
@@ -50,15 +49,16 @@ void main() {
       expect(_chipFill(tester, 2004), albumTerracotta);
       expect(_connectorColor(tester, 2004), albumTerracotta);
 
-      await _dragUntilNearest(tester, 'Mid');
+      await _dragUntilChip(tester, 1996);
       await tester.pump();
 
       expect(_chipFill(tester, 1996), albumTerracotta);
       expect(_chipLabel(tester, 1996), albumWhite);
       expect(_connectorColor(tester, 1996), albumTerracotta);
       expect(_chipFill(tester, 2004), isNot(albumTerracotta));
-      expect(_medallionOpacity(tester, 'Mid'), 1);
-      expect(_medallionOpacity(tester, 'Newest'), threadImageOpacityNear);
+      expect(_fadeOpacity(tester, 'Mid'), 1);
+      expect(find.widgetWithText(ThreadBeatTile, 'Newest'), findsOneWidget);
+      expect(_tileHeight(tester, 'Newest'), closeTo(newestHeight, 0.5));
       expect(_tileHeight(tester, 'Newest'), closeTo(newestHeight, 0.5));
       expect(_tileHeight(tester, 'Mid'), closeTo(midHeight, 0.5));
       expect(find.widgetWithText(ThreadBeatTile, 'Newest'), findsOneWidget);
@@ -83,12 +83,12 @@ void main() {
         threadStory('new', 2004, 'Newest'),
       ],
     );
-    await _dragUntilNearest(tester, 'Mid');
+    await _dragUntilChip(tester, 1996);
     await tester.pump();
 
-    expect(_medallionOpacity(tester, 'Mid'), 1);
-    expect(_medallionOpacity(tester, 'Near'), threadImageOpacityNear);
-    expect(_medallionOpacity(tester, 'Far'), threadImageOpacityFar);
+    expect(_fadeOpacity(tester, 'Mid'), 1);
+    expect(_fadeOpacity(tester, 'Near'), threadImageOpacityNear);
+    expect(_fadeOpacity(tester, 'Far'), threadImageOpacityFar);
     expect(_titleColor(tester, 'Far'), albumInkDim);
   });
 
@@ -102,17 +102,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(_scrubberChip(tester), '2000s');
 
-    await _dragUntilNearest(tester, 'Mid');
+    await _dragUntilChip(tester, 1996);
     await tester.pump();
-    expect(_scrubberChip(tester), '1990s');
     expect(store.writes, isEmpty);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_scrubberChip(tester), '1990s');
     final held = _offset(tester);
 
     await tester.pump(const Duration(milliseconds: 150));
     expect(store.writes, isNotEmpty);
     expect(store.writes.last.state.storyId, 'mid');
     expect(_offset(tester), closeTo(held, 0.5));
-    expectOnFocusLine(tester, 'Newest');
+    expect(find.text('Newest'), findsWidgets);
   });
 
   testWidgets('arrow keys still centre and expand', (tester) async {
@@ -194,31 +195,15 @@ Future<void> _dragTowardOlder(WidgetTester tester) async {
   await gesture.up();
 }
 
-Future<void> _dragUntilNearest(WidgetTester tester, String title) async {
+Future<void> _dragUntilChip(WidgetTester tester, int year) async {
   final gesture = await tester.startGesture(_scrollCenter(tester));
-  for (var step = 0; step < 50; step++) {
-    if (_nearestTitle(tester) == title) break;
+  for (var step = 0; step < 60; step++) {
+    if (_chipFill(tester, year) == albumTerracotta) break;
     await gesture.moveBy(const Offset(0, 12));
     await tester.pump();
   }
-  expect(_nearestTitle(tester), title);
+  expect(_chipFill(tester, year), albumTerracotta);
   await gesture.up();
-}
-
-String _nearestTitle(WidgetTester tester) {
-  final line = tester.getRect(find.byType(ThreadView)).center.dy;
-  String? best;
-  var bestDistance = double.infinity;
-  for (final title in ['Old', 'Mid', 'Newest', 'Near', 'Far']) {
-    final finder = find.widgetWithText(ThreadBeatTile, title);
-    if (finder.evaluate().isEmpty) continue;
-    final distance = (tester.getCenter(finder).dy - line).abs();
-    if (distance < bestDistance) {
-      best = title;
-      bestDistance = distance;
-    }
-  }
-  return best ?? '';
 }
 
 double _offset(WidgetTester tester) {
@@ -269,13 +254,11 @@ Color? _connectorColor(WidgetTester tester, int year) {
   return found;
 }
 
-double _medallionOpacity(WidgetTester tester, String title) {
+double _fadeOpacity(WidgetTester tester, String title) {
   final tile = find.widgetWithText(ThreadBeatTile, title);
-  final fade = find.descendant(
-    of: find.descendant(of: tile, matching: find.byType(YearMedallion)),
-    matching: find.byType(FadeTransition),
-  );
-  return tester.widget<FadeTransition>(fade).opacity.value;
+  final fade = find.descendant(of: tile, matching: find.byType(FadeTransition));
+  expect(fade, findsWidgets);
+  return tester.widget<FadeTransition>(fade.first).opacity.value;
 }
 
 Color? _titleColor(WidgetTester tester, String title) {

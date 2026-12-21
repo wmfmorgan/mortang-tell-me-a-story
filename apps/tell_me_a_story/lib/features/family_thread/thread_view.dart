@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -65,6 +67,8 @@ class ThreadView extends StatefulWidget {
     this.density = FamilyThreadDensity.browse,
     this.focusStoryId,
     this.onFocusChanged,
+    this.onHighlightChanged,
+    this.onRestPersist,
     this.onDensityDelta,
     this.onBeat,
     this.onCard,
@@ -89,8 +93,14 @@ class ThreadView extends StatefulWidget {
   /// Story to keep on the focus line. Null centres the newest story.
   final String? focusStoryId;
 
-  /// Reports the story on the focus line when a scroll ends.
+  /// Reports the story after an intentional jump or tap.
   final ValueChanged<String>? onFocusChanged;
+
+  /// Reports the paint-only highlight while the thread is free-scrolling.
+  final ValueChanged<String>? onHighlightChanged;
+
+  /// Reports the highlighted story 150ms after scroll rests, without moving it.
+  final ValueChanged<String>? onRestPersist;
 
   final ValueChanged<int>? onDensityDelta;
   final void Function(ThreadBeat beat, {required bool focused})? onBeat;
@@ -129,6 +139,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   String? _announcement;
   var _anchorIndex = 0;
   var _focusIndex = 0;
+  var _highlightIndex = 0;
+  Timer? _restTimer;
   var _centreGeneration = 0;
   var _centreDeltas = true;
   double? _laidWidth;
@@ -137,7 +149,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
   var _userMoved = false;
   var _revealing = false;
   var _livePin = false;
-  var _snapWhenPinReleases = false;
   final _pointers = <int>{};
   Map<String, int>? _pinnedSide;
   late List<int> _sideRanks;
@@ -207,6 +218,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _restTimer?.cancel();
     _fade.dispose();
     _settle.dispose();
     _scroll.dispose();
@@ -240,6 +252,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (_beats.isEmpty) {
       _anchorIndex = 0;
       _focusIndex = 0;
+      _highlightIndex = 0;
       _livePin = false;
       _pinnedSide = null;
       return;
@@ -252,11 +265,15 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       _pinnedSide = kept == null ? pinnedSides : {...pinnedSides, ...kept};
       _focusIndex = _beatIndex(heldFocus);
       _anchorIndex = _beatIndex(heldAnchor);
+      _highlightIndex = _focusIndex;
       return;
     }
     _livePin = false;
     _pinnedSide = null;
-    if (_tryScrubberJump(jumpChanged, focusChanged)) return;
+    if (_tryScrubberJump(jumpChanged, focusChanged)) {
+      _highlightIndex = _focusIndex;
+      return;
+    }
     _settleCurve = Curves.easeOut;
     if (storiesChanged || jump) {
       _reanchor(target: _beats[_indexOfFocus()]);
@@ -276,6 +293,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (row == null) return false;
     _armSettle(_focusIndex, target);
     _focusIndex = target;
+    _highlightIndex = target;
     _runSettle(duration: _scrubberJumpDuration, curve: Curves.easeInOutCubic);
     _drive ??= _measureDrive();
     return true;
@@ -327,11 +345,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       _pinnedSide = null;
       _reanchor(target: _beats[_indexOfFocus()]);
     });
-    if (!_snapWhenPinReleases) return true;
-    _snapWhenPinReleases = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _snapAfterFrame();
-    });
     return true;
   }
 
@@ -339,11 +352,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _releaseLivePin();
     });
-  }
-
-  void _releaseHeldPinThenSnap() {
-    _snapWhenPinReleases = true;
-    _releaseHeldPin();
   }
 
   bool _filterDropped(String? previousFocus) {
@@ -398,6 +406,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     final landed = index < 0 ? _indexOfFocus() : index;
     _anchorIndex = landed;
     _focusIndex = landed;
+    _highlightIndex = landed;
     _centreGeneration += 1;
     _revealToken += 1;
     _userMoved = false;
@@ -692,6 +701,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       setState(() {
         _focusId = id;
         _focusIndex = landed;
+        _highlightIndex = landed;
         if (changed) _announcement = _settledLabel();
       });
       if (changed) {
@@ -796,13 +806,23 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (keys.isControlPressed || keys.isMetaPressed) return;
     _stopSettleForDrag();
     _userMoved = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncHighlight();
+      if (_userMoved && _atRest) _armRest();
+    });
   }
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0) return false;
     final drag = _pointerDrag(notification);
-    if (drag && notification is ScrollStartNotification) {
-      _stopSettleForDrag();
+    if (notification is ScrollStartNotification) {
+      _cancelRest();
+      if (drag) _stopSettleForDrag();
+    }
+    if (notification is ScrollUpdateNotification) {
+      _cancelRest();
+      _syncHighlight();
     }
     if (_revealing) {
       if (notification is ScrollEndNotification) _endReveal();
@@ -818,69 +838,67 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (notification is ScrollEndNotification &&
         _livePin &&
         !_settle.isAnimating) {
-      if (_userMoved || _snapWhenPinReleases) {
-        _releaseHeldPinThenSnap();
-      } else {
-        _releaseHeldPin();
+      _releaseHeldPin();
+      _syncHighlight();
+      if (_userMoved) _armRest();
+      return false;
+    }
+    if (notification is ScrollEndNotification) {
+      _syncHighlight();
+      if (_userMoved) {
+        _userMoved = false;
+        _armRest();
       }
-      return false;
     }
-    if (scrolling || notification is! ScrollEndNotification || !_userMoved) {
-      return false;
-    }
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _snapAfterFrame());
-      return false;
-    }
-    _userMoved = false;
-    _snapToNearest();
     return false;
   }
 
-  void _snapAfterFrame() {
-    if (!mounted || !_scroll.hasClients) return;
-    _userMoved = false;
-    _snapToNearest();
+  void _cancelRest() {
+    _restTimer?.cancel();
+    _restTimer = null;
   }
 
-  void _snapToNearest() {
+  void _armRest() {
+    _cancelRest();
+    _restTimer = Timer(const Duration(milliseconds: 150), _commitRest);
+  }
+
+  void _commitRest() {
+    _restTimer = null;
+    if (!mounted || _beats.isEmpty) return;
+    if (_scroll.hasClients && _scroll.position.isScrollingNotifier.value) {
+      return;
+    }
+    final beatIndex = _highlightIndex;
+    if (beatIndex < 0 || beatIndex >= _beats.length) return;
+    final id = ThreadFocus.representative(
+      _beats[beatIndex],
+      previousFocusId: _focusId,
+      filter: widget.filter,
+    ).id;
+    setState(() => _announcement = _highlightLabel());
+    widget.onRestPersist?.call(id);
+  }
+
+  void _syncHighlight() {
+    if (!mounted || _beats.isEmpty) return;
     final view = context.findRenderObject();
     if (view is! RenderBox || !view.hasSize) return;
     final rowIndex = nearestOnScreen(
       built: _centers(view),
       focusLineY: view.size.height / 2,
       eligible: _rows.eligible,
-      held: _heldFocus(view),
     );
     if (rowIndex < 0) return;
-    final rowContext = _built[rowIndex];
-    if (rowContext == null || !rowContext.mounted) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _reanchorOnSnap(rowIndex);
-      return;
-    }
-    final moved = _onSettled(rowIndex);
-    if (moved) return;
-    _resumeSettle();
-    _revealOnce(rowContext);
-  }
-
-  ({int index, double top, double bottom})? _heldFocus(RenderBox view) {
-    final index = _rows.rowOfBeat(_focusIndex);
-    final rowContext = _built[index];
-    if (rowContext == null || !rowContext.mounted) return null;
-    final box = rowContext.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-    final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
-    return (index: index, top: top, bottom: top + box.size.height);
-  }
-
-  void _reanchorOnSnap(int rowIndex) {
-    _focusBeat(_beatIndexAt(rowIndex), reanchor: true);
-  }
-
-  bool _onSettled(int rowIndex) {
-    return _focusBeat(_beatIndexAt(rowIndex), reanchor: false);
+    final beatIndex = _beatIndexAt(rowIndex);
+    if (beatIndex < 0 || beatIndex == _highlightIndex) return;
+    setState(() => _highlightIndex = beatIndex);
+    final id = ThreadFocus.representative(
+      _beats[beatIndex],
+      previousFocusId: _focusId,
+      filter: widget.filter,
+    ).id;
+    widget.onHighlightChanged?.call(id);
   }
 
   int _beatIndexAt(int rowIndex) {
@@ -913,6 +931,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         _reanchor(target: _beats[beatIndex]);
       } else {
         _focusIndex = beatIndex;
+        _highlightIndex = beatIndex;
       }
       if (announce) _announcement = _settledLabel();
     });
@@ -952,8 +971,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return bottom > 0 && top < view.size.height;
   }
 
-  String _settledLabel() {
-    final beat = _beats[_focusIndex];
+  String _settledLabel() => _labelFor(_focusIndex);
+
+  String _highlightLabel() => _labelFor(_highlightIndex);
+
+  String _labelFor(int index) {
+    final beat = _beats[index];
     switch (beat) {
       case DecadeBeat(:final decadeStart, :final stories):
         return FamilyThreadCopy.focusedDecade(decadeStart, stories.length);
@@ -1165,6 +1188,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       centreRead: centreRead,
       contentOnLeft: contentOnLeft,
       focused: beatIndex == _focusIndex,
+      highlighted: beatIndex == _highlightIndex,
       matches: widget.filter.matchesBeat(beat),
       density: widget.density,
       bandRepaint: _bandRepaint,
@@ -1295,24 +1319,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return row;
   }
 
-  void _resumeSettle() {
-    if (_settle.isAnimating || _settle.value >= 1) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _clearSettle();
-      return;
-    }
-    final left = (1 - _settle.value).clamp(0.0, 1.0);
-    final span = _settleCurve == Curves.easeInOutCubic
-        ? _scrubberJumpDuration
-        : _settleDuration;
-    _revealSpan = span * left;
-    if (_revealSpan <= Duration.zero) {
-      _settle.value = 1;
-      return;
-    }
-    _settle.animateTo(1, duration: _revealSpan, curve: _settleCurve);
-  }
-
   void _onSettleDone(AnimationStatus status) {
     if (status != AnimationStatus.completed || !mounted) return;
     final driven = _drive != null;
@@ -1371,6 +1377,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       areaHeight: _threadHeight,
       focusStoryId: _focusId,
       distance: (index - _focusIndex).abs(),
+      highlightDistance: (index - _highlightIndex).abs(),
       ringToken: widget.ringToken,
       filter: widget.filter,
       photos: widget.photos,
@@ -1463,6 +1470,7 @@ class _BeatMarkerLayer extends StatelessWidget {
     required this.centreRead,
     required this.contentOnLeft,
     required this.focused,
+    required this.highlighted,
     required this.matches,
     required this.density,
     required this.bandRepaint,
@@ -1476,6 +1484,7 @@ class _BeatMarkerLayer extends StatelessWidget {
   final bool centreRead;
   final bool contentOnLeft;
   final bool focused;
+  final bool highlighted;
   final bool matches;
   final FamilyThreadDensity density;
   final ThreadBandRepaint bandRepaint;
@@ -1550,7 +1559,7 @@ class _BeatMarkerLayer extends StatelessWidget {
     return Positioned(
       left: span.left,
       top: liveY - 0.5,
-      child: ChipConnector(width: span.width, focused: focused && matches),
+      child: ChipConnector(width: span.width, focused: highlighted && matches),
     );
   }
 
@@ -1576,18 +1585,19 @@ class _BeatMarkerLayer extends StatelessWidget {
         : () => onBeat!(beat, focused: focused);
     return switch (density) {
       FamilyThreadDensity.overview => switch (beat) {
-        DecadeBeat() => matches ? BeatNode(focused: focused, onTap: tap) : null,
+        DecadeBeat() =>
+          matches ? BeatNode(focused: highlighted, onTap: tap) : null,
         YearBeat() || StoryBeat() => null,
       },
       FamilyThreadDensity.browse || FamilyThreadDensity.read => switch (beat) {
         YearBeat(:final year) => YearChip(
           year: year,
-          focused: focused && matches,
+          focused: highlighted && matches,
           onTap: tap,
         ),
         StoryBeat(:final story) => YearChip(
           year: story.publishedStart.year,
-          focused: focused && matches,
+          focused: highlighted && matches,
           onTap: tap,
         ),
         DecadeBeat() => null,

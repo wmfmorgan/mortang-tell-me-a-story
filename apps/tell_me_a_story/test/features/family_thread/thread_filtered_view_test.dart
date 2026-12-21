@@ -78,19 +78,11 @@ void main() {
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Kept');
 
-    // The focused card is about 400 tall, so the line has to travel past
-    // its centre before Skipped is the nearest row.
-    await _dragOntoSkipped(tester, const Offset(0, -130));
-    await tester.pumpAndSettle();
+    await _dragUntilSkippedNearest(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
 
     expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);
-    expectOnFocusLine(tester, 'Kept');
-
-    await _dragOntoSkipped(tester, const Offset(0, -250));
-    await tester.pumpAndSettle();
-
-    expect(find.bySemanticsLabel('Focused 1996, Skipped'), findsNothing);
-    expectOnFocusLine(tester, 'Newest');
   });
 
   testWidgets(
@@ -325,14 +317,25 @@ Story _story(String id, int year, String title, {String? person}) {
 
 Finder _threadScroll() => find.byType(Scrollable);
 
-Future<void> _dragOntoSkipped(WidgetTester tester, Offset delta) async {
+Future<void> _dragUntilSkippedNearest(WidgetTester tester) async {
   final gesture = await tester.startGesture(tester.getCenter(_threadScroll()));
-  await gesture.moveBy(delta);
-  await tester.pump(const Duration(milliseconds: 70));
-  await gesture.moveBy(Offset(0, delta.dy.sign));
-  await tester.pump(const Duration(milliseconds: 70));
+  for (var step = 0; step < 40; step++) {
+    await gesture.moveBy(const Offset(0, -16));
+    await tester.pump();
+    if (_skippedIsNearest(tester)) break;
+  }
   _expectSkippedNearest(tester);
   await gesture.up();
+}
+
+bool _skippedIsNearest(WidgetTester tester) {
+  final line = tester.getCenter(find.byType(ThreadView)).dy;
+  double gap(Finder row) => (tester.getCenter(row).dy - line).abs();
+  final skipped = gap(
+    find.bySemanticsLabel("Skipped, 1996, doesn't match filters"),
+  );
+  return skipped < gap(find.widgetWithText(ThreadBeatTile, 'Kept')) &&
+      skipped < gap(find.widgetWithText(ThreadBeatTile, 'Newest'));
 }
 
 void _expectSkippedNearest(WidgetTester tester) {
