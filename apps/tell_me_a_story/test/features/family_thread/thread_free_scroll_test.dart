@@ -13,6 +13,7 @@ import 'package:tell_me_a_story/features/family_thread/chip_connector.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/jump_to_year_button.dart';
 import 'package:tell_me_a_story/features/family_thread/jump_to_year_dialog.dart';
+import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
@@ -59,15 +60,22 @@ void main() {
       expect(_fadeOpacity(tester, 'Mid'), 1);
       expect(find.widgetWithText(ThreadBeatTile, 'Newest'), findsOneWidget);
       expect(_tileHeight(tester, 'Newest'), closeTo(newestHeight, 0.5));
-      expect(_tileHeight(tester, 'Newest'), closeTo(newestHeight, 0.5));
       expect(_tileHeight(tester, 'Mid'), closeTo(midHeight, 0.5));
-      expect(find.widgetWithText(ThreadBeatTile, 'Newest'), findsOneWidget);
 
       final rested = _offset(tester);
       await tester.pump(const Duration(milliseconds: 150));
       expect(_offset(tester), closeTo(rested, 0.5));
       expect(_tileHeight(tester, 'Newest'), closeTo(newestHeight, 0.5));
       expect(_tileHeight(tester, 'Mid'), closeTo(midHeight, 0.5));
+    },
+  );
+
+  testWidgets(
+    'overview free-scroll paints one stitch ring on a highlighted decade',
+    (tester) async {
+      await _pumpThread(tester, density: FamilyThreadDensity.overview);
+      await _dragUntilOverviewRing(tester, 1990);
+      expect(_overviewDecadeRings(tester, 1990), findsOneWidget);
     },
   );
 
@@ -105,7 +113,9 @@ void main() {
     await _dragUntilChip(tester, 1996);
     await tester.pump();
     expect(store.writes, isEmpty);
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(store.writes, isEmpty);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(_scrubberChip(tester), '1990s');
     final held = _offset(tester);
 
@@ -192,6 +202,28 @@ Future<void> _dragTowardOlder(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 70));
   await gesture.moveBy(const Offset(0, 1));
   await tester.pump(const Duration(milliseconds: 70));
+  await gesture.up();
+}
+
+Finder _overviewDecadeRings(WidgetTester tester, int decadeStart) {
+  final tile = find.ancestor(
+    of: find.text('${decadeStart}s'),
+    matching: find.byType(ThreadBeatTile),
+  );
+  return find.descendant(of: tile, matching: find.byType(StitchRing));
+}
+
+Future<void> _dragUntilOverviewRing(
+  WidgetTester tester,
+  int decadeStart,
+) async {
+  final gesture = await tester.startGesture(_scrollCenter(tester));
+  for (var step = 0; step < 60; step++) {
+    if (tester.any(_overviewDecadeRings(tester, decadeStart))) break;
+    await gesture.moveBy(const Offset(0, 12));
+    await tester.pump();
+  }
+  expect(_overviewDecadeRings(tester, decadeStart), findsOneWidget);
   await gesture.up();
 }
 

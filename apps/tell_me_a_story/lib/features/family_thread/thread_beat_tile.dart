@@ -76,7 +76,7 @@ class ThreadBeatTile extends StatelessWidget {
     final paint = highlightDistance ?? distance;
     final ink = paint >= 2 ? albumInkDim : albumInk;
     final ringOut = _browseFocus || _readFocus ? -threadStitchRingOutset : 0.0;
-    final overviewFocus = distance == 0 && beat is DecadeBeat;
+    final overviewFocus = paint == 0 && beat is DecadeBeat;
     final child = Stack(
       fit: StackFit.loose,
       clipBehavior: Clip.none,
