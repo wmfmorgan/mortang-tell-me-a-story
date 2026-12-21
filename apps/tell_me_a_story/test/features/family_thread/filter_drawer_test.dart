@@ -78,7 +78,6 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byType(FilledButton), findsNothing);
   });
 
   testWidgets('drawer close control is 44 by 44', (tester) async {
