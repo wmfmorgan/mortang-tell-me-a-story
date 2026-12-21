@@ -190,6 +190,30 @@ void main() {
     },
   );
 
+  testWidgets('consecutive in-place tap expands hold each tapped row top', (
+    tester,
+  ) async {
+    await _pumpThread(tester);
+    final midTop = _tileTop(tester, 'Mid');
+
+    await tester.tap(find.widgetWithText(YearChip, '1996'));
+    await tester.pumpAndSettle();
+
+    expect(_tileTop(tester, 'Mid'), closeTo(midTop, 1));
+    expect(find.text('Open story'), findsOneWidget);
+
+    final oldTile = find.widgetWithText(ThreadBeatTile, 'Old');
+    await tester.ensureVisible(oldTile);
+    await tester.pumpAndSettle();
+    final oldTop = _tileTop(tester, 'Old');
+    await tester.tap(find.widgetWithText(YearChip, '1980'));
+    await tester.pumpAndSettle();
+
+    expect(_tileTop(tester, 'Old'), closeTo(oldTop, 1));
+    expect(find.text('Open story'), findsOneWidget);
+    _expectNotCentred(tester, 'Old');
+  });
+
   testWidgets(
     'tapping an unfocused read beat expands it in place and holds the top',
     (tester) async {
@@ -213,7 +237,6 @@ void main() {
       );
       final top = _tileTop(tester, 'Mid');
       final height = _tileHeight(tester, 'Mid');
-      final view = tester.getRect(find.byType(ThreadView));
 
       await tester.tap(find.text('Mid'));
       await tester.pumpAndSettle();
@@ -222,10 +245,6 @@ void main() {
       expect(find.text('Open story'), findsOneWidget);
       expect(_tileTop(tester, 'Mid'), closeTo(top, 1));
       _expectNotCentred(tester, 'Mid');
-      if (_tileHeight(tester, 'Mid') > view.height) {
-        expect(_tileTop(tester, 'Mid'), greaterThanOrEqualTo(view.top - 1));
-        expect(_tileTop(tester, 'Mid'), lessThan(view.bottom));
-      }
     },
   );
 

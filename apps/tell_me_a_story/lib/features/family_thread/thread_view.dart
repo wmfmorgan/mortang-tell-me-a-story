@@ -1339,7 +1339,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       fullT: target.full,
       fullC: collapse?.full,
       holdTop: holdTop,
-      collapseAbove: (_collapsing ?? _focusIndex) < _focusIndex,
     );
   }
 
@@ -1824,7 +1823,6 @@ class _SettleDrive {
     required this.fullT,
     required this.fullC,
     this.holdTop = false,
-    this.collapseAbove = false,
   });
 
   double p0;
@@ -1837,14 +1835,13 @@ class _SettleDrive {
   double fullT;
   double? fullC;
   final bool holdTop;
-  final bool collapseAbove;
 
   double _deltaFor(double fullT, double? fullC) {
     if (holdTop) {
       var delta = dy0;
       final from = fromC;
-      if (collapseAbove && fullC != null && from != null) {
-        delta += fullC - from;
+      if (cBetween && fullC != null && from != null) {
+        delta += sign * (fullC - from);
       }
       if (sign < 0) delta -= fullT - fromT;
       return delta;
