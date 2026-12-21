@@ -1,5 +1,7 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/album_theme.dart';
@@ -267,9 +269,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (row == null) return false;
     _armSettle(_focusIndex, target);
     _focusIndex = target;
-    _settleCurve = Curves.easeInOutCubic;
-    _revealSpan = _scrubberJumpDuration;
-    _runSettle();
+    _runSettle(duration: _scrubberJumpDuration, curve: Curves.easeInOutCubic);
     _drive ??= _measureDrive();
     return true;
   }
@@ -532,6 +532,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         onPointerDown: _pressDown,
         onPointerUp: _pressUp,
         onPointerCancel: _pressCancel,
+        onPointerSignal: _onPointerSignal,
         child: NotificationListener<ScrollNotification>(
           onNotification: _onScroll,
           child: _ThreadScroll(
@@ -744,6 +745,19 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     );
   }
 
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (!_isWheelScroll(event)) return;
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isMetaPressed) return;
+    _stopSettleForDrag();
+    _userMoved = true;
+  }
+
+  bool _isWheelScroll(PointerSignalEvent event) {
+    if (event is PointerScrollEvent) return true;
+    return event.runtimeType.toString().contains('PointerScrollEvent');
+  }
+
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0) return false;
     final drag = _pointerDrag(notification);
@@ -774,7 +788,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     if (scrolling || notification is! ScrollEndNotification || !_userMoved) {
       return false;
     }
-    if (drag && !MediaQuery.disableAnimationsOf(context)) {
+    if (!MediaQuery.disableAnimationsOf(context)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _snapAfterFrame());
       return false;
     }
@@ -1154,16 +1168,17 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     return box.size.height;
   }
 
-  void _runSettle() {
+  void _runSettle({
+    Duration duration = _settleDuration,
+    Curve curve = Curves.easeOut,
+  }) {
     if (MediaQuery.disableAnimationsOf(context)) {
       _clearSettle();
       return;
     }
     _drive = null;
-    if (_settleCurve != Curves.easeInOutCubic) {
-      _revealSpan = _settleDuration;
-      _settleCurve = Curves.easeOut;
-    }
+    _revealSpan = duration;
+    _settleCurve = curve;
     _settle.value = 0;
     _settle.animateTo(1, duration: _revealSpan, curve: _settleCurve);
     final token = ++_revealToken;

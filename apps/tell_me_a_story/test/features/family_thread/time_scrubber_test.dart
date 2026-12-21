@@ -1,5 +1,6 @@
 import 'dart:ui' show SemanticsAction;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1200,8 +1201,128 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump();
       expectOnFocusLine(tester, 'Older');
+
+      final thread = tester.getRect(find.byType(ThreadView));
+      await tester.tapAt(Offset(thread.left + 8, thread.center.dy));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expectOnFocusLine(tester, 'Middle');
     },
   );
+
+  testWidgets('desktop wheel scroll updates thread focus and the dial chip', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        _page([
+          for (var year = 1960; year <= 2022; year++)
+            threadStory('y$year', year, 'Y$year'),
+        ], window: const Size(1280, 800)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel(
+          'Timeline scrubber, 1960s to 2020s, showing 2020s',
+        ),
+        findsOneWidget,
+      );
+
+      final thread = tester.getRect(find.byType(ThreadView));
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: thread.center,
+          scrollDelta: const Offset(0, -4000),
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      final label = tester
+          .getSemantics(find.byType(TimeScrubber))
+          .getSemanticsData()
+          .label;
+      expect(label, isNot(contains('showing 2020s')));
+      final showing = RegExp(r'showing (\d{4}s)').firstMatch(label)!.group(1)!;
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(_tickCenter(tester, showing).dy, 1),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        tester.getSemantics(find.byType(TimeScrubber)).getSemanticsData().label,
+        label,
+      );
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  testWidgets('stories that add a decade snap the chip to the new slot index', (
+    tester,
+  ) async {
+    var stories = [
+      threadStory('old', 1952, 'Old'),
+      threadStory('focus', 1994, 'Focus'),
+      threadStory('now', 2022, 'Now'),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() {
+                      stories = [
+                        threadStory('older', 1942, 'Older'),
+                        ...stories,
+                      ];
+                    }),
+                    child: const Text('add'),
+                  ),
+                  SizedBox(
+                    width: 56,
+                    height: 480,
+                    child: TimeScrubber(
+                      stories: stories,
+                      focusStoryId: 'focus',
+                      vertical: true,
+                      onPreview: (_) {},
+                      onCommit: (_) {},
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    final before = tester
+        .getCenter(find.byKey(const Key('scrubber-handle')))
+        .dy;
+    expect(before, closeTo(_tickCenter(tester, '1990s').dy, 1));
+
+    await tester.tap(find.text('add'));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(_tickCenter(tester, '1990s').dy, 1),
+    );
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      isNot(closeTo(before, 1)),
+    );
+  });
 
   testWidgets('single-side tail follows window width at 599 versus 600', (
     tester,

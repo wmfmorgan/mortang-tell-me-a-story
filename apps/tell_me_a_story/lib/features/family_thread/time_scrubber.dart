@@ -63,8 +63,9 @@ class _TimeScrubberState extends State<TimeScrubber>
   @override
   void didUpdateWidget(TimeScrubber oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.loading || _model.isEmpty) return;
-    final next = _showingIndex(_model);
+    final model = _model;
+    if (widget.loading || model.isEmpty) return;
+    final next = _showingIndex(model);
     if (_dragId != null) {
       _snapChip(next);
       return;
@@ -73,6 +74,7 @@ class _TimeScrubberState extends State<TimeScrubber>
       _selfId = null;
       return;
     }
+    _selfId = null;
     final oldModel = TimeScrubberModel.build(
       oldWidget.stories,
       oldWidget.filter,
@@ -82,7 +84,11 @@ class _TimeScrubberState extends State<TimeScrubber>
       return;
     }
     final previous = oldModel.showingDecade(oldWidget.focusStoryId);
-    if (_model.showingDecade(widget.focusStoryId) == previous) return;
+    if (model.showingDecade(widget.focusStoryId) == previous) {
+      final slot = model.slotOf(previous).toDouble();
+      if ((slot - _toIndex).abs() >= 0.001) _snapChip(slot);
+      return;
+    }
     _moveChip(next, _followDuration, Curves.easeOut);
   }
 
@@ -189,7 +195,7 @@ class _TimeScrubberState extends State<TimeScrubber>
   void _commitTo(String id) {
     final model = _model;
     _moveChip(
-      _indexOfDecade(model, model.showingDecade(id)),
+      model.slotOf(model.showingDecade(id)).toDouble(),
       _tapDuration,
       Curves.easeInOutCubic,
     );
@@ -229,14 +235,7 @@ class _TimeScrubberState extends State<TimeScrubber>
 
   double _showingIndex(TimeScrubberModel model) {
     if (model.isEmpty) return 0;
-    return _indexOfDecade(model, model.showingDecade(widget.focusStoryId));
-  }
-
-  double _indexOfDecade(TimeScrubberModel model, int decade) {
-    for (var i = 0; i < model.tickCount; i++) {
-      if (model.decadeAt(i) == decade) return i.toDouble();
-    }
-    return (model.tickCount - 1).clamp(0, model.tickCount).toDouble();
+    return model.slotOf(model.showingDecade(widget.focusStoryId)).toDouble();
   }
 
   void _drag(double t) {

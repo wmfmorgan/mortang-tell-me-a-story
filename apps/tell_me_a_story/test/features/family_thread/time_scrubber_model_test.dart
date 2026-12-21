@@ -36,6 +36,18 @@ void main() {
     expect(model.centerFraction(2020), closeTo(7.5 / 8, 1e-9));
   });
 
+  test('slotOf returns the decade index', () {
+    final model = TimeScrubberModel.build([
+      _story('early', 1952),
+      _story('mid', 1964),
+      _story('now', 2021),
+    ], ThreadFilter.cleared);
+
+    expect(model.slotOf(1950), 0);
+    expect(model.slotOf(1990), 4);
+    expect(model.slotOf(2020), 7);
+  });
+
   test('empty decades are included and ineligible', () {
     final model = TimeScrubberModel.build([
       _story('early', 1952),

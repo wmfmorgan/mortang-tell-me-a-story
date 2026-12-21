@@ -75,6 +75,13 @@ class TimeScrubberModel {
 
   int showingDecade(String? focusId) => _ticks[_decadeIndex(focusId)].decade;
 
+  int slotOf(int decade) {
+    for (var i = 0; i < _ticks.length; i++) {
+      if (_ticks[i].decade == decade) return i;
+    }
+    return _ticks.isEmpty ? 0 : _ticks.length - 1;
+  }
+
   /// Middle of a decade. 1990 becomes 1 Jan 1995, the anchor when that
   /// decade has no story the filter keeps.
   static DateTime decadeMidpoint(int decade) => DateTime.utc(decade + 5);
