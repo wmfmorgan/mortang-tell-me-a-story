@@ -1,5 +1,6 @@
 import 'dart:ui' show SemanticsAction;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/decade_mosaic.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
@@ -747,6 +749,581 @@ void main() {
     },
   );
 
+  testWidgets('tap animates 250ms and cuts with reduced motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_liveDial());
+    final from = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    final target = _tickCenter(tester, '1950s').dy;
+
+    await tester.tap(find.text('1950s'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 125));
+    final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    expect(mid, lessThan(from - 1));
+    expect(mid, greaterThan(target + 1));
+
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(target, 1),
+    );
+
+    await tester.pumpWidget(_liveDial(disableAnimations: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1950s'));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(_tickCenter(tester, '1950s').dy, 1),
+    );
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets(
+    'tap on an ineligible decade goes to the nearest eligible decade',
+    (tester) async {
+      final commits = <String>[];
+      await tester.pumpWidget(
+        _liveDial(
+          stories: [
+            threadStory('y1950', 1952, 'A'),
+            threadStory('y1990', 1994, 'B'),
+            threadStory('y2020', 2022, 'C'),
+          ],
+          focusId: 'y2020',
+          onCommit: commits.add,
+        ),
+      );
+      final from = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      await tester.tap(find.text('1970s'));
+      await tester.pump();
+      expect(commits, ['y1950']);
+      await tester.pump(const Duration(milliseconds: 125));
+      final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+      expect(mid, lessThan(from - 1));
+      expect(mid, greaterThan(_tickCenter(tester, '1950s').dy + 1));
+      await tester.pump(const Duration(milliseconds: 125));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(_tickCenter(tester, '1950s').dy, 1),
+      );
+    },
+  );
+
+  testWidgets('key step animates like a tap', (tester) async {
+    await tester.pumpWidget(_liveDial(focusId: 'old'));
+    await tester.tap(find.byKey(const Key('scrubber-handle')));
+    await tester.pump();
+    final from = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    final target = _tickCenter(tester, '1990s').dy;
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 125));
+    final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    expect(mid, greaterThan(from + 1));
+    expect(mid, lessThan(target - 1));
+  });
+
+  testWidgets('home and end reach the oldest and newest eligible decade', (
+    tester,
+  ) async {
+    final commits = <String>[];
+    await tester.pumpWidget(_liveDial(onCommit: commits.add));
+    await tester.tap(find.byKey(const Key('scrubber-handle')));
+    await tester.pump();
+    commits.clear();
+
+    final from = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pump();
+    expect(commits, ['old']);
+    await tester.pump(const Duration(milliseconds: 125));
+    final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    expect(mid, lessThan(from - 1));
+    expect(mid, greaterThan(_tickCenter(tester, '1950s').dy + 1));
+    await tester.pump(const Duration(milliseconds: 125));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(_tickCenter(tester, '1950s').dy, 1),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pump();
+    expect(commits, ['old', 'now']);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(_tickCenter(tester, '2020s').dy, 1),
+    );
+  });
+
+  testWidgets('page down moves two eligible decades', (tester) async {
+    final commits = <String>[];
+    await tester.pumpWidget(
+      _liveDial(
+        stories: [
+          threadStory('y1950', 1950, 'A'),
+          threadStory('y1960', 1960, 'B'),
+          threadStory('y1970', 1970, 'C'),
+          threadStory('y1980', 1980, 'D'),
+        ],
+        focusId: 'y1950',
+        onCommit: commits.add,
+      ),
+    );
+    await tester.tap(find.byKey(const Key('scrubber-handle')));
+    await tester.pump();
+    commits.clear();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pump();
+    expect(commits, ['y1970']);
+  });
+
+  testWidgets('a held arrow never runs ahead of the chip', (tester) async {
+    await tester.pumpWidget(
+      _liveDial(
+        stories: [
+          threadStory('y1950', 1950, 'A'),
+          threadStory('y1960', 1960, 'B'),
+          threadStory('y1970', 1970, 'C'),
+          threadStory('y1980', 1980, 'D'),
+        ],
+        focusId: 'y1950',
+      ),
+    );
+    await tester.tap(find.byKey(const Key('scrubber-handle')));
+    await tester.pump();
+    final start = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    final second = _tickCenter(tester, '1970s').dy;
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final first = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    expect(first, greaterThan(start + 1));
+    expect(first, lessThan(_tickCenter(tester, '1960s').dy - 1));
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    final held = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    expect(held, greaterThan(first - 1));
+    expect(held, lessThan(second - 1));
+  });
+
+  testWidgets(
+    'a key during animation retargets from the current chip position',
+    (tester) async {
+      await tester.pumpWidget(
+        _liveDial(
+          stories: [
+            threadStory('y1950', 1950, 'A'),
+            threadStory('y1960', 1960, 'B'),
+            threadStory('y1970', 1970, 'C'),
+          ],
+          focusId: 'y1950',
+        ),
+      );
+      await tester.tap(find.byKey(const Key('scrubber-handle')));
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      final after = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      expect(after, closeTo(mid, 8));
+      expect(after, greaterThan(mid - 1));
+    },
+  );
+
+  testWidgets('one decade shows the chip on its label and stays a slider', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        _dial(stories: [threadStory('only', 1994, 'Only')], focusId: 'only'),
+      );
+      expect(find.text('1990s'), findsWidgets);
+      final chip = tester.getRect(find.byKey(const Key('scrubber-handle')));
+      final label = tester.getRect(
+        find.descendant(
+          of: find.byKey(const Key('scrubber-ticks')),
+          matching: find.text('1990s'),
+        ),
+      );
+      expect(chip.contains(label.center), isTrue);
+      expect(
+        tester.getSemantics(find.byType(TimeScrubber)).flagsCollection.isSlider,
+        isTrue,
+      );
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  testWidgets(
+    'filters change recolours labels; chip follows the thread focus and does not pick a decade by itself',
+    (tester) async {
+      final commits = <String>[];
+      var filter = const ThreadFilter(personIds: {'ada'});
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: albumTheme(),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return Column(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(
+                        () => filter = const ThreadFilter(personIds: {'bea'}),
+                      ),
+                      child: const Text('swap'),
+                    ),
+                    SizedBox(
+                      width: 56,
+                      height: 480,
+                      child: TimeScrubber(
+                        stories: [
+                          _person('a', 1952, 'A', 'ada'),
+                          _person('b', 1964, 'B', 'bea'),
+                          _person('c', 1994, 'C', 'ada'),
+                        ],
+                        filter: filter,
+                        focusStoryId: 'c',
+                        vertical: true,
+                        onPreview: (_) {},
+                        onCommit: commits.add,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      expect(_tickText(tester, '1950s').style?.color, albumMossInk);
+      expect(_tickText(tester, '1960s').style?.color, albumInkDim);
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(_tickCenter(tester, '1990s').dy, 1),
+      );
+
+      await tester.tap(find.text('swap'));
+      await tester.pump();
+      expect(_tickText(tester, '1950s').style?.color, albumInkDim);
+      expect(_tickText(tester, '1960s').style?.color, albumMossInk);
+      expect(_tickText(tester, '1990s').style?.color, albumInkDim);
+      expect(commits, isEmpty);
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(_tickCenter(tester, '1990s').dy, 1),
+      );
+    },
+  );
+
+  testWidgets('thread focus move slides the chip with no commit loop', (
+    tester,
+  ) async {
+    final commits = <String>[];
+    var focus = 'focus';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() => focus = 'now'),
+                    child: const Text('move'),
+                  ),
+                  SizedBox(
+                    width: 56,
+                    height: 480,
+                    child: TimeScrubber(
+                      stories: [
+                        threadStory('old', 1952, 'Old'),
+                        threadStory('focus', 1994, 'Focus'),
+                        threadStory('now', 2022, 'Now'),
+                      ],
+                      focusStoryId: focus,
+                      vertical: true,
+                      onPreview: (_) {},
+                      onCommit: commits.add,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    final from = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    final target = _tickCenter(tester, '2020s').dy;
+
+    await tester.tap(find.text('move'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final mid = tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy;
+    expect(mid, greaterThan(from + 1));
+    expect(mid, lessThan(target - 1));
+    expect(commits, isEmpty);
+
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(target, 1),
+    );
+    expect(commits, isEmpty);
+  });
+
+  testWidgets('reduced motion cuts the chip follow when thread focus moves', (
+    tester,
+  ) async {
+    var focus = 'focus';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        builder: (context, child) {
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          );
+        },
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() => focus = 'now'),
+                    child: const Text('move'),
+                  ),
+                  SizedBox(
+                    width: 56,
+                    height: 480,
+                    child: TimeScrubber(
+                      stories: [
+                        threadStory('old', 1952, 'Old'),
+                        threadStory('focus', 1994, 'Focus'),
+                        threadStory('now', 2022, 'Now'),
+                      ],
+                      focusStoryId: focus,
+                      vertical: true,
+                      onPreview: (_) {},
+                      onCommit: (_) {},
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('move'));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(_tickCenter(tester, '2020s').dy, 1),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(_tickCenter(tester, '2020s').dy, 1),
+    );
+  });
+
+  testWidgets('slider value text is 1990s', (tester) async {
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(_dial());
+      final data = tester
+          .getSemantics(
+            find.bySemanticsLabel(
+              'Timeline scrubber, 1950s to 2020s, showing 1990s',
+            ),
+          )
+          .getSemanticsData();
+      expect(data.value, '1990s');
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  testWidgets(
+    'scrubber tap jump uses 250ms and the next thread settle stays 200ms',
+    (tester) async {
+      await tester.pumpWidget(
+        _page([
+          threadStory('old', 1980, 'Older'),
+          threadStory('mid', 1996, 'Middle'),
+          threadStory('now', 2004, 'Newest'),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expectOnFocusLine(tester, 'Newest');
+
+      await tester.tap(find.text('1980s'));
+      await tester.pump();
+      final start = _threadPixels(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      final at200 = _threadPixels(tester);
+      expect((at200 - start).abs(), greaterThan(1));
+      expect(find.widgetWithText(ThreadBeatTile, 'Older'), findsOneWidget);
+      final line = tester.getRect(find.byType(ThreadView)).center.dy;
+      final olderY = tester
+          .getRect(find.widgetWithText(ThreadBeatTile, 'Older'))
+          .center
+          .dy;
+      expect((olderY - line).abs(), greaterThan(1));
+
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expectOnFocusLine(tester, 'Older');
+
+      final thread = tester.getRect(find.byType(ThreadView));
+      await tester.tapAt(Offset(thread.left + 8, thread.center.dy));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expectOnFocusLine(tester, 'Middle');
+    },
+  );
+
+  testWidgets('desktop wheel scroll updates thread focus and the dial chip', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    final handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        _page([
+          for (var year = 1960; year <= 2022; year++)
+            threadStory('y$year', year, 'Y$year'),
+        ], window: const Size(1280, 800)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel(
+          'Timeline scrubber, 1960s to 2020s, showing 2020s',
+        ),
+        findsOneWidget,
+      );
+
+      final thread = tester.getRect(find.byType(ThreadView));
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: thread.center,
+          scrollDelta: const Offset(0, -4000),
+        ),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      final label = tester
+          .getSemantics(find.byType(TimeScrubber))
+          .getSemanticsData()
+          .label;
+      expect(label, isNot(contains('showing 2020s')));
+      final showing = RegExp(r'showing (\d{4}s)').firstMatch(label)!.group(1)!;
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(_tickCenter(tester, showing).dy, 1),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        tester.getSemantics(find.byType(TimeScrubber)).getSemanticsData().label,
+        label,
+      );
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  testWidgets('stories that add a decade snap the chip to the new slot index', (
+    tester,
+  ) async {
+    var stories = [
+      threadStory('old', 1952, 'Old'),
+      threadStory('focus', 1994, 'Focus'),
+      threadStory('now', 2022, 'Now'),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() {
+                      stories = [
+                        threadStory('older', 1942, 'Older'),
+                        ...stories,
+                      ];
+                    }),
+                    child: const Text('add'),
+                  ),
+                  SizedBox(
+                    width: 56,
+                    height: 480,
+                    child: TimeScrubber(
+                      stories: stories,
+                      focusStoryId: 'focus',
+                      vertical: true,
+                      onPreview: (_) {},
+                      onCommit: (_) {},
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    final before = tester
+        .getCenter(find.byKey(const Key('scrubber-handle')))
+        .dy;
+    expect(before, closeTo(_tickCenter(tester, '1990s').dy, 1));
+
+    await tester.tap(find.text('add'));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      closeTo(_tickCenter(tester, '1990s').dy, 1),
+    );
+    expect(
+      tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+      isNot(closeTo(before, 1)),
+    );
+  });
+
   testWidgets('single-side tail follows window width at 599 versus 600', (
     tester,
   ) async {
@@ -813,6 +1390,15 @@ Text _tickText(WidgetTester tester, String label) {
   );
 }
 
+Offset _tickCenter(WidgetTester tester, String label) {
+  return tester.getCenter(
+    find.descendant(
+      of: find.byKey(const Key('scrubber-ticks')),
+      matching: find.text(label),
+    ),
+  );
+}
+
 ShapeDecoration _shapeOf(WidgetTester tester, String key) {
   final finder = find.byKey(Key(key));
   final widget = tester.widget(finder);
@@ -841,6 +1427,18 @@ Future<TestGesture> _dragToBottom(WidgetTester tester) async {
   await tester.pump();
   await tester.pump();
   return gesture;
+}
+
+double _threadPixels(WidgetTester tester) {
+  return tester
+      .state<ScrollableState>(
+        find.descendant(
+          of: find.byType(ThreadView),
+          matching: find.byType(Scrollable),
+        ),
+      )
+      .position
+      .pixels;
 }
 
 double _singleSideContentRight(WidgetTester tester) {
@@ -878,6 +1476,52 @@ Widget _dial({
     loading: loading,
     textScaler: textScaler,
     height: 560,
+  );
+}
+
+Widget _liveDial({
+  List<Story>? stories,
+  String focusId = 'focus',
+  bool disableAnimations = false,
+  ValueChanged<String>? onCommit,
+}) {
+  var focus = focusId;
+  final rows =
+      stories ??
+      [
+        threadStory('old', 1952, 'Old'),
+        threadStory('focus', 1994, 'Focus'),
+        threadStory('now', 2022, 'Now'),
+      ];
+  return MaterialApp(
+    theme: albumTheme(),
+    builder: (context, child) {
+      return MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: disableAnimations),
+        child: child!,
+      );
+    },
+    home: Scaffold(
+      body: StatefulBuilder(
+        builder: (context, setState) {
+          return SizedBox(
+            width: 56,
+            height: 560,
+            child: TimeScrubber(
+              stories: rows,
+              focusStoryId: focus,
+              vertical: true,
+              onPreview: (_) {},
+              onCommit: (id) {
+                onCommit?.call(id);
+                setState(() => focus = id);
+              },
+            ),
+          );
+        },
+      ),
+    ),
   );
 }
 

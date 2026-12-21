@@ -32,9 +32,15 @@ class TimeScrubber extends StatefulWidget {
   State<TimeScrubber> createState() => _TimeScrubberState();
 }
 
-class _TimeScrubberState extends State<TimeScrubber> {
+class _TimeScrubberState extends State<TimeScrubber>
+    with SingleTickerProviderStateMixin {
   final _focus = FocusNode(debugLabel: 'time-scrubber');
   String? _dragId;
+  String? _selfId;
+  late final AnimationController _chip;
+  var _fromIndex = 0.0;
+  var _toIndex = 0.0;
+  Curve _chipCurve = Curves.easeInOutCubic;
 
   // An accepted pan reports pointer cancel as onPanEnd, not onPanCancel.
   var _pointerCancelled = false;
@@ -42,11 +48,56 @@ class _TimeScrubberState extends State<TimeScrubber> {
   TimeScrubberModel get _model =>
       TimeScrubberModel.build(widget.stories, widget.filter);
 
+  double get _chipIndex {
+    final t = _chipCurve.transform(_chip.value);
+    return _fromIndex + (_toIndex - _fromIndex) * t;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _chip = AnimationController(vsync: this, duration: _tapDuration)..value = 1;
+    _snapChip(_showingIndex(_model));
+  }
+
+  @override
+  void didUpdateWidget(TimeScrubber oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final model = _model;
+    if (widget.loading || model.isEmpty) return;
+    final next = _showingIndex(model);
+    if (_dragId != null) {
+      _snapChip(next);
+      return;
+    }
+    if (_selfId != null && widget.focusStoryId == _selfId) {
+      _selfId = null;
+      return;
+    }
+    _selfId = null;
+    final oldModel = TimeScrubberModel.build(
+      oldWidget.stories,
+      oldWidget.filter,
+    );
+    if (oldWidget.loading || oldModel.isEmpty) {
+      _snapChip(next);
+      return;
+    }
+    final previous = oldModel.showingDecade(oldWidget.focusStoryId);
+    if (model.showingDecade(widget.focusStoryId) == previous) {
+      final slot = model.slotOf(previous).toDouble();
+      if ((slot - _toIndex).abs() >= 0.001) _snapChip(slot);
+      return;
+    }
+    _moveChip(next, _followDuration, Curves.easeOut);
+  }
+
   @override
   void dispose() {
     final preview = widget.onPreview;
     final pending = _dragId != null;
     _dragId = null;
+    _chip.dispose();
     _focus.dispose();
     super.dispose();
     if (!pending) return;
@@ -63,27 +114,35 @@ class _TimeScrubberState extends State<TimeScrubber> {
 
   Widget _live(TimeScrubberModel model) {
     final showing = model.showingDecade(widget.focusStoryId);
-    return Semantics(
-      container: true,
-      slider: true,
-      label: FamilyThreadCopy.scrubberSlider(
-        oldest: model.decadeAt(0),
-        newest: model.decadeAt(model.tickCount - 1),
-        showing: showing,
-      ),
-      onIncrease: () => _commitStep(1),
-      onDecrease: () => _commitStep(-1),
-      child: Focus(
-        focusNode: _focus,
-        onKeyEvent: _onKey,
-        child: Listener(
-          onPointerDown: (_) {
-            _pointerCancelled = false;
-            _focus.requestFocus();
-          },
-          child: _track(model, showing),
-        ),
-      ),
+    return AnimatedBuilder(
+      animation: _chip,
+      builder: (context, _) {
+        return Semantics(
+          container: true,
+          slider: true,
+          label: FamilyThreadCopy.scrubberSlider(
+            oldest: model.decadeAt(0),
+            newest: model.decadeAt(model.tickCount - 1),
+            showing: showing,
+          ),
+          value: FamilyThreadCopy.scrubberTick(showing),
+          increasedValue: _stepTick(model, 1, showing),
+          decreasedValue: _stepTick(model, -1, showing),
+          onIncrease: () => _commitStep(1),
+          onDecrease: () => _commitStep(-1),
+          child: Focus(
+            focusNode: _focus,
+            onKeyEvent: _onKey,
+            child: Listener(
+              onPointerDown: (_) {
+                _pointerCancelled = false;
+                _focus.requestFocus();
+              },
+              child: _track(model, showing),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -91,7 +150,7 @@ class _TimeScrubberState extends State<TimeScrubber> {
     if (widget.vertical) {
       return _DialTrack(
         model: model,
-        showing: showing,
+        chipIndex: _chipIndex,
         focus: _focus,
         onTap: _tap,
         onDrag: _drag,
@@ -113,9 +172,10 @@ class _TimeScrubberState extends State<TimeScrubber> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent || !node.hasPrimaryFocus) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
     final delta = TimeScrubberModel.keyDelta(event.logicalKey);
     if (delta == null) return KeyEventResult.ignored;
     _commitStep(delta);
@@ -123,13 +183,59 @@ class _TimeScrubberState extends State<TimeScrubber> {
   }
 
   void _commitStep(int delta) {
-    final id = _model.stepId(widget.focusStoryId, delta);
-    if (id != null) widget.onCommit(id);
+    final id = _model.stepId(_selfId ?? widget.focusStoryId, delta);
+    if (id != null) _commitTo(id);
   }
 
   void _tap(double t) {
     final id = _model.tapPick(t, widget.focusStoryId)?.id;
-    if (id != null) widget.onCommit(id);
+    if (id != null) _commitTo(id);
+  }
+
+  void _commitTo(String id) {
+    final model = _model;
+    _moveChip(
+      model.slotOf(model.showingDecade(id)).toDouble(),
+      _tapDuration,
+      Curves.easeInOutCubic,
+    );
+    _selfId = id;
+    widget.onCommit(id);
+  }
+
+  void _moveChip(double target, Duration duration, Curve curve) {
+    final current = _chipIndex;
+    _fromIndex = current;
+    _toIndex = target;
+    _chipCurve = curve;
+    final cut =
+        !widget.vertical ||
+        MediaQuery.disableAnimationsOf(context) ||
+        (current - target).abs() < 0.001;
+    if (cut) {
+      _snapChip(target);
+      return;
+    }
+    _chip.duration = duration;
+    _chip.forward(from: 0);
+  }
+
+  void _snapChip(double target) {
+    _chip.stop();
+    _fromIndex = target;
+    _toIndex = target;
+    _chip.value = 1;
+  }
+
+  String _stepTick(TimeScrubberModel model, int delta, int showing) {
+    final id = model.stepId(widget.focusStoryId, delta);
+    if (id == null) return FamilyThreadCopy.scrubberTick(showing);
+    return FamilyThreadCopy.scrubberTick(model.showingDecade(id));
+  }
+
+  double _showingIndex(TimeScrubberModel model) {
+    if (model.isEmpty) return 0;
+    return model.slotOf(model.showingDecade(widget.focusStoryId)).toDouble();
   }
 
   void _drag(double t) {
@@ -359,8 +465,9 @@ class _Handle extends StatelessWidget {
 }
 
 const _handleExtent = 44.0;
-const _pillWidth = 48.0;
 const _pillTop = 12.0;
+const _tapDuration = Duration(milliseconds: 250);
+const _followDuration = Duration(milliseconds: 200);
 const _pillBottom = 56.0;
 const _innerPad = 8.0;
 const _chipWidth = 44.0;
@@ -395,7 +502,7 @@ class _EmptyDialPill extends StatelessWidget {
 class _DialTrack extends StatelessWidget {
   const _DialTrack({
     required this.model,
-    required this.showing,
+    required this.chipIndex,
     required this.focus,
     required this.onTap,
     required this.onDrag,
@@ -405,7 +512,7 @@ class _DialTrack extends StatelessWidget {
   });
 
   final TimeScrubberModel model;
-  final int showing;
+  final double chipIndex;
   final FocusNode focus;
   final ValueChanged<double> onTap;
   final ValueChanged<double> onDrag;
@@ -458,7 +565,7 @@ class _DialTrack extends StatelessWidget {
             decoration: _pillDecoration,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: _innerPad),
-              child: _DialSlots(model: model, showing: showing),
+              child: _DialSlots(model: model, chipIndex: chipIndex),
             ),
           ),
         ],
@@ -491,10 +598,10 @@ class _DialTrack extends StatelessWidget {
 }
 
 class _DialSlots extends StatelessWidget {
-  const _DialSlots({required this.model, required this.showing});
+  const _DialSlots({required this.model, required this.chipIndex});
 
   final TimeScrubberModel model;
-  final int showing;
+  final double chipIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -503,7 +610,11 @@ class _DialSlots extends StatelessWidget {
         final pitch = constraints.maxHeight / model.tickCount;
         return Stack(
           clipBehavior: Clip.none,
-          children: [_labels(pitch), ..._dots(pitch), _chip(pitch)],
+          children: [
+            _labels(pitch),
+            ..._dots(pitch, constraints.maxWidth),
+            _chip(pitch, constraints.maxWidth),
+          ],
         );
       },
     );
@@ -522,12 +633,12 @@ class _DialSlots extends StatelessWidget {
     );
   }
 
-  List<Widget> _dots(double pitch) {
+  List<Widget> _dots(double pitch, double width) {
     return [
       for (var i = 0; i < model.tickCount - 1; i++)
         Positioned(
           top: (i + 1) * pitch - _dotExtent / 2,
-          left: (_pillWidth - _dotExtent) / 2,
+          left: (width - _dotExtent) / 2,
           child: const ExcludeSemantics(
             child: DecoratedBox(
               key: Key('scrubber-gap-dot'),
@@ -542,20 +653,18 @@ class _DialSlots extends StatelessWidget {
     ];
   }
 
-  Widget _chip(double pitch) {
-    var index = 0;
-    for (var i = 0; i < model.tickCount; i++) {
-      if (model.decadeAt(i) == showing) index = i;
-    }
+  Widget _chip(double pitch, double width) {
+    final index = chipIndex.clamp(0, (model.tickCount - 1).toDouble());
+    final decade = model.decadeAt(index.round().clamp(0, model.tickCount - 1));
     return Positioned(
       top: index * pitch + (pitch - _chipHeight) / 2,
-      left: (_pillWidth - _chipWidth) / 2,
-      child: _chipFace(FamilyThreadCopy.scrubberTick(showing)),
+      left: (width - _chipWidth) / 2,
+      child: _chipFace(FamilyThreadCopy.scrubberTick(decade)),
     );
   }
 
   Widget _label(int index) {
-    final eligible = model.matchedAt(index) > 0;
+    final eligible = model.isEligibleAt(index);
     return Text(
       FamilyThreadCopy.scrubberTick(model.decadeAt(index)),
       maxLines: 1,

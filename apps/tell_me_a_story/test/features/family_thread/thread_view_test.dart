@@ -896,6 +896,144 @@ void main() {
     },
   );
 
+  testWidgets('scrubber jump uses 250ms and the next settle stays 200ms', (
+    tester,
+  ) async {
+    var focus = 'now';
+    var jump = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: albumTheme(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() {
+                      focus = 'old';
+                      jump += 1;
+                    }),
+                    child: const Text('jump'),
+                  ),
+                  Expanded(
+                    child: ThreadView(
+                      stories: [
+                        _story('old', 1980, 'Older'),
+                        _story('mid', 1996, 'Middle'),
+                        _story('now', 2004, 'Newest'),
+                      ],
+                      focusStoryId: focus,
+                      scrubberJump: jump,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    _expectOnLine(tester, 'Newest');
+
+    await tester.tap(find.text('jump'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      (_tileCenter(tester, 'Older') -
+              tester.getRect(find.byType(ThreadView)).center.dy)
+          .abs(),
+      greaterThan(1),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+    _expectOnLine(tester, 'Older');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      (_tileCenter(tester, 'Middle') -
+              tester.getRect(find.byType(ThreadView)).center.dy)
+          .abs(),
+      greaterThan(1),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    _expectOnLine(tester, 'Middle');
+  });
+
+  testWidgets(
+    'an interrupted scrubber jump does not leak 250ms onto the next settle',
+    (tester) async {
+      var focus = 'now';
+      var jump = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: albumTheme(),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return Column(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() {
+                        focus = 'old';
+                        jump += 1;
+                      }),
+                      child: const Text('jump'),
+                    ),
+                    Expanded(
+                      child: ThreadView(
+                        stories: [
+                          _story('old', 1980, 'Older'),
+                          _story('mid', 1996, 'Middle'),
+                          _story('now', 2004, 'Newest'),
+                        ],
+                        focusStoryId: focus,
+                        scrubberJump: jump,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('jump'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(ThreadView)),
+      );
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      final view = tester.getRect(find.byType(ThreadView));
+      final older = find.widgetWithText(ThreadBeatTile, 'Older');
+      final middle = find.widgetWithText(ThreadBeatTile, 'Middle');
+      final newest = find.widgetWithText(ThreadBeatTile, 'Newest');
+      final onLine =
+          [
+            if (older.evaluate().isNotEmpty) 'Older',
+            if (middle.evaluate().isNotEmpty) 'Middle',
+            if (newest.evaluate().isNotEmpty) 'Newest',
+          ].where((title) {
+            return (_tileCenter(tester, title) - view.center.dy).abs() <= 1;
+          });
+      expect(onLine, isNotEmpty);
+    },
+  );
+
   testWidgets('read settle eases heights in one 200ms ease-out', (
     tester,
   ) async {
