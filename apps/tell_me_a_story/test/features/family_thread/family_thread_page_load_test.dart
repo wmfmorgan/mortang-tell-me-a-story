@@ -9,6 +9,7 @@ import 'package:tell_me_a_story/data/family_selection.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_skeleton.dart';
+import 'package:tell_me_a_story/features/family_thread/time_scrubber.dart';
 
 import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
@@ -36,6 +37,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ThreadSkeleton), findsNothing);
     expect(find.byKey(const Key('family-thread-loaded')), findsOneWidget);
+  });
+
+  testWidgets('loading state renders the empty scrubber pill', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final pending = Completer<List<Story>>();
+    await tester.pumpWidget(
+      _host(
+        stories: ThreadStories(const [], pending: pending.future),
+        families: _Families(),
+      ),
+    );
+
+    expect(find.byType(TimeScrubber), findsOneWidget);
+    expect(find.byKey(const Key('time-scrubber')), findsOneWidget);
+    final pill = tester.widget<DecoratedBox>(
+      find.byKey(const Key('scrubber-pill')),
+    );
+    final decoration = pill.decoration as ShapeDecoration;
+    expect(decoration.color, albumPillFill);
+    expect(decoration.shape, isA<StadiumBorder>());
+    expect(find.byKey(const Key('scrubber-handle')), findsNothing);
+    expect(find.text('1980s'), findsNothing);
+
+    pending.complete([_story('kept')]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('scrubber-handle')), findsOneWidget);
+    expect(find.text('1980s'), findsWidgets);
   });
 
   testWidgets('shows FT-37 text when zero published', (tester) async {
