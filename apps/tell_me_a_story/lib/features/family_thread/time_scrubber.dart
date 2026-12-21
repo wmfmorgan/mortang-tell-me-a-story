@@ -52,6 +52,7 @@ class _TimeScrubberState extends State<TimeScrubber>
   var _caughtMidMotion = false;
   var _dialTapConsumed = false;
   Timer? _wheelTimer;
+  var _wheelGeneration = 0;
 
   // An accepted pan reports pointer cancel as onPanEnd, not onPanCancel.
   var _pointerCancelled = false;
@@ -232,6 +233,12 @@ class _TimeScrubberState extends State<TimeScrubber>
   }
 
   void _commitTo(String id) {
+    _cancelWheelTimer();
+    _pendingCommitId = null;
+    _caughtMidMotion = false;
+    _dragId = null;
+    _lastDetent = null;
+    _dialPhase = _DialPhase.idle;
     final model = _model;
     _moveChip(
       model.slotOf(model.showingDecade(id)).toDouble(),
@@ -240,6 +247,7 @@ class _TimeScrubberState extends State<TimeScrubber>
     );
     _selfId = id;
     widget.onCommit(id);
+    setState(() {});
   }
 
   void _moveChip(double target, Duration duration, Curve curve) {
@@ -500,10 +508,12 @@ class _TimeScrubberState extends State<TimeScrubber>
   void _cancelWheelTimer() {
     _wheelTimer?.cancel();
     _wheelTimer = null;
+    _wheelGeneration += 1;
   }
 
   void _onDialPointerSignal(PointerSignalEvent event, double pitch) {
     if (event is! PointerScrollEvent) return;
+    if (event.scrollDelta.dy == 0) return;
     final keys = HardwareKeyboard.instance;
     if (keys.isControlPressed || keys.isMetaPressed) return;
     GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
@@ -529,14 +539,24 @@ class _TimeScrubberState extends State<TimeScrubber>
     );
     _dialPhase = _DialPhase.dragging;
     _snapChip(next);
+    _lastDetent ??= model.nearestEligibleIndex(
+      _showingIndex(model).round().clamp(0, model.tickCount - 1),
+    );
     _emitDetent(next);
-    _wheelTimer?.cancel();
-    _wheelTimer = Timer(_wheelSettleDelay, _settleWheel);
+    _scheduleWheelSettle();
     setState(() {});
   }
 
-  void _settleWheel() {
+  void _scheduleWheelSettle() {
+    final generation = _wheelGeneration + 1;
+    _wheelGeneration = generation;
+    _wheelTimer?.cancel();
+    _wheelTimer = Timer(_wheelSettleDelay, () => _settleWheel(generation));
+  }
+
+  void _settleWheel(int generation) {
     _wheelTimer = null;
+    if (generation != _wheelGeneration) return;
     if (!mounted) return;
     final model = _model;
     final release = _chipIndex;

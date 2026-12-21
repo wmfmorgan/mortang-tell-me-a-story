@@ -2187,6 +2187,90 @@ void main() {
     );
   });
 
+  testWidgets(
+    'key during wheel debounce resets dial motion and does not double commit',
+    (tester) async {
+      final commits = <String>[];
+      var focus = 'focus';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: albumTheme(),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return Column(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() => focus = 'old'),
+                      child: const Text('move'),
+                    ),
+                    SizedBox(
+                      width: 56,
+                      height: 480,
+                      child: TimeScrubber(
+                        stories: [
+                          threadStory('old', 1952, 'Old'),
+                          threadStory('focus', 1994, 'Focus'),
+                          threadStory('now', 2022, 'Now'),
+                        ],
+                        focusStoryId: focus,
+                        vertical: true,
+                        onPreview: (_) {},
+                        onCommit: (id) {
+                          commits.add(id);
+                          setState(() => focus = id);
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      MouseRegion region() {
+        return tester.widget<MouseRegion>(
+          find.descendant(
+            of: find.byType(TimeScrubber),
+            matching: find.byType(MouseRegion),
+          ),
+        );
+      }
+
+      await tester.tap(find.byKey(const Key('scrubber-handle')));
+      await tester.pump();
+      commits.clear();
+      await _wheelOnPill(tester, const Offset(0, 12));
+      expect(region().cursor, SystemMouseCursors.grabbing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(commits, ['now']);
+      expect(region().cursor, SystemMouseCursors.grab);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(commits, ['now']);
+
+      final beforeMove = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      await tester.tap(find.text('move'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        lessThan(beforeMove - 1),
+      );
+      expect(commits, ['now']);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        closeTo(_tickCenter(tester, '1950s').dy, 1),
+      );
+    },
+  );
+
   testWidgets('wheel during glide stops glide without commit', (tester) async {
     final commits = <String>[];
     await tester.pumpWidget(_liveDial(focusId: 'old', onCommit: commits.add));
