@@ -101,6 +101,14 @@ abstract final class FamilyThreadCopy {
     return '$trimmed, $label';
   }
 
+  static const jumpToYear = 'Jump to year';
+  static const jumpYearLabel = 'Year';
+  static const jumpGo = 'Go';
+  static const jumpCancel = 'Cancel';
+  static const jumpInvalidYear = 'Enter a year like 1975.';
+
+  static String jumpYearRange(int oldest, int newest) => '$oldest–$newest';
+
   static String scrubberTick(int decade) => '${decade}s';
 
   static String scrubberSlider({

@@ -359,6 +359,50 @@ void main() {
       expect(model.previewStoryAtIndex(7.0)?.id, 'now');
     },
   );
+
+  test('minYear and maxYear span every loaded published story', () {
+    final model = TimeScrubberModel.build([
+      _story('now', 2024),
+      _story('early', 1952),
+      _story('mid', 1975),
+    ], ThreadFilter.cleared);
+
+    expect(model.minYear, 1952);
+    expect(model.maxYear, 2024);
+  });
+
+  test('jumpStoryIdForYear clamps out of range and picks nearest in time', () {
+    final model = TimeScrubberModel.build([
+      _story('early', 1952),
+      _story('mid', 1975),
+      _story('now', 2024),
+    ], ThreadFilter.cleared);
+
+    expect(model.jumpStoryIdForYear(1800), 'early');
+    expect(model.jumpStoryIdForYear(3000), 'now');
+    expect(model.jumpStoryIdForYear(1975), 'mid');
+  });
+
+  test('jumpStoryIdForYear uses only stories the filter keeps', () {
+    final model = TimeScrubberModel.build([
+      _story('old', 1952, personId: 'ada'),
+      _story('mid', 1976, personId: 'ada'),
+      _story('late', 1995, personId: 'bea'),
+    ], const ThreadFilter(personIds: {'ada'}));
+
+    expect(model.minYear, 1952);
+    expect(model.maxYear, 1995);
+    expect(model.jumpStoryIdForYear(1995), 'mid');
+  });
+
+  test('jumpStoryIdForYear is null when no story matches the filter', () {
+    final model = TimeScrubberModel.build([
+      _story('old', 1952, personId: 'ada'),
+      _story('now', 2024, personId: 'ada'),
+    ], const ThreadFilter(personIds: {'bea'}));
+
+    expect(model.jumpStoryIdForYear(1975), isNull);
+  });
 }
 
 Story _story(String id, int year, {String personId = 'ada'}) {
