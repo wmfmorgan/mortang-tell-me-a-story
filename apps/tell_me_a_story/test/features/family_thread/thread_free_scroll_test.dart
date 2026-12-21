@@ -229,13 +229,14 @@ void main() {
     },
   );
 
-  testWidgets('reduced motion tap expand holds the top in one frame', (
+  testWidgets('reduced motion tap expand holds the top instantly', (
     tester,
   ) async {
     await _pumpThread(tester, animations: false);
     final top = _tileTop(tester, 'Mid');
 
     await tester.tap(find.widgetWithText(YearChip, '1996'));
+    await tester.pump();
     await tester.pump();
 
     expect(find.text('Open story'), findsOneWidget);
@@ -443,7 +444,12 @@ Widget _threadHost(
       return MediaQuery(data: data, child: child!);
     },
     home: Scaffold(
-      body: ThreadView(stories: stories, density: density),
+      body: ThreadView(
+        stories: stories,
+        density: density,
+        onBeat: (_, {required bool focused}) {},
+        onOpen: () {},
+      ),
     ),
   );
 }

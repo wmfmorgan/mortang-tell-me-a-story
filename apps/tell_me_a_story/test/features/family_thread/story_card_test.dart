@@ -49,16 +49,22 @@ void main() {
     expect(find.text('Kept the letter'), findsOneWidget);
   });
 
-  testWidgets('unfocused year snaps and opens its card', (tester) async {
+  testWidgets('unfocused year expands in place and opens its card', (
+    tester,
+  ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(800, 1400));
     await tester.pumpWidget(_plain(_pair(barnBody: 'Barn letter')));
     await tester.pumpAndSettle();
+    final top = tester.getRect(find.widgetWithText(ThreadBeatTile, 'Barn')).top;
 
     await tester.tap(find.widgetWithText(YearChip, '1990'));
     await tester.pumpAndSettle();
 
-    expectOnFocusLine(tester, 'Barn');
+    expect(
+      tester.getRect(find.widgetWithText(ThreadBeatTile, 'Barn')).top,
+      closeTo(top, 1),
+    );
     expect(find.bySemanticsLabel('Showing Read'), findsNothing);
     expect(find.text('Barn letter'), findsOneWidget);
     expect(find.text('Open story'), findsOneWidget);
@@ -109,18 +115,22 @@ void main() {
     expect(find.text('new'), findsOneWidget);
   });
 
-  testWidgets('unfocused read card snaps and expands', (tester) async {
+  testWidgets('unfocused read card expands in place', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(800, 1600));
     await tester.pumpWidget(_plain(_pair(barnBody: 'Barn letter')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
+    final top = tester.getRect(find.widgetWithText(ThreadBeatTile, 'Barn')).top;
 
     await tester.tap(find.text('Barn'));
     await tester.pumpAndSettle();
 
-    expectOnFocusLine(tester, 'Barn');
+    expect(
+      tester.getRect(find.widgetWithText(ThreadBeatTile, 'Barn')).top,
+      closeTo(top, 1),
+    );
     expect(find.text('Barn letter'), findsOneWidget);
   });
 
