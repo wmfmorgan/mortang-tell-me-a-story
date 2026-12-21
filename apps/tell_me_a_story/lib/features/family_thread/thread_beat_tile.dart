@@ -75,7 +75,9 @@ class ThreadBeatTile extends StatelessWidget {
     }
     final paint = highlightDistance ?? distance;
     final ink = paint >= 2 ? albumInkDim : albumInk;
-    final ringOut = _browseFocus || _readFocus ? -threadStitchRingOutset : 0.0;
+    final ringOut = _browseFocus || beat is StoryBeat
+        ? -threadStitchRingOutset
+        : 0.0;
     final overviewFocus = paint == 0 && beat is DecadeBeat;
     final child = Stack(
       fit: StackFit.loose,
@@ -95,6 +97,12 @@ class ThreadBeatTile extends StatelessWidget {
     if (_browseFocus) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: threadBrowseFocusPad / 2),
+        child: child,
+      );
+    }
+    if (beat is StoryBeat && !_readFocus) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: threadCompactRowPad / 2),
         child: child,
       );
     }
@@ -721,17 +729,14 @@ class _ReadContents extends StatelessWidget {
     return Semantics(
       label: _beatLabel(story.publishedStart.year, title, story),
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: threadCompactRowPad / 2),
-        child: CompactCard(
-          story: story,
-          ink: ink,
-          columnWidth: columnWidth,
-          singleSide: singleSide,
-          distance: distance,
-          photos: photos,
-          cache: cache,
-        ),
+      child: CompactCard(
+        story: story,
+        ink: ink,
+        columnWidth: columnWidth,
+        singleSide: singleSide,
+        distance: distance,
+        photos: photos,
+        cache: cache,
       ),
     );
   }
