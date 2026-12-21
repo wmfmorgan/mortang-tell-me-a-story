@@ -18,6 +18,7 @@ const threadMosaicUnfocused = 96.0;
 const threadMosaicUnfocusedSingle = 80.0;
 const threadMosaicFocused = 112.0;
 const threadMosaicFocusedSingle = 96.0;
+const threadMosaicLabelGap = 16.0;
 const threadMedallion = 64.0;
 const threadMedallionGap = 12.0;
 const threadBrowseCardMin = 280.0;

@@ -164,3 +164,17 @@ _KeyAction? _keyAction({
   if (controlOrMeta && _zoomKeys.contains(key)) return null;
   return _actions[key];
 }
+
+/// Keeps arrow keys on a nested control so the thread keyboard can move focus.
+KeyEventResult threadKeepArrowKeys(FocusNode node, KeyEvent event) {
+  if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+    return KeyEventResult.ignored;
+  }
+  return switch (event.logicalKey) {
+    LogicalKeyboardKey.arrowUp ||
+    LogicalKeyboardKey.arrowDown ||
+    LogicalKeyboardKey.arrowLeft ||
+    LogicalKeyboardKey.arrowRight => KeyEventResult.handled,
+    _ => KeyEventResult.ignored,
+  };
+}

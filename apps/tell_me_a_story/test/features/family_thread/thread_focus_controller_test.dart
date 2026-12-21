@@ -99,7 +99,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Focused 1990s, 3 stories'), findsOneWidget);
-    expectOnFocusLine(tester, '1990s · 3 stories');
+    expectOnFocusLine(tester, '1990s');
   });
 
   testWidgets('snaps onto the beat with reduced motion', (tester) async {

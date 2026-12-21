@@ -14,6 +14,7 @@ import 'thread_beat.dart';
 import 'thread_filter.dart';
 import 'thread_focus.dart';
 import 'thread_photo_cache.dart';
+import 'thread_keyboard.dart';
 import 'thread_row_metrics.dart';
 import 'year_medallion.dart';
 
@@ -72,12 +73,13 @@ class ThreadBeatTile extends StatelessWidget {
     }
     final ink = distance >= 2 ? albumInkDim : albumInk;
     final ringOut = _browseFocus || _readFocus ? -threadStitchRingOutset : 0.0;
+    final overviewFocus = distance == 0 && beat is DecadeBeat;
     final child = Stack(
       fit: StackFit.loose,
       clipBehavior: Clip.none,
       children: [
         _main(ink),
-        if (distance == 0)
+        if (distance == 0 && !overviewFocus)
           Positioned(
             left: ringOut,
             top: ringOut,
@@ -114,6 +116,7 @@ class ThreadBeatTile extends StatelessWidget {
   Widget _main(Color ink) {
     final card = _focusedCard(ink);
     if (card != null) return card;
+    if (beat is DecadeBeat) return _plain(ink);
     return threadTap(
       _plain(ink),
       onBeat == null ? null : () => onBeat!(focused: distance == 0),
@@ -149,6 +152,10 @@ class ThreadBeatTile extends StatelessWidget {
         ink: ink,
         filter: filter,
         leading: _mosaic(decade),
+        bandOnLeft: bandOnLeft,
+        distance: distance,
+        singleSide: phone,
+        onBeat: onBeat,
       ),
       final YearBeat year => _YearContents(
         beat: year,
@@ -201,19 +208,43 @@ class ThreadBeatTile extends StatelessWidget {
   }
 
   Widget _mosaic(DecadeBeat beat) {
-    // A 112 mosaic has to sit in a 104 overview row.
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: _ImageFade(
-        distance: distance,
-        child: DecadeMosaic(
-          stories: beat.stories,
-          filter: filter,
-          photos: photos,
-          cache: cache,
-        ),
+    final diameter = _mosaicDiameter();
+    final mosaic = _ImageFade(
+      distance: distance,
+      child: DecadeMosaic(
+        stories: beat.stories,
+        filter: filter,
+        diameter: diameter,
+        photos: photos,
+        cache: cache,
       ),
     );
+    if (distance != 0) return mosaic;
+    return SizedBox(
+      width: diameter,
+      height: diameter,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          mosaic,
+          Positioned(
+            left: -threadStitchRingOutset,
+            top: -threadStitchRingOutset,
+            right: -threadStitchRingOutset,
+            bottom: -threadStitchRingOutset,
+            child: StitchRing(key: ValueKey<int>(ringToken), circle: true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  double _mosaicDiameter() {
+    final focused = distance == 0;
+    if (phone) {
+      return focused ? threadMosaicFocusedSingle : threadMosaicUnfocusedSingle;
+    }
+    return focused ? threadMosaicFocused : threadMosaicUnfocused;
   }
 
   String _label() {
@@ -314,39 +345,221 @@ class _DecadeContents extends StatelessWidget {
     required this.ink,
     required this.filter,
     required this.leading,
+    required this.bandOnLeft,
+    required this.distance,
+    required this.singleSide,
+    this.onBeat,
   });
 
   final DecadeBeat beat;
   final Color ink;
   final ThreadFilter filter;
   final Widget leading;
+  final bool bandOnLeft;
+  final int distance;
+  final bool singleSide;
+  final void Function({required bool focused})? onBeat;
 
   @override
   Widget build(BuildContext context) {
     final total = beat.stories.length;
     final active = filter.isActive;
     final matched = active ? filter.countStories(beat.stories).n : total;
-    final text = active
-        ? FamilyThreadCopy.decadeFiltered(beat.decadeStart, matched, total)
-        : FamilyThreadCopy.decadeLabel(beat.decadeStart, total);
-    return Semantics(
-      label: active
-          ? text
-          : FamilyThreadCopy.decadeBeat(beat.decadeStart, total),
-      excludeSemantics: true,
-      child: Row(
-        children: [
-          leading,
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(color: ink),
+    final tap = onBeat == null ? null : () => onBeat!(focused: distance == 0);
+    return _row(matched, total, active, tap);
+  }
+
+  Widget _row(int matched, int total, bool active, VoidCallback? tap) {
+    const gap = SizedBox(width: threadMosaicLabelGap);
+    final mosaic = threadTap(ExcludeSemantics(child: leading), tap);
+    final labels = Expanded(child: _labels(matched, total, active, tap));
+    return Row(
+      children: bandOnLeft ? [mosaic, gap, labels] : [labels, gap, mosaic],
+    );
+  }
+
+  Widget _labels(int matched, int total, bool active, VoidCallback? tap) {
+    final align = bandOnLeft ? TextAlign.start : TextAlign.end;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: bandOnLeft
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
+      children: [
+        Semantics(
+          label: active
+              ? FamilyThreadCopy.decadeFiltered(
+                  beat.decadeStart,
+                  matched,
+                  total,
+                )
+              : FamilyThreadCopy.decadeBeat(beat.decadeStart, total),
+          excludeSemantics: true,
+          child: _copy(
+            matched: matched,
+            total: total,
+            active: active,
+            tap: tap,
+            align: align,
+          ),
+        ),
+        if (distance == 0 && onBeat != null)
+          _BrowseDecadeLink(
+            decade: beat.decadeStart,
+            bandOnLeft: bandOnLeft,
+            singleSide: singleSide,
+            onPressed: () => onBeat!(focused: true),
+          ),
+      ],
+    );
+  }
+
+  Widget _copy({
+    required int matched,
+    required int total,
+    required bool active,
+    required VoidCallback? tap,
+    required TextAlign align,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: bandOnLeft
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
+      children: [
+        threadTap(
+          Text('${beat.decadeStart}s', textAlign: align, style: _decadeStyle()),
+          tap,
+        ),
+        threadTap(
+          Text(
+            active
+                ? FamilyThreadCopy.decadeFilterCount(matched, total)
+                : FamilyThreadCopy.stories(total),
+            textAlign: align,
+            style: GoogleFonts.sourceSans3(fontSize: 13, color: albumInkDim),
+          ),
+          tap,
+        ),
+      ],
+    );
+  }
+
+  TextStyle _decadeStyle() {
+    final focused = distance == 0;
+    final size = singleSide ? (focused ? 32.0 : 28.0) : (focused ? 36.0 : 32.0);
+    return GoogleFonts.newsreader(
+      fontSize: size,
+      fontWeight: focused ? FontWeight.w700 : FontWeight.w400,
+      color: ink,
+    );
+  }
+}
+
+class _BrowseDecadeLink extends StatefulWidget {
+  const _BrowseDecadeLink({
+    required this.decade,
+    required this.bandOnLeft,
+    required this.singleSide,
+    required this.onPressed,
+  });
+
+  final int decade;
+  final bool bandOnLeft;
+  final bool singleSide;
+  final VoidCallback onPressed;
+
+  @override
+  State<_BrowseDecadeLink> createState() => _BrowseDecadeLinkState();
+}
+
+class _BrowseDecadeLinkState extends State<_BrowseDecadeLink> {
+  final _node = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _node.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _node.removeListener(_changed);
+    _node.dispose();
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) {
+    final ring = _node.hasFocus;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: threadKeepArrowKeys,
+      child: Container(
+        key: const Key('browse-decade-ring'),
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(albumCardRadius),
+          border: Border.all(
+            color: ring ? albumTerracotta : albumBackdropClear,
+            width: 2,
+          ),
+        ),
+        child: TextButton(
+          key: const Key('browse-decade'),
+          focusNode: _node,
+          onPressed: widget.onPressed,
+          style: TextButton.styleFrom(
+            foregroundColor: albumTerracotta,
+            minimumSize: const Size(44, 44),
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.padded,
+            padding: widget.singleSide || widget.bandOnLeft
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: 8),
+            textStyle: GoogleFonts.sourceSans3(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        ],
+          child: SizedBox(
+            width: double.infinity,
+            child: _BrowseDecadeLabel(
+              decade: widget.decade,
+              alignEnd: !widget.bandOnLeft,
+            ),
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _BrowseDecadeLabel extends StatelessWidget {
+  const _BrowseDecadeLabel({required this.decade, required this.alignEnd});
+
+  final int decade;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: alignEnd
+          ? MainAxisAlignment.end
+          : MainAxisAlignment.start,
+      children: [
+        Flexible(
+          child: Text(
+            FamilyThreadCopy.browseDecade(decade),
+            textAlign: alignEnd ? TextAlign.end : TextAlign.start,
+          ),
+        ),
+        const SizedBox(width: 4),
+        const ExcludeSemantics(child: Icon(Icons.arrow_forward, size: 16)),
+      ],
     );
   }
 }

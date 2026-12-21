@@ -14,6 +14,7 @@ import 'package:tell_me_a_story/features/family_thread/thread_beat.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_row_metrics.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
 import 'package:tell_me_a_story/features/family_thread/year_medallion.dart';
 
@@ -89,7 +90,9 @@ void main() {
     expect(find.text('A'), findsNothing);
   });
 
-  testWidgets('year medallion is 64 and the mosaic is 112', (tester) async {
+  testWidgets('year medallion is 64 and the mosaic uses its diameter', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Column(
@@ -101,6 +104,12 @@ void main() {
             DecadeMosaic(
               stories: [_story('b', 1990, 'Bea')],
               filter: ThreadFilter.cleared,
+              diameter: threadMosaicUnfocused,
+            ),
+            DecadeMosaic(
+              stories: [_story('c', 1991, 'Cy')],
+              filter: ThreadFilter.cleared,
+              diameter: threadMosaicFocused,
             ),
           ],
         ),
@@ -108,7 +117,14 @@ void main() {
     );
 
     expect(tester.getSize(find.byType(YearMedallion)), const Size(64, 64));
-    expect(tester.getSize(find.byType(DecadeMosaic)), const Size(112, 112));
+    expect(
+      tester.getSize(find.byType(DecadeMosaic).at(0)),
+      const Size(threadMosaicUnfocused, threadMosaicUnfocused),
+    );
+    expect(
+      tester.getSize(find.byType(DecadeMosaic).at(1)),
+      const Size(threadMosaicFocused, threadMosaicFocused),
+    );
   });
 
   testWidgets('year medallion falls back to initial on albumBlush', (
@@ -270,6 +286,7 @@ Future<void> _pumpMosaic(WidgetTester tester, int count) {
       DecadeMosaic(
         stories: [for (var i = 0; i < count; i++) _story('$i', 1990, 'S$i')],
         filter: ThreadFilter.cleared,
+        diameter: threadMosaicFocused,
       ),
     ),
   );

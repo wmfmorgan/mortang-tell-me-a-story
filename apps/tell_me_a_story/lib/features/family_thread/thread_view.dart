@@ -78,6 +78,7 @@ class ThreadView extends StatefulWidget {
     this.onClearFilter,
     this.photos,
     this.photoCache,
+    this.overviewFamilyName,
   });
 
   final List<Story> stories;
@@ -106,6 +107,9 @@ class ThreadView extends StatefulWidget {
   final VoidCallback? onClearFilter;
   final PhotosGateway Function()? photos;
   final ThreadPhotoCache? photoCache;
+
+  /// Family display name for Overview caption (FT-26). Overview density only.
+  final String? overviewFamilyName;
 
   @override
   State<ThreadView> createState() => _ThreadViewState();
@@ -196,6 +200,9 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       heldAnchor: heldAnchor,
       pinnedSides: pinnedSides,
     );
+    if (focusChanged && widget.focusStoryId != previousFocus) {
+      _announcement = _settledLabel();
+    }
   }
 
   @override
@@ -504,7 +511,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
                 constraints.maxWidth,
               ),
             ),
-            if (_announcement != null) _FocusAnnouncement(_announcement!),
+            if (_announcement != null)
+              _FocusAnnouncement(key: ValueKey(_focusId), _announcement!),
           ],
         );
       },
@@ -541,7 +549,14 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
             anchor: 0.5,
             onDensityDelta: widget.onDensityDelta,
             now: widget.now,
-            slivers: _slivers(anchor, height, phone, columnWidth, tail: tail),
+            slivers: _slivers(
+              anchor,
+              height,
+              phone,
+              columnWidth,
+              threadWidth: width,
+              tail: tail,
+            ),
           ),
         ),
       ),
@@ -565,9 +580,13 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
     double height,
     bool phone,
     double columnWidth, {
+    required double threadWidth,
     required double tail,
   }) {
     final last = _rows.rows.length - 1;
+    final overviewCaption =
+        widget.density == FamilyThreadDensity.overview &&
+        widget.overviewFamilyName != null;
     return [
       SliverToBoxAdapter(child: SizedBox(height: height / 2)),
       if (anchor > 0)
@@ -600,6 +619,32 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
           phone: phone,
           columnWidth: columnWidth,
           tail: tail,
+        ),
+      if (overviewCaption)
+        SliverToBoxAdapter(
+          child: Builder(
+            builder: (context) {
+              final alternating =
+                  threadLayoutMode(threadWidth) == ThreadLayoutMode.alternating;
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                  alternating ? 24 : threadContentLead,
+                  30,
+                  alternating ? 24 : 16,
+                  16,
+                ),
+                child: Text(
+                  FamilyThreadCopy.overviewCaption(widget.overviewFamilyName!),
+                  textAlign: alternating ? TextAlign.center : TextAlign.start,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontSize: 13,
+                    fontStyle: FontStyle.italic,
+                    color: albumInkDim,
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       SliverToBoxAdapter(child: SizedBox(height: height / 2)),
     ];
@@ -1371,7 +1416,7 @@ class _ThreadScroll extends CustomScrollView {
 }
 
 class _FocusAnnouncement extends StatelessWidget {
-  const _FocusAnnouncement(this.label);
+  const _FocusAnnouncement(this.label, {super.key});
 
   final String label;
 

@@ -28,8 +28,7 @@ import 'thread_filter.dart';
 import 'thread_focus.dart';
 import 'thread_photo_cache.dart';
 import 'thread_skeleton.dart';
-import 'thread_row_metrics.dart'
-    show threadScrubberExtent, threadSidebarBreakpoint, threadSidebarWidth;
+import 'thread_row_metrics.dart';
 import 'thread_view.dart' show ThreadView, threadPhoneBreakpoint;
 import 'time_scrubber.dart';
 
@@ -375,8 +374,6 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
             ),
           ),
         ),
-        if (!_loading && _density == FamilyThreadDensity.overview)
-          _OverviewCaption(familyName: _familyName),
         if (!wide) _scrubber(vertical: false),
       ],
     );
@@ -550,6 +547,9 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
         onClearFilter: () => _setFilter(ThreadFilter.cleared),
         photos: _photos,
         photoCache: _photoCache,
+        overviewFamilyName: _density == FamilyThreadDensity.overview
+            ? _familyName
+            : null,
       ),
     );
   }
@@ -881,25 +881,6 @@ class _DensityAnnouncement extends StatelessWidget {
       liveRegion: true,
       label: FamilyThreadCopy.showingDensity(density),
       child: const SizedBox.shrink(),
-    );
-  }
-}
-
-class _OverviewCaption extends StatelessWidget {
-  const _OverviewCaption({required this.familyName});
-
-  final String familyName;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-      child: Text(
-        FamilyThreadCopy.overviewCaption(familyName),
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(fontStyle: FontStyle.italic, color: albumInkDim),
-      ),
     );
   }
 }

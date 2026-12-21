@@ -65,7 +65,7 @@ void main() {
 
     await tester.tap(find.text('Overview'));
     await tester.pumpAndSettle();
-    expectOnFocusLine(tester, '2000s · 2 stories');
+    expectOnFocusLine(tester, '2000s');
 
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
@@ -118,7 +118,7 @@ void main() {
 
     await tester.tap(find.text('Overview'));
     await tester.pumpAndSettle();
-    expectOnFocusLine(tester, '2000s · 1 story');
+    expectOnFocusLine(tester, '2000s');
 
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
@@ -186,8 +186,14 @@ void main() {
     await tester.tap(find.text('Overview'));
     await tester.pump();
 
-    expect(find.text('2000s · 1 story'), findsOneWidget);
-    expect(_opacity(tester, find.text('2000s · 1 story')), 1);
+    final decade = find.descendant(
+      of: find.byType(ThreadBeatTile),
+      matching: find.text('2000s'),
+    );
+    expect(decade, findsOneWidget);
+    expect(find.text('1 story'), findsOneWidget);
+    expect(_opacity(tester, decade), 1);
+    expect(find.bySemanticsLabel('2000s, 1 story'), findsOneWidget);
   });
 
   testWidgets(
