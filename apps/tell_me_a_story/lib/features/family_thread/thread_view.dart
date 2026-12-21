@@ -1771,7 +1771,11 @@ class _LandmarkRow extends StatelessWidget {
     final label = _LandmarkLabel(decade);
     final leading = phone
         ? const SizedBox(width: _phoneLeadWidth)
-        : Expanded(child: contentOnLeft ? const SizedBox.shrink() : label);
+        : Expanded(
+            child: contentOnLeft
+                ? const SizedBox.shrink()
+                : Align(alignment: Alignment.centerRight, child: label),
+          );
     final trailing = phone
         ? Expanded(
             child: Padding(
@@ -1779,7 +1783,11 @@ class _LandmarkRow extends StatelessWidget {
               child: Align(alignment: Alignment.centerLeft, child: label),
             ),
           )
-        : Expanded(child: contentOnLeft ? label : const SizedBox.shrink());
+        : Expanded(
+            child: contentOnLeft
+                ? Align(alignment: Alignment.centerLeft, child: label)
+                : const SizedBox.shrink(),
+          );
     return SizedBox(
       height: threadLandmarkRowExtent,
       child: Row(

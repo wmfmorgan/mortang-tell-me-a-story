@@ -359,6 +359,44 @@ void main() {
     },
   );
 
+  testWidgets(
+    'desktop decade landmarks sit beside the center band at 1280 by 900',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      final stories = [
+        _story('old', 1982, 'Old'),
+        _story('mid', 1994, 'Mid'),
+        _story('new', 2004, 'Newest'),
+      ];
+      await tester.pumpWidget(
+        _host(stories, focusStoryId: 'mid', viewport: const Size(1280, 900)),
+      );
+      await tester.pumpAndSettle();
+
+      final view = tester.getRect(find.byType(ThreadView));
+      final spine = view.center.dx;
+      final bandLeft = spine - threadBandLane / 2;
+      final bandRight = spine + threadBandLane / 2;
+
+      final leftSide = tester.getRect(find.text('1990s'));
+      expect(leftSide.right, closeTo(bandLeft, 4));
+      expect(leftSide.left, greaterThan(view.left + view.width * 0.2));
+      final leftRow = tester.getRect(
+        find.byKey(const ValueKey('landmark-1990')),
+      );
+      expect(leftSide.center.dy, closeTo(leftRow.center.dy, 2));
+
+      final rightSide = tester.getRect(find.text('1980s'));
+      expect(rightSide.left, closeTo(bandRight, 4));
+      expect(rightSide.right, lessThan(view.right - view.width * 0.2));
+      final rightRow = tester.getRect(
+        find.byKey(const ValueKey('landmark-1980')),
+      );
+      expect(rightSide.center.dy, closeTo(rightRow.center.dy, 2));
+    },
+  );
+
   testWidgets('a focused card keeps its state across a re-anchor', (
     tester,
   ) async {
