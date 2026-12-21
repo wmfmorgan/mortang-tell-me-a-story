@@ -327,6 +327,7 @@ class _Handle extends StatelessWidget {
         Text(
           label,
           key: const Key('scrubber-handle'),
+          maxLines: 1,
           style: _tickStyle(context),
         ),
       ],
