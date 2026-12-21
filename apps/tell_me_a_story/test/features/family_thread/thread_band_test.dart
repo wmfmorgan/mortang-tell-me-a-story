@@ -122,15 +122,21 @@ void main() {
     expect(start.dy, lessThan(end.dy));
   });
 
-  testWidgets('dash period stays within tolerance on long and short rows', (
+  testWidgets('spine is one continuous terracotta stroke on the centerline', (
     tester,
   ) async {
     await _pumpYears(tester, [1990, 1992], FamilyThreadDensity.browse);
-    _expectDashPeriod(tester, tolerance: 0.03);
-    await tester.pumpWidget(_host([_story('s1990', 1990, 'Y1990')]));
-    await tester.pumpAndSettle();
-    await tester.pump();
-    _expectDashPeriod(tester, tolerance: 0.125);
+    StrokeCap? spineCap;
+    var spineWidth = 0.0;
+    ThreadSceneBandPainter.debugOnSpineStroke = (paint) {
+      spineCap = paint.strokeCap;
+      spineWidth = paint.strokeWidth;
+    };
+    addTearDown(() => ThreadSceneBandPainter.debugOnSpineStroke = null);
+    _scenePainter(tester).paint(Canvas(PictureRecorder()), _sceneSize(tester));
+    expect(spineCap, StrokeCap.round);
+    expect(spineWidth, threadSpineWidth);
+    expect(_scenePath(tester), isNotNull);
   });
 
   testWidgets('a text scale change keeps seams under 1 degree', (tester) async {
@@ -337,14 +343,6 @@ void _expectCentredSpine(WidgetTester tester) {
     (_spineMeanX(tester) - view.center.dx).abs(),
     lessThan((_spineMeanX(tester) - (view.left + 32)).abs()),
   );
-}
-
-void _expectDashPeriod(WidgetTester tester, {required double tolerance}) {
-  final center = _scenePath(tester)!;
-  final metric = center.computeMetrics().single;
-  final count = math.max(1, (metric.length / threadDashUnit).round());
-  final period = metric.length / count;
-  expect(period, closeTo(threadDashUnit, threadDashUnit * tolerance));
 }
 
 List<Offset> _pathSample(WidgetTester tester) {

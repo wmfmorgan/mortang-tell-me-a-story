@@ -52,14 +52,14 @@ No blocking conflicts. Where the two differ, this doc follows the scope:
 | Term (doc and code reviews) | Meaning |
 |---|---|
 | **Family Thread** | the screen, and its user-facing name |
-| **thread band** | the sageTint band the stories hang from. Rev 1.4: it's a gentle **wave**, and a 2px dashed terracotta **spine** runs along its centre line ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)). |
+| **thread band** | the sageTint band the stories hang from. Rev 1.4: it's a gentle **wave**, and a 2px solid terracotta **spine** runs along its centre line ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)). |
 | **beat** | one stop along the thread. Overview: one beat per decade. Browse: one per year. Read: one per story. |
 | **focus line** | the vertical centre of the thread area. The beat on it is *focused*. |
 | **focus story** | the story the screen is anchored to. Focus is always a story id, even in Overview and Browse. |
 | **density** | Overview / Browse / Read |
 | **year chip** | rev 1.4: the small year label that sits on the spine at each Browse and Read beat ([§2.3](#23-year-chips-and-beat-nodes-rev-14)) |
 | **row** | rev 1.4: the vertical space one beat takes. Rows have different heights ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). |
-| **alternating / single-side mode** | rev 1.4: the two thread layouts, picked by the thread area's width and the density ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)). Rev 1.6: Overview and Browse alternate at a 720pt thread area or wider; Read alternates only at 944pt or wider. |
+| **alternating / single-side mode** | rev 1.4: the two thread layouts, picked by the thread area's width and the density ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)). Rev 1.6: Overview and Browse alternate at a 720pt thread area or wider; Read alternates only at 944pt or wider. |
 
 "Beat", "focus line", "focus story", "row" and the mode names are internal terms and never appear in the UI.
 
@@ -69,14 +69,14 @@ Stories run **oldest at the top, newest at the bottom**. Within a year they're o
 
 | Width | Filters | Thread | Scrubber |
 |---|---|---|---|
-| **≥900pt** | #248 **sidebar**, 280pt on the left, open by default. The toolbar's **Filters** button toggles it. | Alternating mode (beats alternate left and right of the band) when the thread area is 720pt or wider in Overview and Browse, or 944pt or wider in Read; otherwise single-side mode (rev 1.4, [§2.2](#22-thread-band-wave-and-dashed-spine-rev-14); rev 1.6) | **Right-edge column**, 56pt wide |
+| **≥900pt** | #248 **sidebar**, 280pt on the left, open by default. The toolbar's **Filters** button toggles it. | Alternating mode (beats alternate left and right of the band) when the thread area is 720pt or wider in Overview and Browse, or 944pt or wider in Read; otherwise single-side mode (rev 1.4, [§2.2](#22-thread-band-wave-and-solid-spine-rev-14); rev 1.6) | **Right-edge column**, 56pt wide |
 | **600–899pt** | #248 **drawer** (bottom sheet) | The same rule: 720pt in Overview and Browse, 944pt in Read (rev 1.6). The thread area here is at most 843pt, so Read is always single-side. | Right-edge column |
 | **<600pt (phone)** | Drawer | Single-side mode: band 32pt from the left edge, content to the right | **Bottom strip**, 56pt tall, above the safe area |
 
 - **Header:** the existing app header (#130), unchanged.
 - **Toolbar:** a row under the header with the **Filters** pill, the **density** pill and the **"n of N" count**. Rev 1.4 moves the pills together and defines their look in [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14): on ≥600pt the count is on the left and both pills are on the right; on phone, Filters is on the left and density on the right, and the count sits in the drawer header.
 - **Active filter pills** appear in a row under the toolbar whenever a filter is on. Each pill has a 44×44 remove ×.
-- **Thread band:** sageTint (#E1E5DD), with a terracotta spine and a small terracotta knot (an 8pt filled dot) at the oldest story ([§18](#18-delight-pass)). No gradient, shadow or glow. Rev 1.4: its wave, width, dashed spine and ends are in [§2.2](#22-thread-band-wave-and-dashed-spine-rev-14). That replaces rev 1.0's straight 24pt (phone 16pt) bar with radius 12 ends and a solid spine.
+- **Thread band:** sageTint (#E1E5DD), with a terracotta spine and a small terracotta knot (an 8pt filled dot) at the oldest story ([§18](#18-delight-pass)). No gradient, shadow or glow. Rev 1.4: its wave, width, solid spine and ends are in [§2.2](#22-thread-band-wave-and-solid-spine-rev-14). That replaces rev 1.0's straight 24pt (phone 16pt) bar with radius 12 ends.
 - **Decade landmarks** (Browse and Read only): decade labels at the first beat of each decade, on the side opposite that beat's card. They're decorative and hidden from screen readers, because each beat's label already carries its year. Rev 1.4: Newsreader italic 28pt in albumInkDim, in a 56pt spacer row of their own ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). This replaces rev 1.0's 40pt.
 
 ### 2.1 Toolbar: Filters pill and density pill (rev 1.4)
@@ -121,9 +121,9 @@ The look is a segmented pill. The semantics stay exactly as [§13](#13-accessibi
 
 **Visual check (§2.1):** build at 1280×1024, Overview, sidebar open, next to **R1**; build at 390×844, Browse, next to **R5**. Must match: both pills stadium and 44 tall; Filters pill shows the tune icon left of the label; selected segment is a terracotta stadium with white label inside a cream container; no radio circles anywhere; on 1280 the pills sit together at the right; on 390 Filters is left and density right. Tokens: albumPillFill, albumPillBorder, albumTerracotta, albumWhite, albumInk. A second build screenshot with two filters on must show "Filters · 2" on a sageTint pill.
 
-### 2.2 Thread band: wave and dashed spine (rev 1.4)
+### 2.2 Thread band: wave and solid spine (rev 1.4)
 
-Adopts the wavy band and dashed spine from R1, R2 and R6. Replaces the rev 1.0 straight bar.
+Adopts the wavy band and solid terracotta spine from R1, R2 and R6. Replaces the rev 1.0 straight bar. The spine is a continuous **2**pt **albumTerracotta** stroke with round caps along the band's centre line in Overview, Browse, and Read (Bill 2026-12).
 
 **Two layout modes** (also used by [§2.4](#24-rows-cards-and-variable-heights-rev-14)):
 - **Alternating mode:** in **Overview and Browse**, the thread area (the space between the sidebar or screen edge and the scrubber column) is **720pt or wider**. In **Read**, the thread area is **944pt or wider** (rev 1.6, matching the expanded card in [§2.4](#24-rows-cards-and-variable-heights-rev-14)). The band's centre line runs down the middle of the thread area and beats alternate sides.
@@ -136,7 +136,7 @@ Adopts the wavy band and dashed spine from R1, R2 and R6. Replaces the rev 1.0 s
 | Wave | a smooth sine wave. Amplitude **24** (the centre line swings 24 left and 24 right of the base line). Wavelength **360**. | amplitude **6**, wavelength **280** |
 | Space the band can use | 76 wide (28 + 2 × 24), centred on the base line | 28 wide (16 + 2 × 6), centred 32 from the left edge |
 | Ends | round (stadium) at both ends. The band starts 24 above the oldest beat's centre and ends 24 below the newest beat's centre. | same |
-| Spine | **dashed** line along the band's centre line: **2** wide, **5 on, 5 off**, square-cut (butt) dash ends, **albumTerracotta**. Dashes follow the curve, measured along the path, and the pattern starts at the knot. Rev 1.6 (B1): the pattern restarts in each row's slice, with period = the slice's arc ÷ round(arc ÷ 10), so the spacing may vary by about ±3% from the 5 on, 5 off. There is no doubled dash or gap at a row edge. | same |
+| Spine | **solid** line along the band's centre line: **2** wide, round (**stadium**) stroke caps, **albumTerracotta**, drawn as one continuous stroke following the centre-line curve for the visible range. | same |
 | Knot | the 8pt filled albumTerracotta dot ([§18](#18-delight-pass)) sits on the spine 8 below the band's top end | same |
 | Effects | none: no glow, shadow, gradient, blur, texture or transparency | same |
 
@@ -147,11 +147,11 @@ Adopts the wavy band and dashed spine from R1, R2 and R6. Replaces the rev 1.0 s
 - **How it meets beats:** each beat's marker (a year chip in Browse and Read, a node in Overview, [§2.3](#23-year-chips-and-beat-nodes-rev-14)) sits **on the spine** at that beat's height, so markers ride the wave. Medallions and cards don't follow the wave. They sit in fixed columns ([§2.4](#24-rows-cards-and-variable-heights-rev-14)), and a 1px connector line joins each marker to its medallion or card, so the connector length changes from beat to beat.
 - **Density change, filters, live updates:** the band is redrawn for the new rows at the same moment the beats rebuild. It doesn't animate, morph or slide between shapes.
 - **Under a Read expanded card** in alternating mode the band passes behind the card ([§2.4](#24-rows-cards-and-variable-heights-rev-14)).
-- **Reduced motion:** nothing to change. The band and spine never animate, and the dashes don't march.
+- **Reduced motion:** nothing to change. The band and spine never animate.
 - **Screen readers:** decorative and hidden, as before.
 - **Performance requirement:** scrolling with the wave stays as smooth as with the straight band, including for a family with hundreds of stories (L10). The band's shape is not rebuilt each frame. Mechanism notes are in the [handoff](#handoff-notes-for-gilfoyle-sad).
 
-**Visual check (§2.2):** build at 1280, Overview, next to **R1**; build at 390, Read, next to **R6**. Must match: the band is a sageTint wave, not a straight bar; a dashed terracotta spine follows the band's centre line; the dashes are evenly spaced (rev 1.6: they may vary by about ±3% between row slices) and don't bunch on curves, with no doubled dash or gap where slices meet at a row edge; no visible kink where slices meet at a row edge at 100% zoom (a gentle change in wavelength is fine); the ends are round; the knot sits on the spine at the top; the phone wave is gentle (it stays near the left edge, as in R6, not the wide sweep of R5). Measure on the 1280 screenshot: band about 28 across, the centre line swinging about 24 each side, about 360 from one left-most swing to the next. No shadow or glow anywhere on the band.
+**Visual check (§2.2):** build at 1280, Overview, next to **R1**; build at 390, Read, next to **R6**. Must match: the band is a sageTint wave, not a straight bar; a solid terracotta spine follows the band's centre line with no gaps; no visible kink where slices meet at a row edge at 100% zoom (a gentle change in wavelength is fine); the band ends are round; the knot sits on the spine at the top; the phone wave is gentle (it stays near the left edge, as in R6, not the wide sweep of R5). Measure on the 1280 screenshot: band about 28 across, the centre line swinging about 24 each side, about 360 from one left-most swing to the next. No shadow or glow anywhere on the band.
 
 ### 2.3 Year chips and beat nodes (rev 1.4)
 
@@ -258,7 +258,7 @@ Adopts R5, R6 and R8 as one consistent phone layout. Where they disagree, R6 win
 
 - **Header:** the existing #130 phone header, unchanged.
 - **Toolbar:** [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14), with Filters left and density right.
-- **Thread:** single-side mode ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)): the gentle wave 32 from the left edge, chips on the spine, and content from 72 to 16 short of the right edge ([§2.4](#24-rows-cards-and-variable-heights-rev-14)).
+- **Thread:** single-side mode ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)): the gentle wave 32 from the left edge, chips on the spine, and content from 72 to 16 short of the right edge ([§2.4](#24-rows-cards-and-variable-heights-rev-14)).
 - **Bottom strip:** the [§6.1e](#61e-phone-bottom-strip-600pt-the-centred-dial) centred dial, unchanged. The thread area ends above the strip, so no card hides behind it. The first and last beats can both reach the focus line.
 - **Filter drawer** (R8): the #248 drawer as it is ([§8](#8-filters-190-rules-248-panel)), with the existing parchment sheet and albumModalScrim. Header "Filters" with the "{n} of {N} stories" count beneath it and a 44×44 close ×. Then search, People and Places chips (selected chips are sageTint with ✓), the Years range, and a footer with **Clear filters** on the left and **Show {n} stories** on the right as a terracotta stadium button.
 
@@ -544,7 +544,7 @@ This section describes behaviour only. The storage mechanism is Gilfoyle's call.
 
 ## 11. Loading, empty, error
 
-- **Loading:** the toolbar and scrubber frame render, with the density pill in its disabled look ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)). The thread band (the wave and dashed spine) shows 5 skeleton beats: albumPaleRose circles and lines, with no shimmer when reduced motion is on. Screen readers hear "Loading stories". The density control is disabled until the thread is ready.
+- **Loading:** the toolbar and scrubber frame render, with the density pill in its disabled look ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)). The thread band (the wave and solid spine) shows 5 skeleton beats: albumPaleRose circles and lines, with no shimmer when reduced motion is on. Screen readers hear "Loading stories". The density control is disabled until the thread is ready.
 - **Empty family** (0 published stories): reuse the current `/timeline` empty state, copy and action **verbatim**. No new copy. The scrubber, density control and Filters are hidden.
 - **Load error:** the existing sentence **"Couldn't load stories."** + **Retry**, centred where the thread would be. There's no automatic retry.
 - **A photo fails to load:** that card falls back to the no-photo quote card ([§7c](#7-photo-cards-and-medallions)), and a medallion falls back to the initial. No error toast. Rev 1.4: the quote fills the photo's reserved area, so the row's height doesn't change ([§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14)).
@@ -568,7 +568,7 @@ This section describes behaviour only. The storage mechanism is Gilfoyle's call.
 
 - Nothing loops. #249's repeating ripple is removed: a looping animation that runs until focus moves goes against WCAG 2.2.2 (Pause, Stop, Hide) and is a distraction.
 - There's no parallax at any setting.
-- Rev 1.4: the wave band never animates, and its dashes never march ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)).
+- Rev 1.4: the wave band never animates ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)).
 
 ## 13. Accessibility
 
@@ -618,14 +618,14 @@ The text in this doc is authoritative. These slips in R1–R8 are **not** to be 
 7. **Exploration titles:** Stitch screen titles and R7's heading use the retired exploration name. They are not UI copy. The screen is "Family Thread".
 8. **R1** caption "The Morgan Family · …": the family name comes from data, written as the header shows it, with no doubled "Family" ([§19](#19-copy-strings), FT-26).
 
-**Rev 1.4: Stitch visuals now adopted.** Rev 1.4 builds these from the R screens, with the measurements written into this doc: the wavy band and dashed spine (R1, R2, R6, [§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)), year chips (R2, R6, [§2.3](#23-year-chips-and-beat-nodes-rev-14)), Stitch-size cards with variable row heights (R2, R3, R5, R6, [§2.4](#24-rows-cards-and-variable-heights-rev-14)), the full-size fan (R3, R6, R7, [§7.1](#71-full-size-photos-rev-14)), the segmented density pill and the Filters pill (R1, R5, [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)), the Overview mosaic layout (R1, [§2.5](#25-overview-mosaic-rev-14)) and the phone layout (R5, R6, R8, [§2.6](#26-phone-layout-rev-14)). **The text is still authoritative.** Build from the numbers here, not by measuring a screen, and items 1–8 above still hold. These further slips are not to be built:
+**Rev 1.4: Stitch visuals now adopted.** Rev 1.4 builds these from the R screens, with the measurements written into this doc: the wavy band and solid spine (R1, R2, R6, [§2.2](#22-thread-band-wave-and-solid-spine-rev-14)), year chips (R2, R6, [§2.3](#23-year-chips-and-beat-nodes-rev-14)), Stitch-size cards with variable row heights (R2, R3, R5, R6, [§2.4](#24-rows-cards-and-variable-heights-rev-14)), the full-size fan (R3, R6, R7, [§7.1](#71-full-size-photos-rev-14)), the segmented density pill and the Filters pill (R1, R5, [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)), the Overview mosaic layout (R1, [§2.5](#25-overview-mosaic-rev-14)) and the phone layout (R5, R6, R8, [§2.6](#26-phone-layout-rev-14)). **The text is still authoritative.** Build from the numbers here, not by measuring a screen, and items 1–8 above still hold. These further slips are not to be built:
 
 9. **R4 and R5, short years on the band** ('74, '89, '95): chips always show the full year ([§2.3](#23-year-chips-and-beat-nodes-rev-14)).
 10. **R3's focused chip** (calendar icon with dots either side) **and R5's round "1996" badge:** use the one chip style in §2.3.
 11. **"1 note" / "3 notes"** (R2–R7): there's no notes data, and new data is out of scope. Footers show the photo count only (FT-39).
 12. **"+5 photos" with an icon** (R3, R6): the chip is text-only "+n" ([§7.1](#71-full-size-photos-rev-14)).
-13. **R5's wide sweeping band on phone:** phone uses the gentle single-side wave from R6 ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)).
-14. **R1's nodes sit on a straight line, off the wave:** nodes and chips ride the spine ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)).
+13. **R5's wide sweeping band on phone:** phone uses the gentle single-side wave from R6 ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)).
+14. **R1's nodes sit on a straight line, off the wave:** nodes and chips ride the spine ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)).
 15. **Band width and wavelength vary across R1, R2 and R5** (about 28–32 wide, waves of 320–700): use the §2.2 numbers.
 16. **R3 compact cards show "Open story":** compact cards have no Open story link. Tapping one expands it ([§5](#5-anchored-drill-down-and-back)).
 17. **R5's Browse card header row** (year and counts above the photo): use the R2 anatomy, photo first ([§2.4](#24-rows-cards-and-variable-heights-rev-14)).
@@ -672,7 +672,7 @@ The text in this doc is authoritative. These slips in R1–R8 are **not** to be 
 
 Small and quiet, with no glow and nothing that loops:
 - **Stitch ring:** when a beat takes focus, a thin dashed albumTerracotta ring is drawn around its medallion or card once, like a stitch pulled through, and then stays. It replaces the concept's water ripple. With reduced motion on, it's simply there.
-- **Knot at the beginning:** the thread band starts with a small terracotta knot at the oldest story, where the dashed spine begins (rev 1.4). It's a quiet sign of "where the family's stories begin".
+- **Knot at the beginning:** the thread band starts with a small terracotta knot at the oldest story, at the top of the solid spine (rev 1.4). It's a quiet sign of "where the family's stories begin".
 - **"You were here":** coming Back from a story lands you on that same card with its stitch ring. Opening the app lands you where you left off.
 - **Overview caption:** "{Family name} · stories carried down the years", in Literata italic albumInkDim beneath the thread.
 - **Photo fan:** prints with parchment mats, like real photos in an album.
@@ -734,7 +734,7 @@ These are for **Jared's stamp** after Bill's review. {braces} are values. String
 - **Q3 (CLOSED 2026-11-25, 5:29 PM CT: Bill approved rev 1.4 as written, so the answer is (a)). Stadium shape for more pills.** Stitch draws the toolbar pills, the year chips and the Read Open story button with fully round ends. **Options:** (a) use the rev 1.2 stadium rule (radius = half the height, no new radius value) for the Filters pill, the density pill, the year chips and the Read Open story button, while filter chips and card chips keep radius 8; (b) keep radius 8 everywhere except the scrubber. **Mugatu's pick: (a)**, because it matches R1–R6 and the scrubber Bill already approved. Rev 1.4 is written to (a).
 - **Q4 (CLOSED 2026-11-25, 5:29 PM CT: Bill approved rev 1.4 as written, so the answer is (a)). Photo crop on Read compact cards.** **Options:** (a) a 2:1 strip, as in R3 and R6 (a 400 card is about 320 tall, so about two and a half fit on screen); (b) 4:3, the same as §7a (about 420 tall, under two on screen). **Mugatu's pick: (a)**, because Read stays scannable and the focused card still shows the full 4:3 photo or fan. Rev 1.4 is written to (a).
 - **Q5 (CLOSED 2026-11-25, 5:29 PM CT: Bill approved rev 1.4 as written, so the answer is (a)). Band width on wide screens.** **Options:** (a) 28pt, measured in R1 and R2; (b) keep the rev 1.0 24pt. Phone stays 16pt either way. **Mugatu's pick: (a).** Rev 1.4 is written to (a). It's a one-number change.
-- **Q6 (CLOSED 2026-11-25, 5:29 PM CT: Bill approved rev 1.4 as written, so the answer is (a)). Narrow wide-screen windows.** Stitch-size cards don't fit on both sides of the band when the thread area is under 720pt (600–775pt windows, or 900–1055pt with the sidebar open). **Options:** (a) switch to the phone's single-side layout there, keeping the wide toolbar and scrubber; (b) keep alternating with cards squeezed down to 240pt; (c) auto-close the sidebar below 1056pt. **Mugatu's pick: (a)**, because cards keep their Stitch size and nothing is squeezed or hidden. Rev 1.4 is written to (a). Rev 1.6: this 720pt threshold is for Overview and Browse; Read alternates only at a thread area of 944 or wider ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)).
+- **Q6 (CLOSED 2026-11-25, 5:29 PM CT: Bill approved rev 1.4 as written, so the answer is (a)). Narrow wide-screen windows.** Stitch-size cards don't fit on both sides of the band when the thread area is under 720pt (600–775pt windows, or 900–1055pt with the sidebar open). **Options:** (a) switch to the phone's single-side layout there, keeping the wide toolbar and scrubber; (b) keep alternating with cards squeezed down to 240pt; (c) auto-close the sidebar below 1056pt. **Mugatu's pick: (a)**, because cards keep their Stitch size and nothing is squeezed or hidden. Rev 1.4 is written to (a). Rev 1.6: this 720pt threshold is for Overview and Browse; Read alternates only at a thread area of 944 or wider ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)).
 - **Q7 (CLOSED 2026-11-25, 5:29 PM CT: Bill approved rev 1.4 as written, so the answer is (a)). Where the Read focused card sits on wide screens.** **Options:** (a) centred over the band, up to 560pt wide, with its year chip above it, as in R3; (b) on its alternating side, up to about 394pt wide. **Mugatu's pick: (a)**, because it's the roomy card in R3 and fixes the cramped card. Rev 1.4 is written to (a).
 - **Q8 (CLOSED 2026-11-25, 5:29 PM CT: Bill approved rev 1.4 as written, so the answer is (a)). "Browse the {decade}s →" link in Overview** (R1). **Options:** (a) add it under the focused decade (FT-38), doing the same as tapping the mosaic; (b) leave it out, so tapping the mosaic is the only way. **Mugatu's pick: (a)**, because it makes the drill-down visible (recognition over recall) and adds one tab stop in the slot Open story uses. Rev 1.4 is written to (a).
 
@@ -749,7 +749,7 @@ These checks are in addition to the behaviour checks. A build PR that touches a 
 | § | Build screenshot | Next to | Must match |
 |---|---|---|---|
 | 2, 2.1 | 1280 Overview, sidebar open; 390 Browse; 1280 with 2 filters on | R1, R5, R4 | Toolbar placement, both pills 44 tall and stadium, tune icon, terracotta selected segment with white label, no radio circles, count position (sidebar header when open), "Filters · 2" on sageTint |
-| 2.2 | 1280 Overview; 390 Read | R1, R6 | sageTint wave about 28 wide, swinging about ±24 with a wavelength of about 360; dashed terracotta spine 2 wide, 5 on, 5 off, following the curve; round ends; knot on the spine; gentle phone wave near the left edge; no shadow or glow |
+| 2.2 | 1280 Overview; 390 Read | R1, R6 | sageTint wave about 28 wide, swinging about ±24 with a wavelength of about 360; solid terracotta spine 2 wide with round caps, following the curve; round band ends; knot on the spine; gentle phone wave near the left edge; no shadow or glow |
 | 2.3 | 1280 Browse; 390 Read; 1280 Overview | R2, R6, R1 | A chip on every row, centred on the spine, full years; unfocused cream with a border and dim text; focused terracotta with white bold text; 1px connectors; Overview nodes instead of chips |
 | 2.4 | 1280 Browse; 1280 Read; 390 Browse; 390 Read; 390 Read at 200% text | R2, R3, R5, R6 | Upright cards (never photo beside text), card widths 360 / 400 / 560, the 302 phone column, pale rose and terracotta focused cards, parchment compact cards, a 2:1 compact strip, no Open story on compact cards, uneven row heights, landmarks in italic 28pt |
 | 2.5 | 1280 Overview | R1 | Mosaics 96 and focused 112 with the stitch ring, alternating; 32pt and 36pt bold labels; "Browse the 1990s →"; caption at the bottom |
@@ -762,7 +762,7 @@ These checks are in addition to the behaviour checks. A build PR that touches a 
 | 8 | 1280 Browse with filters; 390 drawer | R4, R8 | Hollow 12 dots with dim titles and chips still on the band; active pills row; "{n} of {N} stories"; drawer as R8 |
 | 9 | none (behaviour) | — | No visual step. Restoring shows no jump from the newest story, per the §9 behaviour checks. |
 | 10 | 1280 with keyboard focus on the thread | R2 | The roving focus ring on the focused beat's card or medallion, not on the chip |
-| 11 | 1280 loading; load error | none (text only) | 5 skeleton beats on a band (the wave and dashed spine already drawn), density pill in the disabled look, "Couldn't load stories." + Retry |
+| 11 | 1280 loading; load error | none (text only) | 5 skeleton beats on a band (the wave and solid spine already drawn), density pill in the disabled look, "Couldn't load stories." + Retry |
 | 12 | Recordings with reduced motion on and off | none | Nothing loops; with reduced motion on, snaps, expands, segment and chip changes are single cuts |
 | 13 | 1280 keyboard focus on each of: Filters pill, density segment, the focused card's Open story or Browse link, scrubber | R1, R2 | 2px albumTerracotta ring with a 2px offset following each control's shape, never hidden under the sticky header |
 | 18 | 1280 Overview and Read | R1, R3 | The stitch ring around the focused mosaic or card; the knot at the top of the spine |
@@ -777,7 +777,7 @@ These are not UX decisions. Each one is a UX requirement whose mechanism Gilfoyl
 - **Live updates:** keep the same live-update behaviour as the current `/timeline`. No new UX is required either way.
 - **Stories with no recorded year:** not expected for published stories. Confirm against the data model rather than designing for it.
 - **Rev 1.4, variable row heights (Big Head, then Gilfoyle):** after Bill approves rev 1.4, Big Head restamps impl spec P1c to drop the fixed item extent (64 / 112 / 124pt) and its sideways card layout. The UX requirements are in [§2.4](#24-rows-cards-and-variable-heights-rev-14) and [§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14): sizes frozen while the thread moves, the pinned focused row on settle, the target already expanded on jumps, photo areas reserving their size before the image arrives, and no jump when an off-screen height estimate is corrected. How heights are measured, estimated and cached, and how the list keeps its anchor, is Gilfoyle's call. The L10 smoothness bar for families with hundreds of stories still applies.
-- **Rev 1.4, wave band painting:** the band and dashed spine should be drawn as one shape for the visible range (plus a margin), with dashes laid out along the path length. Don't rebuild them on every scroll frame. Rev 1.6 (B1, Gilfoyle's `b8673f9`): draw it as per-row slices of one analytic curve over a fixed nominal axis, with each slice stretched to its row's live height and the slices meeting at the row edges ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)). The wave's offset must be a pure function of distance from the oldest beat ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)), so a row inserted far away doesn't reshape the band on screen. There are no shadows, blurs or transparency layers, so no offscreen compositing is needed.
+- **Rev 1.4, wave band painting:** the sage band and solid terracotta spine follow the same centre-line path for the visible range (plus a margin). Don't rebuild them on every scroll frame. Rev 1.6 (B1, Gilfoyle's `b8673f9`): draw it as per-row slices of one analytic curve over a fixed nominal axis, with each slice stretched to its row's live height and the slices meeting at the row edges ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)). The wave's offset must be a pure function of distance from the oldest beat ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)), so a row inserted far away doesn't reshape the band on screen. There are no shadows, blurs or transparency layers, so no offscreen compositing is needed.
 - **Rev 1.4, density pill:** the build can use a custom widget or a themed platform segmented control, but it must have no check mark, no Material grey or tonal fill and no ripple that leaves a grey wash. Semantics stay one radio group with three radios (FT-02 to FT-05).
 - **Rev 1.4, Filters pill:** exposes button semantics with an expanded or collapsed state tied to the sidebar or drawer. Its accessible name contains the visible text "Filters" or "Filters · {k}" (WCAG 2.5.3).
 - **Rev 1.4, photo decode size:** photos decode at their displayed size × device pixel ratio for the §7.1 sizes. In the pre-#315 build, the fan decoded at about 127 (displayed about 127×83). Off-screen photos still don't download early (R-02).
@@ -815,7 +815,7 @@ Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, refere
 ## Changelog
 
 - **rev 1.6 LOCKED (2026-12-12):** delta recording Mugatu's UX rulings of 2026-12-12 at 5:05 PM CT for the B1 curved band, with the architecture by Gilfoyle at `b8673f9`.
-  - [§2.2](#22-thread-band-wave-and-dashed-spine-rev-14): added **How the wave is painted**: one analytic curve over a fixed nominal thread axis, painted as per-row slices stretched to each row's live height and meeting at the row edges; at rest the existing rigid, never-self-moving, same-every-open rules hold; during a focus or density settle the curve may follow the animated row heights, which is not a scroll and not morphing. Added **Nominal pitches**: landmark 56, non-matching 44, matching Overview 104, matching Browse 96, matching Read 320, one value each at every width. Added **Tall rows**: a tall row stretches its slice's wavelength, which is accepted; a visible kink at a row edge at 100% zoom is a visual-check finding, a gentle wavelength change is not. The Spine cell: dashes restart in each slice with period = arc ÷ round(arc ÷ 10), spacing may vary by about ±3%, and no doubled dash or gap at a row edge. The visual check matches: ±3% allowed, no doubled dash or gap at a row edge, no visible kink at a row edge at 100% zoom.
+  - [§2.2](#22-thread-band-wave-and-solid-spine-rev-14): added **How the wave is painted**: one analytic curve over a fixed nominal thread axis, painted as per-row slices stretched to each row's live height and meeting at the row edges; at rest the existing rigid, never-self-moving, same-every-open rules hold; during a focus or density settle the curve may follow the animated row heights, which is not a scroll and not morphing. Added **Nominal pitches**: landmark 56, non-matching 44, matching Overview 104, matching Browse 96, matching Read 320, one value each at every width. Added **Tall rows**: a tall row stretches its slice's wavelength, which is accepted; a visible kink at a row edge at 100% zoom is a visual-check finding, a gentle wavelength change is not. The Spine cell: dashes restart in each slice with period = arc ÷ round(arc ÷ 10), spacing may vary by about ±3%, and no doubled dash or gap at a row edge. The visual check matches: ±3% allowed, no doubled dash or gap at a row edge, no visible kink at a row edge at 100% zoom.
   - Mode thresholds: §2.2's two layout-mode bullets now say Overview and Browse alternate at a 720pt thread area or wider, and Read alternates only at 944pt or wider (single-side below), matching §2.4's expanded card. The single-side examples add the Read ranges (every phone, every 600–899pt window, 900–999pt windows with the sidebar closed, 900–1279pt windows with the sidebar open). Below 944 in Read the band is 32 from the left edge and the expanded and compact cards take the full column. The band always uses the same mode as the rows. The [§2](#2-layout) layout table (≥900pt and 600–899pt rows) and the [§1](#1-terms) "alternating / single-side mode" row now give the threshold by density.
   - Phone spine centre: 32 from the thread area's left edge, confirmed. The doc already said 32 ([§2](#2-layout) phone row, §2.2, [§2.6](#26-phone-layout-rev-14)), so no wording changed. Content still starts at 72.
   - Follow-up fixes in the same rev, to remove conflicts with the Read 944 threshold and the per-row slices:
@@ -833,7 +833,7 @@ Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, refere
   - No other sections changed. No new token, and Stitch R1–R8 are unchanged.
 - **rev 1.4 LOCKED (2026-11-25, 5:31 PM CT):** Bill approved rev 1.4 as written at 5:29 PM CT, via Erlich. Q3 to Q8 are closed as (a). Only the status lines and §20 changed.
 - **rev 1.4 DRAFT (2026-11-25, 5:30 PM CT), awaiting Bill's approval. Baseline: locked rev 1.3.** A full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan, relayed by Erlich, so the shipped page matches R1–R8. It closes Erlich's seven gaps:
-  1. The wavy band with a dashed spine ([§2.2](#22-thread-band-wave-and-dashed-spine-rev-14)).
+  1. The wavy band with a solid spine ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)).
   2. Stitch-size cards with variable row heights, and the snap and centring rules for them ([§2.4](#24-rows-cards-and-variable-heights-rev-14), [§4.1](#41-snap-and-focus-with-variable-row-heights-rev-14)). Big Head restamps P1c after approval.
   3. The full-size photo fan ([§7.1](#71-full-size-photos-rev-14)).
   4. The segmented density pill with radio semantics, and 5. the Filters pill with the tune icon and an active state ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)).

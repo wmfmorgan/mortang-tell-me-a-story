@@ -67,7 +67,7 @@ void main() {
     expect(find.text('S1999'), findsOneWidget);
   });
 
-  testWidgets('band uses sageTint and a 2px dashed terracotta spine', (
+  testWidgets('band uses sageTint and a 2px solid terracotta spine', (
     tester,
   ) async {
     Color? bandColor;
@@ -102,7 +102,7 @@ void main() {
     expect(spine.g, closeTo(albumTerracotta.g, 1e-6));
     expect(spine.b, closeTo(albumTerracotta.b, 1e-6));
     expect(spineWidth, threadSpineWidth);
-    expect(spineCap, StrokeCap.butt);
+    expect(spineCap, StrokeCap.round);
   });
 
   testWidgets('list semantics label is Family Thread, N stories', (
