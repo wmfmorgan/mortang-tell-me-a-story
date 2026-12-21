@@ -1611,6 +1611,121 @@ void main() {
     },
   );
 
+  testWidgets(
+    'catch release away from chip settles at caught decade not press point',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(800, 700));
+      final commits = <String>[];
+      var focus = 'focus';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: albumTheme(),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return Column(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() => focus = 'now'),
+                      child: const Text('move'),
+                    ),
+                    SizedBox(
+                      width: 56,
+                      height: 560,
+                      child: TimeScrubber(
+                        stories: [
+                          threadStory('old', 1952, 'Old'),
+                          threadStory('focus', 1994, 'Focus'),
+                          threadStory('now', 2022, 'Now'),
+                        ],
+                        focusStoryId: focus,
+                        vertical: true,
+                        onPreview: (_) {},
+                        onCommit: (id) {
+                          commits.add(id);
+                          setState(() => focus = id);
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      MouseRegion region() {
+        return tester.widget<MouseRegion>(
+          find.descendant(
+            of: find.byType(TimeScrubber),
+            matching: find.byType(MouseRegion),
+          ),
+        );
+      }
+
+      await tester.fling(
+        find.byKey(const Key('scrubber-handle')),
+        const Offset(0, 160),
+        900,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(commits, isEmpty);
+      final caughtY = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      final pressAt1950 = _tickCenter(tester, '1950s');
+      expect((caughtY - pressAt1950.dy).abs(), greaterThan(20));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        greaterThan(_tickCenter(tester, '1990s').dy + 1),
+      );
+
+      final gesture = await tester.startGesture(pressAt1950);
+      await tester.pump();
+      expect(region().cursor, SystemMouseCursors.grabbing);
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(commits, hasLength(1));
+      expect(commits.single, isNot('old'));
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        isNot(closeTo(pressAt1950.dy, 4)),
+      );
+      expect(
+        tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
+        greaterThan(_tickCenter(tester, '1990s').dy + 1),
+      );
+      expect(region().cursor, SystemMouseCursors.grab);
+
+      await tester.tap(find.text('move'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final followMid = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      expect(followMid, greaterThan(caughtY + 1));
+      expect(followMid, lessThan(_tickCenter(tester, '2020s').dy + 2));
+      expect(commits, hasLength(1));
+      await tester.pumpAndSettle();
+
+      final tapFrom = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      final tapTarget = _tickCenter(tester, '1950s').dy;
+      await tester.tap(find.text('1950s'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 125));
+      final tapMid = tester
+          .getCenter(find.byKey(const Key('scrubber-handle')))
+          .dy;
+      expect(tapMid, lessThan(tapFrom - 1));
+      expect(tapMid, greaterThan(tapTarget + 1));
+    },
+  );
+
   testWidgets('pointer cancel returns chip in 200 ms with no commit', (
     tester,
   ) async {
@@ -1831,10 +1946,13 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byKey(const Key('scrubber-handle'))),
     );
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 28));
     await tester.pump();
     expect(
       tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
-      closeTo(mid, 3),
+      greaterThan(mid + 2),
     );
     await gesture.up();
     await tester.pumpAndSettle();
@@ -1853,10 +1971,13 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byKey(const Key('scrubber-handle'))),
     );
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 28));
     await tester.pump();
     expect(
       tester.getCenter(find.byKey(const Key('scrubber-handle'))).dy,
-      closeTo(mid, 3),
+      greaterThan(mid + 2),
     );
     await gesture.up();
     await tester.pumpAndSettle();

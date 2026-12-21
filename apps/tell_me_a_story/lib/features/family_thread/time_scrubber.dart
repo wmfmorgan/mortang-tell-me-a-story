@@ -46,6 +46,8 @@ class _TimeScrubberState extends State<TimeScrubber>
   var _reduceMotion = false;
   int? _lastDetent;
   String? _pendingCommitId;
+  var _caughtMidMotion = false;
+  var _dialTapConsumed = false;
 
   // An accepted pan reports pointer cancel as onPanEnd, not onPanCancel.
   var _pointerCancelled = false;
@@ -168,7 +170,9 @@ class _TimeScrubberState extends State<TimeScrubber>
         chipIndex: _chipIndex,
         focus: _focus,
         dragging: _dialPhase == _DialPhase.dragging,
-        onTap: _tap,
+        onDialTapUp: _dialTapUp,
+        onCatchPointerDown: _onDialPointerDown,
+        onCatchPointerUp: _onDialPointerUp,
         onDialStart: _dialPanStart,
         onDialUpdate: _dialPanUpdate,
         onDialEnd: _dialPanEnd,
@@ -205,10 +209,15 @@ class _TimeScrubberState extends State<TimeScrubber>
   }
 
   void _tap(double t) {
-    if (widget.vertical && _dialPhase != _DialPhase.idle) {
-      _chip.stop();
-      _pendingCommitId = null;
-      _dialPhase = _DialPhase.idle;
+    if (widget.vertical) {
+      if (_dialPhase != _DialPhase.idle) {
+        _chip.stop();
+        _pendingCommitId = null;
+        _dragId = null;
+        _lastDetent = null;
+        _dialPhase = _DialPhase.idle;
+        setState(() {});
+      }
     }
     final id = _model.tapPick(t, widget.focusStoryId)?.id;
     if (id != null) _commitTo(id);
@@ -284,6 +293,19 @@ class _TimeScrubberState extends State<TimeScrubber>
     widget.onPreview(null);
   }
 
+  void _onDialPointerDown() {
+    if (_dialPhase == _DialPhase.gliding ||
+        (_dialPhase == _DialPhase.idle && _chip.isAnimating)) {
+      _catchDial();
+    }
+  }
+
+  void _onDialPointerUp() {
+    if (_caughtMidMotion) {
+      _catchTapRelease();
+    }
+  }
+
   void _catchDial() {
     if (_model.firstEligibleIndex == _model.lastEligibleIndex) return;
     if (_dialPhase == _DialPhase.idle && !_chip.isAnimating) return;
@@ -291,25 +313,65 @@ class _TimeScrubberState extends State<TimeScrubber>
     _chip.stop();
     _pendingCommitId = null;
     _dialPhase = _DialPhase.dragging;
+    _caughtMidMotion = true;
     _snapChip(held);
     setState(() {});
+  }
+
+  void _dialTapUp(double t) {
+    if (_dialTapConsumed) {
+      _dialTapConsumed = false;
+      return;
+    }
+    if (widget.vertical &&
+        (_dialPhase == _DialPhase.gliding ||
+            (_dialPhase == _DialPhase.idle && _chip.isAnimating))) {
+      _catchDial();
+    }
+    if (_caughtMidMotion) {
+      _catchTapRelease();
+      return;
+    }
+    _tap(t);
+  }
+
+  void _catchTapRelease() {
+    if (!_caughtMidMotion) return;
+    _caughtMidMotion = false;
+    _dialTapConsumed = true;
+    _chip.stop();
+    final held = _chipIndex;
+    _snapChip(held);
+    _dialPhase = _DialPhase.dragging;
+    final model = _model;
+    final snap = model.snapEligibleIndex(
+      held,
+      velocityDyPtPerSec: 0,
+      pitch: _dialPitch,
+    );
+    _pendingCommitId = model.previewStoryAtIndex(snap.toDouble())?.id;
+    _snapChip(snap.toDouble());
+    _settleDial();
   }
 
   void _dialPanStart(double index, double pitch) {
     final model = _model;
     if (model.firstEligibleIndex == model.lastEligibleIndex) return;
-    final catchMotion =
-        _dialPhase == _DialPhase.dragging ||
-        _dialPhase != _DialPhase.idle ||
-        _chip.isAnimating;
+    if (_dialPhase == _DialPhase.gliding ||
+        (_dialPhase == _DialPhase.idle && _chip.isAnimating)) {
+      _catchDial();
+    }
+    final catchMotion = _dialPhase != _DialPhase.idle || _chip.isAnimating;
     final held = _chipIndex;
     _chip.stop();
     _pendingCommitId = null;
     _dialPitch = pitch;
     _dialPhase = _DialPhase.dragging;
-    _lastDetent = model.nearestEligibleIndex(
-      _showingIndex(model).round().clamp(0, model.tickCount - 1),
-    );
+    _lastDetent = catchMotion
+        ? model.nearestEligibleIndex(held.round().clamp(0, model.tickCount - 1))
+        : model.nearestEligibleIndex(
+            _showingIndex(model).round().clamp(0, model.tickCount - 1),
+          );
     final next = catchMotion ? held : model.clampEligibleIndex(index);
     _snapChip(next);
     _emitDetent(next);
@@ -318,6 +380,7 @@ class _TimeScrubberState extends State<TimeScrubber>
 
   void _dialPanUpdate(double index) {
     if (_dialPhase != _DialPhase.dragging) return;
+    _caughtMidMotion = false;
     final next = _model.clampEligibleIndex(index);
     _snapChip(next);
     _emitDetent(next);
@@ -362,8 +425,13 @@ class _TimeScrubberState extends State<TimeScrubber>
 
   void _dialCancel() {
     _pointerCancelled = false;
+    if (_caughtMidMotion) {
+      _catchTapRelease();
+      return;
+    }
     if (_dialPhase == _DialPhase.idle && _dragId == null) return;
     if (!mounted) return;
+    _caughtMidMotion = false;
     _pendingCommitId = null;
     _dragId = null;
     widget.onPreview(null);
@@ -414,6 +482,7 @@ class _TimeScrubberState extends State<TimeScrubber>
   void _settleDial() {
     final id = _pendingCommitId;
     _pendingCommitId = null;
+    _caughtMidMotion = false;
     _dragId = null;
     _lastDetent = null;
     _dialPhase = _DialPhase.idle;
@@ -666,7 +735,9 @@ class _DialTrack extends StatelessWidget {
     required this.chipIndex,
     required this.focus,
     required this.dragging,
-    required this.onTap,
+    required this.onDialTapUp,
+    required this.onCatchPointerDown,
+    required this.onCatchPointerUp,
     required this.onDialStart,
     required this.onDialUpdate,
     required this.onDialEnd,
@@ -678,7 +749,9 @@ class _DialTrack extends StatelessWidget {
   final double chipIndex;
   final FocusNode focus;
   final bool dragging;
-  final ValueChanged<double> onTap;
+  final ValueChanged<double> onDialTapUp;
+  final VoidCallback onCatchPointerDown;
+  final VoidCallback onCatchPointerUp;
   final void Function(double index, double pitch) onDialStart;
   final ValueChanged<double> onDialUpdate;
   final ValueChanged<double> onDialEnd;
@@ -696,7 +769,8 @@ class _DialTrack extends StatelessWidget {
               : SystemMouseCursors.grab,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapUp: (details) => onTap(_fraction(details.localPosition, size)),
+            onTapUp: (details) =>
+                onDialTapUp(_fraction(details.localPosition, size)),
             onPanStart: (details) => onDialStart(
               _indexAt(details.localPosition, size),
               _pitch(size),
@@ -708,6 +782,8 @@ class _DialTrack extends StatelessWidget {
             onPanCancel: onCancel,
             child: Listener(
               behavior: HitTestBehavior.opaque,
+              onPointerDown: (_) => onCatchPointerDown(),
+              onPointerUp: (_) => onCatchPointerUp(),
               onPointerCancel: (_) => onPointerCancel(),
               child: ExcludeSemantics(child: _pill()),
             ),
