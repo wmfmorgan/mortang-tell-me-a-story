@@ -27,11 +27,12 @@ void main() {
     await tester.tap(find.text('Overview'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('2000s · 1 story'));
+    await tester.tap(find.text('2000s'));
     await tester.pumpAndSettle();
 
     expectOnFocusLine(tester, 'Newest');
-    expect(find.text('2000s · 1 story'), findsNothing);
+    expect(find.text('2000s'), findsNothing);
+    expect(find.bySemanticsLabel('2000s, 1 story'), findsNothing);
     expect(find.bySemanticsLabel('Showing Read'), findsNothing);
     expect(find.text('Kept the letter'), findsOneWidget);
   });

@@ -205,7 +205,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('1990s · 2 of 5 stories'), findsOneWidget);
+    expect(find.text('1990s'), findsOneWidget);
+    expect(find.text('2 of 5 stories'), findsOneWidget);
+    expect(find.bySemanticsLabel('1990s · 2 of 5 stories'), findsOneWidget);
   });
 }
 

@@ -140,7 +140,7 @@ void main() {
     await tester.pumpWidget(_host(ThreadStories(_pair()), store: store));
     await tester.pumpAndSettle();
 
-    expectOnFocusLine(tester, '2000s · 1 story');
+    expectOnFocusLine(tester, '2000s');
     expect(find.text('Newest letter'), findsNothing);
   });
 
