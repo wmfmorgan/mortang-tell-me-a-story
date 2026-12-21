@@ -65,6 +65,27 @@ class TimeScrubberModel {
 
   bool get isEmpty => _ticks.isEmpty;
 
+  int get minYear => _yearBound(oldest: true);
+
+  int get maxYear => _yearBound(oldest: false);
+
+  int _yearBound({required bool oldest}) {
+    if (_ordered.isEmpty) return 0;
+    var year = _ordered.first.publishedStart.year;
+    for (final story in _ordered) {
+      final next = story.publishedStart.year;
+      if (oldest ? next < year : next > year) year = next;
+    }
+    return year;
+  }
+
+  /// Clamp [year] to the loaded span, then the nearest matching story to 1 July.
+  String? jumpStoryIdForYear(int year) {
+    if (_matched.isEmpty) return null;
+    final clamped = year.clamp(minYear, maxYear);
+    return ThreadFocus.nearestInTime(_matched, DateTime.utc(clamped, 7, 1))?.id;
+  }
+
   int get firstEligibleIndex => _firstEligible() ?? 0;
 
   int get lastEligibleIndex =>

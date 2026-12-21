@@ -141,11 +141,11 @@ void main() {
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Now');
 
-    final scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
+    final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
     final gesture = await tester.startGesture(
-      scrubber.bottomCenter - const Offset(0, 4),
+      pill.bottomCenter - const Offset(0, 4),
     );
-    await gesture.moveTo(scrubber.topCenter + const Offset(0, 4));
+    await gesture.moveTo(pill.topCenter + const Offset(0, 4));
     await tester.pump();
     await tester.pump();
 
@@ -714,7 +714,7 @@ void main() {
     expect(find.byKey(const Key('scrubber-handle')), findsNothing);
     expect(find.byKey(const Key('scrubber-gap-dot')), findsNothing);
     expect(find.text('1950s'), findsNothing);
-    expect(find.byType(Text), findsNothing);
+    expect(find.byKey(const Key('scrubber-ticks')), findsNothing);
   });
 
   testWidgets(
@@ -969,7 +969,10 @@ void main() {
       );
       expect(chip.contains(label.center), isTrue);
       expect(
-        tester.getSemantics(find.byType(TimeScrubber)).flagsCollection.isSlider,
+        tester
+            .getSemantics(find.bySemanticsLabel(RegExp('Timeline scrubber')))
+            .flagsCollection
+            .isSlider,
         isTrue,
       );
     } finally {
@@ -1246,7 +1249,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final label = tester
-          .getSemantics(find.byType(TimeScrubber))
+          .getSemantics(find.bySemanticsLabel(RegExp('Timeline scrubber')))
           .getSemanticsData()
           .label;
       expect(label, isNot(contains('showing 2020s')));
@@ -1257,7 +1260,10 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 250));
       expect(
-        tester.getSemantics(find.byType(TimeScrubber)).getSemanticsData().label,
+        tester
+            .getSemantics(find.bySemanticsLabel(RegExp('Timeline scrubber')))
+            .getSemanticsData()
+            .label,
         label,
       );
     } finally {
@@ -1660,7 +1666,12 @@ void main() {
         return tester.widget<MouseRegion>(
           find.descendant(
             of: find.byType(TimeScrubber),
-            matching: find.byType(MouseRegion),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is MouseRegion &&
+                  (widget.cursor == SystemMouseCursors.grab ||
+                      widget.cursor == SystemMouseCursors.grabbing),
+            ),
           ),
         );
       }
@@ -1857,7 +1868,12 @@ void main() {
       return tester.widget<MouseRegion>(
         find.descendant(
           of: find.byType(TimeScrubber),
-          matching: find.byType(MouseRegion),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is MouseRegion &&
+                (widget.cursor == SystemMouseCursors.grab ||
+                    widget.cursor == SystemMouseCursors.grabbing),
+          ),
         ),
       );
     }
@@ -1966,7 +1982,10 @@ void main() {
       closeTo(start.dy, 1),
     );
     expect(
-      tester.getSemantics(find.byType(TimeScrubber)).flagsCollection.isSlider,
+      tester
+          .getSemantics(find.bySemanticsLabel(RegExp('Timeline scrubber')))
+          .flagsCollection
+          .isSlider,
       isTrue,
     );
   });
@@ -2235,7 +2254,12 @@ void main() {
         return tester.widget<MouseRegion>(
           find.descendant(
             of: find.byType(TimeScrubber),
-            matching: find.byType(MouseRegion),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is MouseRegion &&
+                  (widget.cursor == SystemMouseCursors.grab ||
+                      widget.cursor == SystemMouseCursors.grabbing),
+            ),
           ),
         );
       }
@@ -2522,7 +2546,7 @@ void main() {
     expect(find.byKey(const Key('scrubber-handle')), findsNothing);
     expect(find.byKey(const Key('scrubber-gap-dot')), findsNothing);
     expect(find.text('1950s'), findsNothing);
-    expect(find.byType(Text), findsNothing);
+    expect(find.byKey(const Key('scrubber-ticks')), findsNothing);
   });
 
   testWidgets(
@@ -2899,22 +2923,22 @@ ShapeDecoration _shapeOf(WidgetTester tester, String key) {
 }
 
 Future<TestGesture> _dragToTop(WidgetTester tester) async {
-  final scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
+  final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
   final gesture = await tester.startGesture(
-    scrubber.bottomCenter - const Offset(0, 4),
+    pill.bottomCenter - const Offset(0, 4),
   );
-  await gesture.moveTo(scrubber.topCenter + const Offset(0, 4));
+  await gesture.moveTo(pill.topCenter + const Offset(0, 4));
   await tester.pump();
   await tester.pump();
   return gesture;
 }
 
 Future<TestGesture> _dragToBottom(WidgetTester tester) async {
-  final scrubber = tester.getRect(find.byKey(const Key('time-scrubber')));
+  final pill = tester.getRect(find.byKey(const Key('scrubber-pill')));
   final gesture = await tester.startGesture(
-    scrubber.topCenter + const Offset(0, 4),
+    pill.topCenter + const Offset(0, 4),
   );
-  await gesture.moveTo(scrubber.bottomCenter - const Offset(0, 4));
+  await gesture.moveTo(pill.bottomCenter - const Offset(0, 4));
   await tester.pump();
   await tester.pump();
   return gesture;

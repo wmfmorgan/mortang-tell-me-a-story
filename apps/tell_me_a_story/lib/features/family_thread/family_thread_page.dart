@@ -326,14 +326,18 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     final drawer = !sidebar && _drawerOpen;
     // Only the LayoutBuilder knows the width, so the reset is scheduled from build.
     _scheduleDrawerReset(sidebar);
-    return Stack(
+    final frame = Stack(
       children: [
         ExcludeFocus(
           excluding: drawer,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (sidebar && _panelOpen) _sidebar(),
+              if (sidebar && _panelOpen)
+                FocusTraversalOrder(
+                  order: const NumericFocusOrder(3),
+                  child: _sidebar(),
+                ),
               Expanded(child: _loadedColumn(sidebar, wide: wide)),
             ],
           ),
@@ -341,6 +345,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
         if (drawer) _drawer(constraints.maxWidth),
       ],
     );
+    if (!wide) return frame;
+    return FocusTraversalGroup(policy: OrderedTraversalPolicy(), child: frame);
   }
 
   void _scheduleDrawerReset(bool sidebar) {
@@ -354,11 +360,20 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   Widget _loadedColumn(bool sidebar, {required bool wide}) {
     final column = Column(
       children: [
-        _toolbar(sidebar, wide: wide),
+        FocusTraversalOrder(
+          order: const NumericFocusOrder(1),
+          child: _toolbar(sidebar, wide: wide),
+        ),
         if (_filter.isActive) _pills(),
         if (_announce) _DensityAnnouncement(density: _density),
         Expanded(
-          child: ClipRect(key: const Key('thread-viewport'), child: _thread()),
+          child: FocusTraversalOrder(
+            order: const NumericFocusOrder(4),
+            child: ClipRect(
+              key: const Key('thread-viewport'),
+              child: _thread(),
+            ),
+          ),
         ),
         if (!_loading && _density == FamilyThreadDensity.overview)
           _OverviewCaption(familyName: _familyName),

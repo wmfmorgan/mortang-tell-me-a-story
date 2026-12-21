@@ -8,6 +8,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/album_theme.dart';
 import '../../data/stories_api.dart';
 import 'family_thread_copy.dart';
+import 'jump_to_year_button.dart';
+import 'jump_to_year_dialog.dart';
 import 'thread_filter.dart';
 import 'time_scrubber_model.dart';
 
@@ -38,6 +40,7 @@ class TimeScrubber extends StatefulWidget {
 class _TimeScrubberState extends State<TimeScrubber>
     with SingleTickerProviderStateMixin {
   final _focus = FocusNode(debugLabel: 'time-scrubber');
+  final _jumpFocus = FocusNode(debugLabel: 'jump-to-year');
   String? _dragId;
   String? _selfId;
   late final AnimationController _chip;
@@ -121,6 +124,7 @@ class _TimeScrubberState extends State<TimeScrubber>
     _dragId = null;
     _chip.dispose();
     _focus.dispose();
+    _jumpFocus.dispose();
     super.dispose();
     if (!pending) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => preview(null));
@@ -128,10 +132,58 @@ class _TimeScrubberState extends State<TimeScrubber>
 
   @override
   Widget build(BuildContext context) {
-    if (widget.loading) return _EmptyDialPill(vertical: widget.vertical);
+    if (widget.loading) {
+      return _withJump(
+        _EmptyDialPill(vertical: widget.vertical),
+        enabled: false,
+      );
+    }
     final model = _model;
     if (model.isEmpty) return const SizedBox.shrink();
-    return _live(model);
+    return _withJump(_live(model), enabled: true);
+  }
+
+  Widget _withJump(Widget dial, {required bool enabled}) {
+    final jump = JumpToYearButton(
+      focusNode: _jumpFocus,
+      onPressed: enabled ? _openJump : null,
+    );
+    final orderedJump = widget.vertical
+        ? FocusTraversalOrder(order: const NumericFocusOrder(2), child: jump)
+        : jump;
+    final orderedDial = widget.vertical
+        ? FocusTraversalOrder(order: const NumericFocusOrder(5), child: dial)
+        : dial;
+    return Stack(
+      children: [
+        orderedDial,
+        if (widget.vertical)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 44,
+            child: Center(child: orderedJump),
+          )
+        else
+          Positioned(right: 16, top: 6, child: orderedJump),
+      ],
+    );
+  }
+
+  Future<void> _openJump() async {
+    final model = _model;
+    if (model.isEmpty) return;
+    final id = await JumpToYearDialog.show(
+      context,
+      minYear: model.minYear,
+      maxYear: model.maxYear,
+      resolveStoryId: model.jumpStoryIdForYear,
+    );
+    if (!mounted) return;
+    _jumpFocus.requestFocus();
+    if (id == null) return;
+    widget.onCommit(id);
   }
 
   Widget _live(TimeScrubberModel model) {

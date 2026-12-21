@@ -1,5 +1,3 @@
-import 'dart:ui' show SemanticsFlag;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,7 +66,7 @@ void main() {
       final data = tester
           .getSemantics(find.bySemanticsLabel(FamilyThreadCopy.jumpToYear))
           .getSemanticsData();
-      expect(data.hasFlag(SemanticsFlag.isButton), isTrue);
+      expect(data.flagsCollection.isButton, isTrue);
     } finally {
       handle.dispose();
     }
@@ -130,8 +128,20 @@ void main() {
     tester,
   ) async {
     await _openDialog(tester);
-    expect(find.text(FamilyThreadCopy.jumpToYear), findsWidgets);
-    expect(find.text(FamilyThreadCopy.jumpYearLabel), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(JumpToYearDialog),
+        matching: find.text(FamilyThreadCopy.jumpToYear),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(JumpToYearDialog),
+        matching: find.text(FamilyThreadCopy.jumpYearLabel),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('1952–2024'), findsOneWidget);
     expect(find.text(FamilyThreadCopy.jumpGo), findsOneWidget);
     expect(find.text(FamilyThreadCopy.jumpCancel), findsOneWidget);
@@ -247,7 +257,13 @@ void main() {
     await tester.enterText(find.byType(TextField), '1975');
     await tester.tap(find.text(FamilyThreadCopy.jumpGo));
     await tester.pump();
-    expect(find.text(FamilyThreadCopy.noMatch), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(JumpToYearDialog),
+        matching: find.text(FamilyThreadCopy.noMatch),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(JumpToYearDialog), findsOneWidget);
   });
 
@@ -291,15 +307,15 @@ void main() {
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Early');
 
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(disableAnimations: true),
-        child: _page([
-          threadStory('early', 1952, 'Early'),
-          threadStory('mid', 1975, 'Mid'),
-          threadStory('now', 2024, 'Now'),
-        ]),
-      ),
+      _page([
+        threadStory('early', 1952, 'Early'),
+        threadStory('mid', 1975, 'Mid'),
+        threadStory('now', 2024, 'Now'),
+      ]),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byType(JumpToYearButton));
