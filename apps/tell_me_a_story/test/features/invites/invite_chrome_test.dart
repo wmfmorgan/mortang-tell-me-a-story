@@ -8,9 +8,10 @@ import 'package:tell_me_a_story/data/invite_api.dart';
 import 'package:tell_me_a_story/data/rpc_error.dart';
 import 'package:tell_me_a_story/data/people_api.dart';
 import 'package:tell_me_a_story/features/invites/invite_modal.dart';
-import 'package:tell_me_a_story/features/timeline/timeline_page.dart';
+import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 
 import '../../fakes/quiet_stories.dart';
+import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
 
 class _MemberOf extends FamiliesGateway with QuietFamiliesDefaults {
@@ -86,10 +87,11 @@ void main() {
   testWidgets('timeline header shows Invite and New story', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: TimelinePage(
-          api: _StubInviteApi(),
+        home: FamilyThreadPage(
           familiesApi: _MemberOf('family-1'),
           storiesApi: QuietStories(),
+          live: FakeTimelineLive(),
+          currentUserId: () => 'user-1',
         ),
       ),
     );

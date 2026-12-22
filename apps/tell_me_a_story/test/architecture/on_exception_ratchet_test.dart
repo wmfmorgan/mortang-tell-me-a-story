@@ -33,7 +33,6 @@ const onExceptionAllowlist = <String, int>{
   'lib/features/settings/settings_page.dart': 3,
   'lib/features/stories/new_story_page.dart': 13,
   'lib/features/stories/story_reader_page.dart': 20,
-  'lib/features/timeline/timeline_page.dart': 7,
 };
 
 /// Frozen data ceiling from this ratchet. Do not add a file or raise a count.

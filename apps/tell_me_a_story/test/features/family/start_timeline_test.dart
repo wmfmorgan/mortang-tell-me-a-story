@@ -7,9 +7,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/app.dart';
 import 'package:tell_me_a_story/core/router/app_router.dart';
 import 'package:tell_me_a_story/core/theme/album_header.dart';
+import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/comments_api.dart';
 import 'package:tell_me_a_story/data/families_api.dart';
 import 'package:tell_me_a_story/data/family_selection.dart';
+import 'package:tell_me_a_story/data/family_thread_open_state.dart';
+import 'package:tell_me_a_story/data/family_thread_open_state_store.dart';
 import 'package:tell_me_a_story/data/invite_api.dart';
 import 'package:tell_me_a_story/data/manage_families_api.dart';
 import 'package:tell_me_a_story/data/rpc_error.dart';
@@ -23,9 +26,9 @@ import 'package:tell_me_a_story/features/family/manage_families_page.dart';
 import 'package:tell_me_a_story/features/family/start_timeline_dialog.dart';
 import 'package:tell_me_a_story/features/stories/new_story_page.dart';
 import 'package:tell_me_a_story/features/stories/story_reader_page.dart';
-import 'package:tell_me_a_story/features/timeline/callout_layout.dart';
-import 'package:tell_me_a_story/features/timeline/timeline_page.dart';
+import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 
+import '../../support/family_thread_surface.dart';
 import '../../support/quiet_gateways.dart';
 
 class _LookupFailure implements Exception {
@@ -543,6 +546,59 @@ Future<void> _openForm(
   await tester.pumpAndSettle();
 }
 
+Widget _familyThreadHome({
+  required _Stories storiesApi,
+  required _Families familiesApi,
+  PeopleGateway? peopleApi,
+  ManageFamiliesGateway? manageApi,
+}) {
+  return MaterialApp(
+    theme: albumTheme(),
+    home: FamilyThreadPage(
+      storiesApi: storiesApi,
+      familiesApi: familiesApi,
+      peopleApi: peopleApi ?? _People(const []),
+      manageApi: manageApi,
+      currentUserId: () => _me,
+      openStateStore: _InMemoryOpenStateStore(),
+      live: FakeTimelineLive(),
+    ),
+  );
+}
+
+FamilyThreadPage _familyThreadRoute({
+  required _Stories storiesApi,
+  required _Families familiesApi,
+  PeopleGateway? peopleApi,
+  ManageFamiliesGateway? manageApi,
+}) {
+  return FamilyThreadPage(
+    storiesApi: storiesApi,
+    familiesApi: familiesApi,
+    peopleApi: peopleApi ?? _People(const []),
+    manageApi: manageApi,
+    currentUserId: () => _me,
+    openStateStore: _InMemoryOpenStateStore(),
+    live: FakeTimelineLive(),
+  );
+}
+
+class _InMemoryOpenStateStore extends FamilyThreadOpenStateStore {
+  @override
+  Future<FamilyThreadOpenState?> read({required String familyId}) async {
+    return null;
+  }
+
+  @override
+  Future<void> write({
+    required String familyId,
+    required FamilyThreadOpenState state,
+  }) async {}
+
+  @override
+  Future<void> remove({required String familyId}) async {}
+}
+
 Future<void> _tapCreate(WidgetTester tester) async {
   final button = find.byKey(const Key('start-timeline-create'));
   await tester.ensureVisible(button);
@@ -752,30 +808,27 @@ void main() {
   });
 
   testWidgets('a tree-read open family hides the timeline row', (tester) async {
+    FamilySelection.remember('bea');
     await tester.pumpWidget(
-      MaterialApp(
-        home: TimelinePage(
-          api: _Invite('bea'),
-          storiesApi: _Stories(
-            published: [_story(id: 'bea-story', familyId: 'bea', title: 'Bea')],
-          ),
-          familiesApi: _Families(
-            mine: [
-              MemberFamily(
-                id: _parent,
-                name: 'Parent',
-                createdAt: DateTime.utc(1970),
-              ),
-            ],
-            tree: const [
-              TreeFamily(id: _parent, name: 'Parent'),
-              TreeFamily(id: 'bea', name: 'Bea'),
-            ],
-            stewarded: [
-              StewardFamily(id: _parent, name: 'Parent', role: 'owner'),
-            ],
-          ),
-          currentUserId: _me,
+      _familyThreadHome(
+        storiesApi: _Stories(
+          published: [_story(id: 'bea-story', familyId: 'bea', title: 'Bea')],
+        ),
+        familiesApi: _Families(
+          mine: [
+            MemberFamily(
+              id: _parent,
+              name: 'Parent',
+              createdAt: DateTime.utc(1970),
+            ),
+          ],
+          tree: const [
+            TreeFamily(id: _parent, name: 'Parent'),
+            TreeFamily(id: 'bea', name: 'Bea'),
+          ],
+          stewarded: [
+            StewardFamily(id: _parent, name: 'Parent', role: 'owner'),
+          ],
         ),
       ),
     );
@@ -1101,15 +1154,11 @@ void main() {
     final manage = _Manage();
     final stories = _Stories(published: [_story(title: 'The beginning')]);
     await tester.pumpWidget(
-      MaterialApp(
-        home: TimelinePage(
-          api: _Invite(_parent),
-          storiesApi: stories,
-          familiesApi: families,
-          peopleApi: _People(const []),
-          manageApi: manage,
-          currentUserId: _me,
-        ),
+      _familyThreadHome(
+        storiesApi: stories,
+        familiesApi: families,
+        peopleApi: _People(const []),
+        manageApi: manage,
       ),
     );
     await tester.pumpAndSettle();
@@ -1243,13 +1292,10 @@ void main() {
           ),
           GoRoute(
             path: AppRoutes.timeline,
-            builder: (context, state) => TimelinePage(
-              api: _Invite(_parent),
+            builder: (context, state) => _familyThreadRoute(
               storiesApi: stories,
               familiesApi: families,
-              peopleApi: _People(const []),
               manageApi: manage,
-              currentUserId: _me,
             ),
           ),
         ],
@@ -1406,13 +1452,19 @@ void main() {
         ),
         GoRoute(
           path: AppRoutes.timeline,
-          builder: (context, state) => TimelinePage(
-            api: _Invite(_parent),
+          builder: (context, state) => _familyThreadRoute(
             storiesApi: stories,
             familiesApi: families,
-            peopleApi: _People(const []),
+            peopleApi: _People(const [
+              Person(
+                id: 'p1',
+                familyId: _parent,
+                name: 'Ada',
+                relationship: 'Aunt',
+                createdBy: _me,
+              ),
+            ]),
             manageApi: manage,
-            currentUserId: _me,
           ),
         ),
       ],
@@ -1468,213 +1520,6 @@ void main() {
       expect(stories.publishCalls, 0);
     },
   );
-
-  testWidgets('a dated branch callout ellipsizes on the origin story', (
-    tester,
-  ) async {
-    const side = '00000000-0000-0000-0000-0000000000dd';
-    await tester.binding.setSurfaceSize(const Size(900, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: TimelinePage(
-          api: _Invite(_parent),
-          storiesApi: _Stories(
-            published: [_story(year: 1984, title: 'Eighties')],
-          ),
-          familiesApi: _Families(
-            mine: [
-              MemberFamily(
-                id: _parent,
-                name: 'Parent',
-                createdAt: DateTime.utc(1970),
-              ),
-            ],
-            tree: const [
-              TreeFamily(id: _parent, name: 'Parent'),
-              TreeFamily(
-                id: side,
-                name: 'A very long family name that should ellipsize inside the dial slot',
-                parentFamilyId: _parent,
-                originStoryId: 'origin',
-                branchYear: 1955,
-              ),
-            ],
-          ),
-          currentUserId: _me,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final ring = find.byKey(const Key('timeline-branch-callout-ring-origin'));
-    final label = find.byKey(const Key('timeline-branch-callout-$side'));
-    await tester.ensureVisible(label);
-    await tester.pumpAndSettle();
-    expect(ring, findsOneWidget);
-    expect(
-      (tester.getCenter(ring) -
-              tester.getCenter(find.byKey(const Key('timeline-dot-origin'))))
-          .distance,
-      lessThanOrEqualTo(1),
-    );
-    expect(find.byKey(const Key('timeline-branch-mark-$side')), findsNothing);
-    expect(find.byKey(const Key('timeline-decade-row-1950')), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('timeline-decade-row-1980')),
-        matching: ring,
-      ),
-      findsOneWidget,
-    );
-    final text = tester.widget<Text>(
-      find.descendant(
-        of: label,
-        matching: find.textContaining('A very long family name'),
-      ),
-    );
-    expect(text.maxLines, 1);
-    expect(text.overflow, TextOverflow.ellipsis);
-    expect(text.data, contains('Branch'));
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is CustomPaint && widget.painter is CalloutLeaderPainter,
-      ),
-      findsWidgets,
-    );
-  });
-
-  testWidgets('a 1990 branch callout sits on the 1950s origin story', (
-    tester,
-  ) async {
-    const later = '00000000-0000-0000-0000-0000000000ee';
-    await tester.binding.setSurfaceSize(const Size(900, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: TimelinePage(
-          api: _Invite(_parent),
-          storiesApi: _Stories(
-            published: [_story(year: 1952, title: 'Fifties')],
-          ),
-          familiesApi: _Families(
-            mine: [
-              MemberFamily(
-                id: _parent,
-                name: 'Parent',
-                createdAt: DateTime.utc(1970),
-              ),
-            ],
-            tree: const [
-              TreeFamily(id: _parent, name: 'Parent'),
-              TreeFamily(
-                id: later,
-                name: 'Later line',
-                parentFamilyId: _parent,
-                originStoryId: 'origin',
-                branchYear: 1990,
-              ),
-            ],
-          ),
-          currentUserId: _me,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final band = find.byKey(const Key('timeline-decade-row-1950'));
-    final ring = find.byKey(const Key('timeline-branch-callout-ring-origin'));
-    final label = find.byKey(const Key('timeline-branch-callout-$later'));
-    await tester.ensureVisible(band);
-    await tester.ensureVisible(ring);
-    await tester.pumpAndSettle();
-    expect(ring, findsOneWidget);
-    expect(find.text('Later line Branch'), findsOneWidget);
-    expect(tester.getRect(band).contains(tester.getCenter(ring)), isTrue);
-    expect(tester.getRect(band).contains(tester.getCenter(label)), isTrue);
-    expect(find.byKey(const Key('timeline-branch-mark-$later')), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is CustomPaint && widget.painter is CalloutLeaderPainter,
-      ),
-      findsWidgets,
-    );
-  });
-
-  testWidgets('tapping the far end of a rail slot does nothing', (
-    tester,
-  ) async {
-    const side = '00000000-0000-0000-0000-0000000000ff';
-    await tester.binding.setSurfaceSize(const Size(900, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    addTearDown(FamilySelection.clear);
-    FamilySelection.remember(_parent);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: TimelinePage(
-          api: _Invite(_parent),
-          storiesApi: _Stories(
-            published: [_story(year: 1984, title: 'Eighties')],
-          ),
-          familiesApi: _Families(
-            mine: [
-              MemberFamily(
-                id: _parent,
-                name: 'Parent',
-                createdAt: DateTime.utc(1970),
-              ),
-              MemberFamily(
-                id: side,
-                name: 'Side',
-                createdAt: DateTime.utc(1990),
-              ),
-            ],
-            tree: const [
-              TreeFamily(id: _parent, name: 'Parent'),
-              TreeFamily(
-                id: side,
-                name: 'Side',
-                parentFamilyId: _parent,
-                originStoryId: 'origin',
-                branchYear: 1955,
-              ),
-            ],
-          ),
-          currentUserId: _me,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final ring = find.byKey(const Key('timeline-branch-callout-ring-origin'));
-    final label = find.byKey(const Key('timeline-branch-callout-$side'));
-    await tester.ensureVisible(ring);
-    await tester.pumpAndSettle();
-    final dot = find.byKey(const Key('timeline-dot-origin'));
-    expect(
-      (tester.getCenter(ring) - tester.getCenter(dot)).distance,
-      lessThanOrEqualTo(1),
-    );
-    expect(find.text('Side Branch'), findsOneWidget);
-    expect(tester.getCenter(label).dx, greaterThan(tester.getCenter(dot).dx));
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is CustomPaint && widget.painter is CalloutLeaderPainter,
-      ),
-      findsWidgets,
-    );
-    final row = find.byKey(const Key('timeline-decade-row-1980'));
-    final rowRect = tester.getRect(row);
-    final labelRect = tester.getRect(label);
-    expect(labelRect.right, lessThan(rowRect.right - 8));
-    await tester.tapAt(Offset(rowRect.right - 4, labelRect.center.dy));
-    await tester.pumpAndSettle();
-    expect(FamilySelection.id, _parent);
-
-    await tester.tap(label);
-    await tester.pumpAndSettle();
-    expect(FamilySelection.id, side);
-  });
 
   testWidgets('the dialog form title reads Add a family branch to the parent', (
     tester,

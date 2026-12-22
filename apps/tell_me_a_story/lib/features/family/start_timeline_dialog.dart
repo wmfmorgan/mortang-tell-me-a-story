@@ -9,7 +9,6 @@ import '../../data/manage_families_api.dart';
 import '../../data/rpc_error.dart';
 import '../../data/people_api.dart';
 import '../../data/stories_api.dart';
-import '../timeline/timeline_zoom.dart';
 import 'family_blur_dialog.dart';
 
 class StartTimelineResult {
