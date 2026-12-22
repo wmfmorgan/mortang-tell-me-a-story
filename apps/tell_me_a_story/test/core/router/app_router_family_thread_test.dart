@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:tell_me_a_story/core/router/auth_refresh.dart';
 import 'package:tell_me_a_story/data/family_selection.dart';
 import 'package:tell_me_a_story/data/family_thread_density.dart';
 import 'package:tell_me_a_story/data/invite_api.dart';
+import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/auth/invite_sign_in_page.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/timeline/timeline_page.dart';
@@ -62,6 +64,46 @@ void main() {
     expect(find.byType(FamilyThreadPage), findsOneWidget);
     expect(find.byType(TimelinePage), findsNothing);
   });
+
+  testWidgets(
+    'view=decades keeps Overview when strip runs before stories load',
+    (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      final storiesCompleter = Completer<List<Story>>();
+      final rows = [
+        threadStory('older', 1990, 'Older'),
+        threadStory('newer', 2004, 'Newer'),
+      ];
+      final auth = AuthRefresh(initiallySignedIn: true);
+      final router = testAppRouter(
+        authRefresh: auth,
+        storiesApi: ThreadStories(rows, pending: storiesCompleter.future),
+      );
+      addTearDown(auth.dispose);
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(TellMeAStoryApp(router: router));
+      await tester.pumpAndSettle();
+
+      router.go('${AppRoutes.timeline}?view=decades');
+      await tester.pump();
+      await tester.pump();
+      expect(router.state.uri.queryParameters['view'], isNull);
+
+      storiesCompleter.complete(rows);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FamilyThreadPage), findsOneWidget);
+      expect(_density(tester), FamilyThreadDensity.overview);
+
+      router.go(AppRoutes.familyLanding);
+      await tester.pumpAndSettle();
+      router.go(AppRoutes.timeline);
+      await tester.pumpAndSettle();
+      expect(_density(tester), isNot(FamilyThreadDensity.overview));
+    },
+  );
 
   testWidgets('view=decades opens Overview once', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));

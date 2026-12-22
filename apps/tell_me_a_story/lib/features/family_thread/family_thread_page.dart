@@ -123,6 +123,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   List<Story> _stories = const [];
   List<TreeFamily> _tree = const [];
   List<StewardFamily> _stewarded = const [];
+  FamilyThreadDensity? _pendingDensity;
 
   StoriesGateway get _storiesApi =>
       widget.storiesApi ?? (_ownedStories ??= StoriesApi());
@@ -144,6 +145,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     super.initState();
     _photoCache = widget.photoCache ?? ThreadPhotoCache();
     _filter = widget.initialFilter;
+    _pendingDensity = widget.initialDensity;
     _load();
   }
 
@@ -151,7 +153,12 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   void didUpdateWidget(FamilyThreadPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     final next = widget.initialDensity;
-    if (next == null || next == _density || !_ready) return;
+    if (next == null) return;
+    if (!_ready) {
+      _pendingDensity = next;
+      return;
+    }
+    if (next == _density) return;
     setState(() {
       _density = next;
       _announce = true;
@@ -232,8 +239,9 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       _failed = false;
       _ready = true;
       _member = member;
-      _density =
-          widget.initialDensity ?? saved?.density ?? FamilyThreadDensity.browse;
+      final initial = _pendingDensity;
+      _pendingDensity = null;
+      _density = initial ?? saved?.density ?? FamilyThreadDensity.browse;
       _stories = stories;
       _focusId = focus.id;
       _focusStart = focus.start;

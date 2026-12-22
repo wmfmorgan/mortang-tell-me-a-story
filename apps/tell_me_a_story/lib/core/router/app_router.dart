@@ -325,6 +325,9 @@ GoRouter createAppRouter({
         builder: (context, state) => _FamilyThreadRoute(
           storiesApi: storiesApi,
           familiesApi: familiesApi,
+          photosApi: photosApi,
+          peopleApi: peopleApi,
+          manageApi: manageApi,
           initialDensity: state.uri.queryParameters['view'] == 'decades'
               ? FamilyThreadDensity.overview
               : null,
@@ -486,11 +489,17 @@ class _FamilyThreadRoute extends StatefulWidget {
   const _FamilyThreadRoute({
     this.storiesApi,
     this.familiesApi,
+    this.photosApi,
+    this.peopleApi,
+    this.manageApi,
     this.initialDensity,
   });
 
   final StoriesGateway? storiesApi;
   final FamiliesGateway? familiesApi;
+  final PhotosGateway? photosApi;
+  final PeopleGateway? peopleApi;
+  final ManageFamiliesGateway? manageApi;
   final FamilyThreadDensity? initialDensity;
 
   @override
@@ -535,6 +544,9 @@ class _FamilyThreadRouteState extends State<_FamilyThreadRoute> {
     return FamilyThreadPage(
       storiesApi: widget.storiesApi,
       familiesApi: widget.familiesApi,
+      photosApi: widget.photosApi,
+      peopleApi: widget.peopleApi,
+      manageApi: widget.manageApi,
       initialDensity: widget.initialDensity,
       live: _live,
     );
