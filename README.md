@@ -11,7 +11,7 @@ Private family storytelling app (Mortang). Specs in Notion are law — see Impl 
   - `lib/features/comments/` — reader comment composer
   - `lib/features/perspectives/` — Add Perspective overlay
   - `lib/features/drafts/` — `/drafts` author-only list
-  - `lib/features/timeline/` — `/timeline` smoke list of published stories (tap → reader)
+  - `lib/features/family_thread/` — `/timeline` Family Thread (published stories; tap → reader)
   - `lib/data/` — PostgREST gateways (people, places, stories, photos, comments, perspectives, invites)
 - `supabase/` — migrations, config, RLS/pgTAP tests
 - `docs/superpowers/plans/` — implementation plans

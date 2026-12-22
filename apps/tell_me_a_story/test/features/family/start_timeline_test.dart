@@ -554,14 +554,11 @@ Widget _familyThreadHome({
 }) {
   return MaterialApp(
     theme: albumTheme(),
-    home: FamilyThreadPage(
+    home: _familyThreadRoute(
       storiesApi: storiesApi,
       familiesApi: familiesApi,
-      peopleApi: peopleApi ?? _People(const []),
+      peopleApi: peopleApi,
       manageApi: manageApi,
-      currentUserId: () => _me,
-      openStateStore: _InMemoryOpenStateStore(),
-      live: FakeTimelineLive(),
     ),
   );
 }
