@@ -12,6 +12,7 @@ import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
+import 'package:tell_me_a_story/features/family_thread/year_chip.dart';
 
 const threadSlopeDelta = 0.001;
 
@@ -295,6 +296,58 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+    'read scroll keeps year chips on the centerline as rows mount',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 500));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final stories = <Story>[
+        for (var year = 1960; year <= 2020; year += 2)
+          _story(
+            's$year',
+            year,
+            'Y$year',
+            body: year.isEven
+                ? 'Short.'
+                : 'A longer excerpt line for the read card layout.',
+            photo: year % 10 == 6 ? 'p$year.jpg' : null,
+          ),
+      ];
+      await tester.pumpWidget(
+        _host(
+          stories,
+          density: FamilyThreadDensity.read,
+          focusStoryId: 's1980',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump();
+
+      Future<void> expectVisibleChipsOnSpine() async {
+        for (final chipFinder in find.byType(YearChip).evaluate()) {
+          final year =
+              (chipFinder.widget as YearChip).year.toString();
+          await _expectChipOnSpine(tester, year);
+        }
+      }
+
+      await expectVisibleChipsOnSpine();
+
+      final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+      scrollable.position.jumpTo(scrollable.position.pixels + 900);
+      await tester.pump();
+      await tester.pump();
+
+      await expectVisibleChipsOnSpine();
+
+      scrollable.position.jumpTo(scrollable.position.maxScrollExtent / 2);
+      await tester.pump();
+      await tester.pump();
+
+      await expectVisibleChipsOnSpine();
+    },
+  );
 }
 
 Finder get _sceneBandPaint => find.descendant(
@@ -436,7 +489,50 @@ Widget _host(
   );
 }
 
-Story _story(String id, int year, String title) {
+double? _centerlineXAt(WidgetTester tester, double sceneY) {
+  final path = _scenePainter(tester).debugCenterline(_sceneSize(tester));
+  if (path == null) return null;
+  final metric = path.computeMetrics().first;
+  final length = metric.length;
+  if (length <= 0) return null;
+  double yAt(double arc) => metric.getTangentForOffset(arc)!.position.dy;
+  if (yAt(0) >= sceneY) return metric.getTangentForOffset(0)!.position.dx;
+  if (yAt(length) <= sceneY) {
+    return metric.getTangentForOffset(length)!.position.dx;
+  }
+  var lo = 0.0;
+  var hi = length;
+  for (var i = 0; i < 32; i++) {
+    final mid = (lo + hi) / 2;
+    if (yAt(mid) < sceneY) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return metric.getTangentForOffset((lo + hi) / 2)!.position.dx;
+}
+
+Future<void> _expectChipOnSpine(WidgetTester tester, String year) async {
+  final bandBox = tester.getRect(_sceneBandPaint);
+  final chip = tester.getRect(find.widgetWithText(YearChip, year));
+  final sceneY = chip.center.dy - bandBox.top;
+  final spineX = _centerlineXAt(tester, sceneY);
+  expect(spineX, isNotNull);
+  expect(
+    chip.center.dx - bandBox.left,
+    closeTo(spineX!, 1.5),
+    reason: 'year $year',
+  );
+}
+
+Story _story(
+  String id,
+  int year,
+  String title, {
+  String body = 'A line for the card.',
+  String? photo,
+}) {
   return Story(
     id: id,
     familyId: 'family',
@@ -444,6 +540,8 @@ Story _story(String id, int year, String title) {
     status: StoryStatus.published,
     timeframeStart: DateTime.utc(year, 6, 1),
     title: title,
-    body: 'A line for the card.',
+    body: body,
+    photoPaths: photo == null ? const [] : [photo],
+    photoEditVersions: photo == null ? const [] : const [0],
   );
 }
