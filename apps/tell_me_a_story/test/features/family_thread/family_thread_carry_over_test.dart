@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:tell_me_a_story/core/router/app_router.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/families_api.dart';
 import 'package:tell_me_a_story/data/family_selection.dart';
 import 'package:tell_me_a_story/data/family_thread_density.dart';
 import 'package:tell_me_a_story/data/family_thread_open_state.dart';
 import 'package:tell_me_a_story/data/family_thread_open_state_store.dart';
+import 'package:tell_me_a_story/data/manage_families_api.dart';
+import 'package:tell_me_a_story/data/people_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 
@@ -96,6 +100,137 @@ void main() {
       expect(find.text('Branch older letter'), findsOneWidget);
     },
   );
+
+  testWidgets('newTimelineOrigin query opens the new branch as on /timeline', (
+    tester,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    final origin = _story(
+      'origin',
+      'The beginning',
+      familyId: 'fam-a',
+      year: 1974,
+    );
+    final families = TestFamilies([
+      MemberFamily(id: 'fam-a', name: 'Ada', createdAt: DateTime.utc(2020)),
+    ]);
+    final hosted = _routerHost(
+      stories: ThreadStories([origin]),
+      families: families,
+      location: '${AppRoutes.familyThread}?newTimelineOrigin=origin',
+    );
+    addTearDown(hosted.router.dispose);
+
+    await tester.pumpWidget(hosted.app);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('start-timeline-change')), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('start-timeline-year')))
+          .controller!
+          .text,
+      '1974',
+    );
+
+    await tester.tap(find.byKey(const Key('start-timeline-cancel')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('start-timeline-dialog')), findsNothing);
+    expect(
+      hosted.router.routerDelegate.currentConfiguration.uri.path,
+      AppRoutes.familyThread,
+    );
+    expect(
+      hosted
+          .router
+          .routerDelegate
+          .currentConfiguration
+          .uri
+          .queryParameters['newTimelineOrigin'],
+      isNull,
+    );
+
+    final unknown = _routerHost(
+      stories: ThreadStories([origin]),
+      families: families,
+      location: '${AppRoutes.familyThread}?newTimelineOrigin=missing',
+      pageKey: const ValueKey('unknown-origin'),
+    );
+    addTearDown(unknown.router.dispose);
+    await tester.pumpWidget(unknown.app);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('start-timeline-dialog')), findsNothing);
+    expect(find.byKey(const Key('start-timeline-change')), findsNothing);
+    expect(
+      unknown
+          .router
+          .routerDelegate
+          .currentConfiguration
+          .uri
+          .queryParameters['newTimelineOrigin'],
+      isNull,
+    );
+  });
+
+  testWidgets('Start a timeline state matches /timeline', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    await tester.pumpWidget(
+      _host(
+        stories: ThreadStories([
+          _story('origin', 'The beginning', familyId: 'fam-a', year: 1974),
+        ]),
+        families: TestFamilies([
+          MemberFamily(id: 'fam-a', name: 'Ada', createdAt: DateTime.utc(2020)),
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('family-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('family-menu-start-timeline')), findsOneWidget);
+    expect(find.text('Add a family branch to Ada'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('family-menu-start-timeline')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('start-timeline-picker')), findsOneWidget);
+    expect(
+      find.byKey(const Key('start-timeline-story-origin')),
+      findsOneWidget,
+    );
+
+    FamilySelection.remember('bea');
+    await tester.pumpWidget(
+      _host(
+        stories: ThreadStories([
+          _story('bea-story', 'Bea', familyId: 'bea', year: 1984),
+        ]),
+        families: _CarryFamilies(
+          mine: [
+            MemberFamily(
+              id: 'fam-a',
+              name: 'Ada',
+              createdAt: DateTime.utc(2020),
+            ),
+          ],
+          tree: const [
+            TreeFamily(id: 'fam-a', name: 'Ada'),
+            TreeFamily(id: 'bea', name: 'Bea'),
+          ],
+        ),
+        pageKey: const ValueKey('tree-read'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('family-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('family-menu-start-timeline')), findsNothing);
+    expect(find.text('Manage families'), findsOneWidget);
+  });
 }
 
 FamilyThreadDensity _density(WidgetTester tester) {
@@ -114,15 +249,128 @@ Widget _host({
 }) {
   return MaterialApp(
     theme: albumTheme(),
-    home: FamilyThreadPage(
+    home: _page(
+      stories: stories,
+      families: families,
+      store: store,
       key: pageKey,
-      storiesApi: stories,
-      familiesApi: families,
-      openStateStore: store,
-      currentUserId: () => 'user-1',
-      live: FakeTimelineLive(),
     ),
   );
+}
+
+({GoRouter router, Widget app}) _routerHost({
+  required StoriesGateway stories,
+  required FamiliesGateway families,
+  required String location,
+  Key? pageKey,
+}) {
+  final router = GoRouter(
+    initialLocation: location,
+    routes: [
+      GoRoute(
+        path: AppRoutes.familyThread,
+        builder: (context, state) =>
+            _page(stories: stories, families: families, key: pageKey),
+      ),
+    ],
+  );
+  return (
+    router: router,
+    app: MaterialApp.router(theme: albumTheme(), routerConfig: router),
+  );
+}
+
+FamilyThreadPage _page({
+  required StoriesGateway stories,
+  required FamiliesGateway families,
+  FamilyThreadOpenStateStore? store,
+  Key? key,
+}) {
+  return FamilyThreadPage(
+    key: key,
+    storiesApi: stories,
+    familiesApi: families,
+    peopleApi: _People(),
+    manageApi: _Manage(),
+    openStateStore: store,
+    currentUserId: () => 'user-1',
+    live: FakeTimelineLive(),
+  );
+}
+
+class _People extends PeopleGateway with QuietPeopleDefaults {
+  @override
+  Future<List<Person>> listPeople(String familyId) async => const [];
+
+  @override
+  Future<Person> createPerson({
+    required String familyId,
+    required String name,
+    String? about,
+    String? email,
+    bool passedAway = false,
+    List<int>? pictureBytes,
+  }) {
+    throw UnimplementedError();
+  }
+}
+
+class _Manage implements ManageFamiliesGateway {
+  @override
+  Future<String> createBranchFamily({
+    required String parentFamilyId,
+    required String originStoryId,
+    required String name,
+    required int branchYear,
+    required String ownerUserId,
+    List<String> personIds = const [],
+  }) async => 'new-family';
+
+  @override
+  Future<String> createRootFamily(String name) async => 'root';
+
+  @override
+  Future<void> renameFamily({
+    required String familyId,
+    required String name,
+  }) async {}
+
+  @override
+  Future<void> addCoOwner({
+    required String familyId,
+    required String userId,
+  }) async {}
+
+  @override
+  Future<void> removeCoOwner({
+    required String familyId,
+    required String userId,
+  }) async {}
+
+  @override
+  Future<void> removeMember({
+    required String familyId,
+    required String userId,
+  }) async {}
+
+  @override
+  Future<void> transferOwnership({
+    required String familyId,
+    required String newOwnerUserId,
+    required String formerOwnerBecomes,
+  }) async {}
+
+  @override
+  Future<void> softDeleteFamily(String familyId) async {}
+
+  @override
+  Future<void> recoverFamily(String familyId) async {}
+
+  @override
+  Future<DateTime> resendInvite(String inviteId) async => DateTime.utc(2020);
+
+  @override
+  Future<void> revokeInvite(String inviteId) async {}
 }
 
 class _MemoryStore extends FamilyThreadOpenStateStore {
