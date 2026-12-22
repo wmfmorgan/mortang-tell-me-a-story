@@ -318,13 +318,12 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     if (parent == null || userId == null) return;
     final manage = widget.manageApi ?? ManageFamiliesApi();
     final people = widget.peopleApi ?? PeopleApi();
-    final families = widget.familiesApi ?? FamiliesApi();
     final created = await showStartTimelineDialog(
       context,
       parentId: parent.id,
       parentName: parent.name,
       stories: _parentStories,
-      familiesApi: families,
+      familiesApi: _familiesApi,
       peopleApi: people,
       manageApi: manage,
       currentUserId: userId,
