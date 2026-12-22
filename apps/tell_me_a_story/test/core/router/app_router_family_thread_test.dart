@@ -43,6 +43,11 @@ void main() {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final relative = _libRelative(entity.path);
       if (relative == 'core/router/app_router.dart') continue;
+      // The page hosted at /family-thread names its own route to strip
+      // ?newTimelineOrigin= (P6b). That is not a link to the route.
+      if (relative == 'features/family_thread/family_thread_page.dart') {
+        continue;
+      }
       final source = entity.readAsStringSync();
       if (source.contains('AppRoutes.familyThread') ||
           source.contains('/family-thread')) {
