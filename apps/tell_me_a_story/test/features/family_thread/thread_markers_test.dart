@@ -123,12 +123,7 @@ void main() {
     await tester.pump();
     await _expectChipOnSpine(tester, '1984');
 
-    await tester.pumpWidget(
-      _host([
-        _story('old', 1984, 'Older'),
-        _story('new', 1996, 'Newest'),
-      ], focusStoryId: 'new'),
-    );
+    await tester.tap(find.widgetWithText(YearChip, '1996'));
     await tester.pumpAndSettle();
     await tester.pump();
     await _expectChipOnSpine(tester, '1996');

@@ -199,20 +199,41 @@ class ThreadBandRepaint extends ChangeNotifier {
     _pullHeightsFromLayout();
   }
 
-  void _pullHeightsFromLayout() {
+  /// Pulls live heights for mounted rows that have not been measured yet.
+  bool syncUnmeasuredRowHeights() {
+    if (!_mountedRowsNeedHeightSync()) return false;
+    return _pullHeightsFromLayout();
+  }
+
+  bool _mountedRowsNeedHeightSync() {
+    for (var i = 0; i < _keys.length; i++) {
+      if (i >= _rowIds.length) break;
+      if (_readRowHeight(_keys[i]) == null) continue;
+      if (!_heights.containsKey(_rowIds[i])) return true;
+    }
+    return false;
+  }
+
+  bool _pullHeightsFromLayout() {
     var changed = false;
+    var newlyMeasured = false;
     for (var i = 0; i < _keys.length; i++) {
       if (i >= _rowIds.length) break;
       final id = _rowIds[i];
       final live = _readRowHeight(_keys[i]);
       if (live == null) continue;
       final prev = _heights[id];
-      if (prev == null || (prev - live).abs() > 0.5) {
+      if (prev == null) {
+        _heights[id] = live;
+        changed = true;
+        newlyMeasured = true;
+      } else if ((prev - live).abs() > 0.5) {
         _heights[id] = live;
         changed = true;
       }
     }
     if (changed) _rebuildMap();
+    return newlyMeasured;
   }
 
   double heightAt(int index) {
@@ -312,6 +333,9 @@ class ThreadSceneBandPainter extends CustomPainter {
     if (stackBox is! RenderBox || size.isEmpty) return;
 
     data.repaint.syncHeightsFromLayoutIfDirty();
+    if (data.repaint.syncUnmeasuredRowHeights()) {
+      data.repaint._scheduleMarkerSync();
+    }
 
     final line = _centerline(stackBox, size);
     if (line == null) return;
