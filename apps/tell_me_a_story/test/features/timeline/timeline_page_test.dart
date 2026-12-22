@@ -24,6 +24,7 @@ import 'package:tell_me_a_story/features/invites/invite_modal.dart';
 import 'package:tell_me_a_story/features/stories/photo_frame.dart';
 import 'package:tell_me_a_story/features/timeline/dial_fade.dart';
 import 'package:tell_me_a_story/features/timeline/callout_layout.dart';
+import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 import 'package:tell_me_a_story/features/timeline/timeline_page.dart';
 import 'package:tell_me_a_story/features/timeline/timeline_zoom.dart';
 
@@ -1441,7 +1442,8 @@ void main() {
     await tester.pumpWidget(TellMeAStoryApp(router: router));
     await tester.pumpAndSettle();
 
-    expect(find.byType(TimelinePage), findsOneWidget);
+    expect(find.byType(FamilyThreadPage), findsOneWidget);
+    expect(find.byType(TimelinePage), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -1519,12 +1521,7 @@ void main() {
     router.go(AppRoutes.timeline);
     await tester.pumpAndSettle();
 
-    expect(
-      tester
-          .widgetList<Tooltip>(find.byType(Tooltip))
-          .any((tip) => tip.message?.contains('Jam') ?? false),
-      isTrue,
-    );
+    expect(find.text('Jam'), findsWidgets);
     expect(
       find.text('No stories yet. Capture the first one for this family.'),
       findsNothing,
@@ -1556,89 +1553,32 @@ void main() {
       perspectivesApi: QuietPerspectives(),
     );
 
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(TellMeAStoryApp(router: router));
     await tester.pumpAndSettle();
     router.go(AppRoutes.timeline);
     await tester.pumpAndSettle();
 
-    expect(_tooltipFor(tester, story.id), contains('Jam'));
+    expect(find.byType(FamilyThreadPage), findsOneWidget);
+    expect(find.text('Jam'), findsWidgets);
 
-    await tester.tap(find.byKey(const Key('timeline-zoom-mid')));
+    await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
-    expect(find.text('Continuous Family Dial'), findsNothing);
-    expect(find.text('1980 · IN FOCUS'), findsNothing);
-    expect(find.text('Years'), findsOneWidget);
-    _expectZoom(tester, 'timeline-zoom-mid');
-    expect(
-      router.routerDelegate.currentConfiguration.uri.path,
-      AppRoutes.timeline,
-    );
-
-    await tester.tap(find.byKey(Key('timeline-mid-node-${story.id}')));
-    await tester.pumpAndSettle();
-    _expectZoom(tester, 'timeline-zoom-full');
-    expect(find.byKey(const Key('story-reader-modal')), findsNothing);
-    expect(
-      router.routerDelegate.currentConfiguration.uri.path,
-      AppRoutes.timeline,
-    );
-    await tester.tap(find.byKey(const Key('timeline-zoom-mid')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(Key('timeline-stub-${story.id}')));
+    await tester.tap(find.text('Open story'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('story-reader-modal')), findsOneWidget);
-    expect(find.byKey(const Key('family-menu')), findsOneWidget);
     expect(
       router.routeInformationProvider.value.uri.path,
       AppRoutes.storyPath(story.id),
     );
     await tester.tap(find.byKey(const Key('story-reader-close')));
     await tester.pumpAndSettle();
-    _expectZoom(tester, 'timeline-zoom-mid');
     expect(
       router.routerDelegate.currentConfiguration.uri.path,
       AppRoutes.timeline,
     );
-
-    await tester.tap(find.byKey(const Key('timeline-zoom-full')));
-    await tester.pumpAndSettle();
-    _expectZoom(tester, 'timeline-zoom-full');
-    expect(find.text('Jam'), findsOneWidget);
-    expect(find.text('Currently Focused'), findsNothing);
-    expect(find.text('Family Archive · Near Zoom View'), findsNothing);
-    expect(find.textContaining('photos · '), findsOneWidget);
-
-    await tester.tap(find.byKey(Key('timeline-card-${story.id}')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('story-reader-modal')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('story-reader-close')));
-    await tester.pumpAndSettle();
-    _expectZoom(tester, 'timeline-zoom-full');
-
-    await tester.tap(find.byKey(const Key('timeline-zoom-macro')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('timeline-decade-node-1980')));
-    await tester.pumpAndSettle();
-    _expectZoom(tester, 'timeline-zoom-mid');
-    expect(find.byKey(const Key('story-reader-modal')), findsNothing);
-    expect(
-      router.routerDelegate.currentConfiguration.uri.path,
-      AppRoutes.timeline,
-    );
-
-    await tester.tap(find.byKey(const Key('timeline-zoom-macro')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(Key('timeline-dot-${story.id}')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('story-reader-modal')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('story-reader-close')));
-    await tester.pumpAndSettle();
-    _expectZoom(tester, 'timeline-zoom-macro');
-    expect(
-      router.routerDelegate.currentConfiguration.uri.path,
-      AppRoutes.timeline,
-    );
+    expect(find.byType(FamilyThreadPage), findsOneWidget);
 
     auth.dispose();
   });
@@ -1667,23 +1607,27 @@ void main() {
     );
     addTearDown(auth.dispose);
 
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(TellMeAStoryApp(router: router));
     await tester.pumpAndSettle();
     router.go('${AppRoutes.timeline}?view=decades');
     await tester.pumpAndSettle();
-    _expectZoom(tester, 'timeline-zoom-macro');
+    expect(find.text('Overview'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('timeline-zoom-mid')));
+    await tester.tap(find.text('Browse'));
     await tester.pumpAndSettle();
-    _expectZoom(tester, 'timeline-zoom-mid');
+    expect(find.text('Jam'), findsWidgets);
 
-    await tester.tap(find.byKey(Key('timeline-stub-${story.id}')));
+    await tester.tap(find.text('Read'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open story'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('story-reader-modal')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('story-reader-close')));
     await tester.pumpAndSettle();
-    _expectZoom(tester, 'timeline-zoom-mid');
+    expect(find.text('Jam'), findsWidgets);
     expect(
       router.routerDelegate.currentConfiguration.uri.queryParameters['view'],
       isNot('decades'),
@@ -3471,23 +3415,11 @@ void main() {
     await tester.pumpAndSettle();
     router.go(AppRoutes.timeline);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('timeline-zoom-mid')));
+    expect(find.byType(FamilyThreadPage), findsOneWidget);
+    expect(find.text('Jam'), findsWidgets);
+    await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
-    final card = find.byKey(Key('timeline-stub-${story.id}'));
-    expect(find.byKey(Key('timeline-branch-callout-$bea')), findsOneWidget);
-    final scope = find
-        .descendant(of: card, matching: find.byType(MouseRegion))
-        .first;
-    final node = Focus.of(tester.element(scope));
-    node.requestFocus();
-    await tester.pump();
-    await tester.pump();
-    expect(
-      node.hasPrimaryFocus,
-      isTrue,
-      reason: 'branch card did not take focus',
-    );
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.tap(find.text('Open story'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('story-reader-modal')), findsOneWidget);
   });

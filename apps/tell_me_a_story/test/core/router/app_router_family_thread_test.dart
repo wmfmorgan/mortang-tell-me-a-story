@@ -86,10 +86,7 @@ void main() {
 
     expect(find.byType(FamilyThreadPage), findsOneWidget);
     expect(_density(tester), FamilyThreadDensity.overview);
-    expect(
-      router.state.uri.queryParameters['view'],
-      isNull,
-    );
+    expect(router.state.uri.queryParameters['view'], isNull);
     expect(find.text('Timeline'), findsWidgets);
     expect(find.byKey(const Key('header-nav-timeline')), findsOneWidget);
 

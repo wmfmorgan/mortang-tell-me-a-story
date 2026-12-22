@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/comments_api.dart';
 import '../../data/families_api.dart';
 import '../../data/family_selection.dart';
+import '../../data/family_thread_density.dart';
 import '../../data/invite_api.dart';
 import '../../data/manage_families_api.dart';
 import '../../data/mapbox_search.dart';
@@ -31,7 +32,6 @@ import '../../features/search/search_recents.dart';
 import '../../features/settings/settings_page.dart';
 import '../../features/stories/new_story_page.dart';
 import '../../features/stories/story_reader_page.dart';
-import '../../features/timeline/timeline_page.dart';
 import '../navigation/unsaved_guard.dart';
 import '../supabase/auth_user_id.dart';
 import '../theme/album_theme.dart';
@@ -322,19 +322,17 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: AppRoutes.timeline,
-        builder: (context, state) => TimelinePage(
-          api: inviteApi,
+        builder: (context, state) => _FamilyThreadRoute(
           storiesApi: storiesApi,
           familiesApi: familiesApi,
-          peopleApi: peopleApi,
+          initialDensity: state.uri.queryParameters['view'] == 'decades'
+              ? FamilyThreadDensity.overview
+              : null,
         ),
       ),
       GoRoute(
         path: AppRoutes.familyThread,
-        builder: (context, state) => _FamilyThreadRoute(
-          storiesApi: storiesApi,
-          familiesApi: familiesApi,
-        ),
+        redirect: (_, _) => AppRoutes.timeline,
       ),
       GoRoute(
         path: AppRoutes.allStories,
@@ -485,10 +483,15 @@ String? _signedInUserId() {
 }
 
 class _FamilyThreadRoute extends StatefulWidget {
-  const _FamilyThreadRoute({this.storiesApi, this.familiesApi});
+  const _FamilyThreadRoute({
+    this.storiesApi,
+    this.familiesApi,
+    this.initialDensity,
+  });
 
   final StoriesGateway? storiesApi;
   final FamiliesGateway? familiesApi;
+  final FamilyThreadDensity? initialDensity;
 
   @override
   State<_FamilyThreadRoute> createState() => _FamilyThreadRouteState();
@@ -496,12 +499,43 @@ class _FamilyThreadRoute extends StatefulWidget {
 
 class _FamilyThreadRouteState extends State<_FamilyThreadRoute> {
   late final TimelineLive _live = _familyThreadLive(widget.storiesApi);
+  var _strippingDecadeView = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _stripDecadeView();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FamilyThreadRoute oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _stripDecadeView();
+  }
+
+  void _stripDecadeView() {
+    if (widget.initialDensity == null || _strippingDecadeView) return;
+    _strippingDecadeView = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _strippingDecadeView = false;
+      if (!mounted) return;
+      final router = GoRouter.maybeOf(context);
+      final uri = router?.routerDelegate.currentConfiguration.uri;
+      if (uri == null ||
+          uri.path != AppRoutes.timeline ||
+          uri.queryParameters['view'] != 'decades') {
+        return;
+      }
+      router!.go(AppRoutes.timeline);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return FamilyThreadPage(
       storiesApi: widget.storiesApi,
       familiesApi: widget.familiesApi,
+      initialDensity: widget.initialDensity,
       live: _live,
     );
   }
