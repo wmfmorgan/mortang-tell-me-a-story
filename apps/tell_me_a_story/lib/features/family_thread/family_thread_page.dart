@@ -13,9 +13,12 @@ import '../../data/family_thread_density.dart';
 import '../../data/family_thread_open_state.dart';
 import '../../data/family_thread_open_state_store.dart';
 import '../../data/gateway_read.dart';
+import '../../data/manage_families_api.dart';
+import '../../data/people_api.dart';
 import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
 import '../../data/timeline_live.dart';
+import '../family/start_timeline_dialog.dart';
 import '../timeline/origin_banner.dart';
 import 'density_control.dart';
 import 'family_thread_copy.dart';
@@ -42,6 +45,8 @@ class FamilyThreadPage extends StatefulWidget {
     this.photosApi,
     this.photoCache,
     this.familiesApi,
+    this.peopleApi,
+    this.manageApi,
     this.currentUserId,
     this.openStateStore,
     this.now,
@@ -54,6 +59,8 @@ class FamilyThreadPage extends StatefulWidget {
   final ThreadPhotoCache? photoCache;
 
   final FamiliesGateway? familiesApi;
+  final PeopleGateway? peopleApi;
+  final ManageFamiliesGateway? manageApi;
 
   /// Signed-in user. Widget tests pass this because [CurrentSession] is null
   /// before Supabase starts. Null means [CurrentSession.userId].
@@ -83,6 +90,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   FamiliesGateway? _ownedFamilies;
   FamilyThreadOpenStateStore? _ownedStore;
   TimelineLive? _subscribed;
+  GoRouter? _router;
+  var _originQueryHandled = false;
   var _loading = true;
   var _failed = false;
   var _ready = false;
@@ -137,6 +146,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (!identical(router, _router)) _router = router;
     final current = ModalRoute.of(context)?.isCurrent ?? false;
     final returned = _ready && current && !_onRoute;
     _onRoute = current;
@@ -168,6 +179,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       if (!mounted || ticket != _ticket) return;
       _show(opened, stories, saved, member);
       _watch(opened.id);
+      await _maybeOpenNewTimelineOrigin();
     } on GatewayReadException {
       if (!mounted || ticket != _ticket) return;
       _fail();
@@ -270,6 +282,88 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     return CurrentSession.userId;
   }
 
+  bool get _canStartTimeline => _familyId != null && _member;
+
+  List<Story> get _parentStories {
+    final id = _familyId;
+    if (id == null) return const [];
+    return [
+      for (final story in _stories)
+        if (story.familyId == id && story.status == StoryStatus.published)
+          story,
+    ];
+  }
+
+  MemberFamily? get _currentFamily {
+    final id = _familyId;
+    for (final family in _families) {
+      if (family.id == id) return family;
+    }
+    for (final family in _tree) {
+      if (family.id == id) {
+        return MemberFamily(
+          id: family.id,
+          name: family.name,
+          createdAt: DateTime.utc(2020),
+          parentFamilyId: family.parentFamilyId,
+        );
+      }
+    }
+    return _families.isEmpty ? null : _families.first;
+  }
+
+  Future<void> _startTimeline({Story? origin, bool allowChange = true}) async {
+    final parent = _currentFamily;
+    final userId = _sessionUserId;
+    if (parent == null || userId == null) return;
+    final manage = widget.manageApi ?? ManageFamiliesApi();
+    final people = widget.peopleApi ?? PeopleApi();
+    final created = await showStartTimelineDialog(
+      context,
+      parentId: parent.id,
+      parentName: parent.name,
+      stories: _parentStories,
+      familiesApi: _familiesApi,
+      peopleApi: people,
+      manageApi: manage,
+      currentUserId: userId,
+      origin: origin,
+      allowChange: allowChange,
+      onWriteStory: () {
+        GoRouter.of(context)
+            .push('${AppRoutes.newStory}?newTimelineFrom=${parent.id}');
+      },
+    );
+    if (created == null || !mounted) return;
+    await _load();
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('${created.name} timeline created')));
+  }
+
+  Future<void> _maybeOpenNewTimelineOrigin() async {
+    if (_originQueryHandled || !mounted) return;
+    final router = _router;
+    if (router == null) return;
+    final uri = router.routerDelegate.currentConfiguration.uri;
+    final storyId = uri.queryParameters['newTimelineOrigin'];
+    if (storyId == null || storyId.isEmpty) return;
+    _originQueryHandled = true;
+    Story? origin;
+    for (final story in _stories) {
+      if (story.id == storyId) origin = story;
+    }
+    if (origin != null) {
+      await _startTimeline(origin: origin, allowChange: true);
+    }
+    if (!mounted) return;
+    final path = router.routerDelegate.currentConfiguration.uri.path;
+    if (path == AppRoutes.familyThread || path == AppRoutes.timeline) {
+      router.go(path);
+    }
+  }
+
   Future<_Opened> _opened() async {
     final mine = await _familiesApi.listMine();
     FamilyMembership.remember([for (final row in mine) row.id]);
@@ -326,6 +420,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
           families: _families,
           familyId: _familyId,
           onFamilySelected: _selectFamily,
+          onStartTimeline: _canStartTimeline ? _startTimeline : null,
         ),
         body: _body(),
       ),
@@ -993,12 +1088,14 @@ class _ThreadBar extends StatelessWidget implements PreferredSizeWidget {
     required this.families,
     required this.familyId,
     required this.onFamilySelected,
+    required this.onStartTimeline,
   });
 
   final String familyName;
   final List<MemberFamily> families;
   final String? familyId;
   final ValueChanged<String> onFamilySelected;
+  final Future<void> Function()? onStartTimeline;
 
   @override
   Size get preferredSize => const Size.fromHeight(AlbumHeader.height);
@@ -1016,6 +1113,7 @@ class _ThreadBar extends StatelessWidget implements PreferredSizeWidget {
         families: families,
         currentFamilyId: familyId,
         onFamilySelected: onFamilySelected,
+        onStartTimeline: onStartTimeline,
       ),
     );
   }
