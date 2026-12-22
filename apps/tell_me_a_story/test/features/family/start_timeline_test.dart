@@ -7,9 +7,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/app.dart';
 import 'package:tell_me_a_story/core/router/app_router.dart';
 import 'package:tell_me_a_story/core/theme/album_header.dart';
+import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/comments_api.dart';
 import 'package:tell_me_a_story/data/families_api.dart';
 import 'package:tell_me_a_story/data/family_selection.dart';
+import 'package:tell_me_a_story/data/family_thread_open_state.dart';
+import 'package:tell_me_a_story/data/family_thread_open_state_store.dart';
 import 'package:tell_me_a_story/data/invite_api.dart';
 import 'package:tell_me_a_story/data/manage_families_api.dart';
 import 'package:tell_me_a_story/data/rpc_error.dart';
@@ -550,12 +553,14 @@ Widget _familyThreadHome({
   ManageFamiliesGateway? manageApi,
 }) {
   return MaterialApp(
+    theme: albumTheme(),
     home: FamilyThreadPage(
       storiesApi: storiesApi,
       familiesApi: familiesApi,
       peopleApi: peopleApi ?? _People(const []),
       manageApi: manageApi,
       currentUserId: () => _me,
+      openStateStore: _InMemoryOpenStateStore(),
       live: FakeTimelineLive(),
     ),
   );
@@ -573,8 +578,25 @@ FamilyThreadPage _familyThreadRoute({
     peopleApi: peopleApi ?? _People(const []),
     manageApi: manageApi,
     currentUserId: () => _me,
+    openStateStore: _InMemoryOpenStateStore(),
     live: FakeTimelineLive(),
   );
+}
+
+class _InMemoryOpenStateStore extends FamilyThreadOpenStateStore {
+  @override
+  Future<FamilyThreadOpenState?> read({required String familyId}) async {
+    return null;
+  }
+
+  @override
+  Future<void> write({
+    required String familyId,
+    required FamilyThreadOpenState state,
+  }) async {}
+
+  @override
+  Future<void> remove({required String familyId}) async {}
 }
 
 Future<void> _tapCreate(WidgetTester tester) async {
@@ -1135,6 +1157,7 @@ void main() {
       _familyThreadHome(
         storiesApi: stories,
         familiesApi: families,
+        peopleApi: _People(const []),
         manageApi: manage,
       ),
     );
@@ -1432,6 +1455,15 @@ void main() {
           builder: (context, state) => _familyThreadRoute(
             storiesApi: stories,
             familiesApi: families,
+            peopleApi: _People(const [
+              Person(
+                id: 'p1',
+                familyId: _parent,
+                name: 'Ada',
+                relationship: 'Aunt',
+                createdBy: _me,
+              ),
+            ]),
             manageApi: manage,
           ),
         ),
