@@ -51,6 +51,7 @@ class FamilyThreadPage extends StatefulWidget {
     this.openStateStore,
     this.now,
     this.initialFilter = ThreadFilter.cleared,
+    this.initialDensity,
     required this.live,
   });
 
@@ -74,6 +75,9 @@ class FamilyThreadPage extends StatefulWidget {
 
   /// Filters shown on open. Defaults to cleared. Storage does not restore them.
   final ThreadFilter initialFilter;
+
+  /// Density for this open. Null restores the saved density, or Browse.
+  final FamilyThreadDensity? initialDensity;
 
   /// Realtime signal. This page disposes [live] from [State.dispose] after it
   /// has subscribed.
@@ -119,6 +123,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   List<Story> _stories = const [];
   List<TreeFamily> _tree = const [];
   List<StewardFamily> _stewarded = const [];
+  FamilyThreadDensity? _pendingDensity;
 
   StoriesGateway get _storiesApi =>
       widget.storiesApi ?? (_ownedStories ??= StoriesApi());
@@ -140,7 +145,24 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     super.initState();
     _photoCache = widget.photoCache ?? ThreadPhotoCache();
     _filter = widget.initialFilter;
+    _pendingDensity = widget.initialDensity;
     _load();
+  }
+
+  @override
+  void didUpdateWidget(FamilyThreadPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.initialDensity;
+    if (next == null) return;
+    if (!_ready) {
+      _pendingDensity = next;
+      return;
+    }
+    if (next == _density) return;
+    setState(() {
+      _density = next;
+      _announce = true;
+    });
   }
 
   @override
@@ -217,7 +239,9 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       _failed = false;
       _ready = true;
       _member = member;
-      _density = saved?.density ?? FamilyThreadDensity.browse;
+      final initial = _pendingDensity;
+      _pendingDensity = null;
+      _density = initial ?? saved?.density ?? FamilyThreadDensity.browse;
       _stories = stories;
       _focusId = focus.id;
       _focusStart = focus.start;
@@ -364,15 +388,27 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     }
   }
 
+  Future<String?> _shownFamilyId(List<MemberFamily> mine) async {
+    final userId = _sessionUserId;
+    if (userId != null) {
+      return resolveShownFamilyId(
+        families: _familiesApi,
+        userId: userId,
+        remembered: FamilySelection.id,
+        memberships: mine,
+      );
+    }
+    // Widget tests sign in through AuthRefresh with no Supabase user.
+    final remembered = FamilySelection.id;
+    if (remembered != null && _inMine(mine, remembered)) return remembered;
+    if (mine.isEmpty) return null;
+    return mine.first.id;
+  }
+
   Future<_Opened> _opened() async {
     final mine = await _familiesApi.listMine();
     FamilyMembership.remember([for (final row in mine) row.id]);
-    final id = await resolveShownFamilyId(
-      families: _familiesApi,
-      userId: _sessionUserId,
-      remembered: FamilySelection.id,
-      memberships: mine,
-    );
+    final id = await _shownFamilyId(mine);
     final stewarded = await _familiesApi.listStewarded();
     final tree = id == null
         ? const <TreeFamily>[]

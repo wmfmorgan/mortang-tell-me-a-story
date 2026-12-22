@@ -799,8 +799,8 @@ Future<void> _publish(
       await tester.tap(nav);
     }
     await pumpUntilFound(tester, finder);
-    final full = find.byKey(const Key('timeline-zoom-full'));
-    if (full.evaluate().isEmpty) {
+    final thread = find.byKey(const Key('family-thread-loaded'));
+    if (thread.evaluate().isEmpty) {
       final openTimeline = find.byKey(const Key('header-nav-timeline'));
       await pumpUntilFound(tester, openTimeline);
       await tester.ensureVisible(openTimeline);
@@ -808,16 +808,25 @@ Future<void> _publish(
     }
   });
   await _step(flow, 'card', () async {
-    final full = find.byKey(const Key('timeline-zoom-full'));
-    await pumpUntilFound(tester, full);
-    expect(
-      find.text('No stories yet. Capture the first one for this family.'),
-      findsNothing,
-    );
-    await tester.ensureVisible(full);
-    await tester.tap(full);
-    await pumpUntilFound(tester, find.text(title));
+    await _waitForStoryOnThread(tester, title);
   });
+}
+
+/// Header Timeline opens Overview; browse cards show the published title.
+Future<void> _waitForStoryOnThread(WidgetTester tester, String title) async {
+  await pumpUntilFound(tester, find.byKey(const Key('family-thread-loaded')));
+  expect(
+    find.text('No stories yet. Capture the first one for this family.'),
+    findsNothing,
+  );
+  final browse = find.text('Browse');
+  if (browse.evaluate().isNotEmpty) {
+    await tester.ensureVisible(browse);
+    await tester.tap(browse);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+  await pumpUntilFound(tester, find.text(title));
 }
 
 Future<void> _untilDraftReady(
@@ -907,15 +916,19 @@ Future<void> _openPublished(
   Story story,
 ) async {
   await _step(flow, 'open-story', () async {
-    final card = find.byKey(Key('timeline-card-${story.id}'));
-    await pumpUntilFound(tester, card);
-    await tester.ensureVisible(card);
-    await tester.tap(card);
-    await pumpUntilFound(tester, find.byKey(const Key('story-reader-modal')));
     final title = story.title;
     if (title == null || title.isEmpty) {
       throw TestFailure('published story has no title');
     }
+    await _waitForStoryOnThread(tester, title);
+    final open = find.text('Open story');
+    if (open.evaluate().isEmpty) {
+      await tester.tap(find.text('Read'));
+      await pumpUntilFound(tester, open);
+    }
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await pumpUntilFound(tester, find.byKey(const Key('story-reader-modal')));
     await pumpUntilFound(tester, find.text(title));
   });
 }
