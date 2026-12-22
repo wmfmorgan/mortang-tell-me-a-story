@@ -19,7 +19,7 @@ import '../../data/photos_api.dart';
 import '../../data/stories_api.dart';
 import '../../data/timeline_live.dart';
 import '../family/start_timeline_dialog.dart';
-import '../timeline/origin_banner.dart';
+import 'origin_banner.dart';
 import 'density_control.dart';
 import 'family_thread_copy.dart';
 import 'filter_button.dart';
