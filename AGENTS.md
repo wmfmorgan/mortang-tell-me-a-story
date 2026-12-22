@@ -53,17 +53,18 @@ Run from the repo root unless the command names another directory. Paste the out
 | Gate | Command | Baseline |
 |---|---|---|
 | Format | `dart format --output=none --set-exit-if-changed .` in `apps/tell_me_a_story` | 0 files changed |
-| Analyze | the `flutter` job's analyze step | at most `ANALYZE_CEILING` issues (27), and no `error •` line |
+| Analyze | the `flutter` job's analyze step | at most `ANALYZE_CEILING` issues (12), and no `error •` line |
 | Flutter tests | `make test` | all passing, and never fewer tests |
 | Deno | `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts`, then `deno test --allow-env --allow-read=supabase/functions supabase/functions` | check clean, tests passing |
 | pgTAP | `make db-test` | all passing |
 | Flow manifest | `bash e2e/check_flows.sh` | exits 0 |
+| Hit-test on binding | `bash scripts/tools/check_hit_test_on_binding.sh` | exits 0 |
 | End-to-end drive | the CI `e2e` job | `flutter drive` of `integration_test/e2e_test.dart` on local Supabase |
 
 - `make test` runs `flutter test` in `apps/tell_me_a_story`. `make db-test` runs `supabase test db`.
 - The README Tests block is `supabase db reset`, then `supabase test db`, then `cd apps/tell_me_a_story && flutter test`. Local Supabase has to be up for the database commands.
 - `e2e/check_flows.sh` fails when `apps/tell_me_a_story/integration_test/flows.md` and the `testWidgets` names in `apps/tell_me_a_story/integration_test/e2e_test.dart` disagree. The manifest lists flows C1 through C9.
-- The analyze ceiling is `27` in `scripts/tools/analyze_ceiling` (read by `make ci` and the `flutter` job). Lower it when you fix issues. Never raise it. Do not add `// ignore:` or `// ignore_for_file:` to pass a gate.
+- The analyze ceiling is `12` in `scripts/tools/analyze_ceiling` (read by `make ci` and the `flutter` job). Lower it when you fix issues. Never raise it. Do not add `// ignore:` or `// ignore_for_file:` to pass a gate.
 - `docs/design-doc/ci.md` is the CI lock. It names the same four jobs.
 
 ## Review gates
@@ -126,7 +127,7 @@ Client payload failures, any malformed success payload (a missing id or expires_
 A parity test (test/architecture/edge_error_codes_parity_test.dart) reads ../../supabase/functions/_shared/error_codes.ts and requires its ERROR_CODES list to equal the EdgeErrorCode wire strings, in order.
 8. The Flutter app does not open Postgres on its own. It uses the Supabase client. The service role key, `RESEND_API_KEY`, and `RESEND_FROM` stay out of the client and out of git.
 9. CI (`.github/workflows/ci.yml`) runs `flutter`, `deno`, `pgtap`, and `e2e` on pull requests to, and pushes to, `main` and the active feature branch listed in `.github/workflows/ci.yml`. There is no path filter.
-   - `flutter` runs `bash scripts/tools/check_overbuild.sh` from the repo root after checkout (§ Anti-overbuild), then in `apps/tell_me_a_story`: `flutter pub get --enforce-lockfile`, `dart format --output=none --set-exit-if-changed .`, the analyze ceiling, and `flutter test`.
+   - `flutter` runs `bash scripts/tools/ci_flutter.sh` from the repo root after checkout (§ Anti-overbuild, § Gates, and `make ci`).
    - `deno` runs `deno check supabase/functions/*/index.ts supabase/functions/_shared/*.ts` and `deno test --allow-env --allow-read=supabase/functions supabase/functions`.
    - `pgtap` runs `supabase db start`, `supabase test db`, and the splinter advisors check against `supabase/advisors-baseline.json`.
    - `e2e` runs `bash e2e/check_flows.sh`, then `flutter drive` against local Supabase. The drive target is `apps/tell_me_a_story/integration_test/e2e_test.dart`.
@@ -156,7 +157,7 @@ Check: The PR body names **Milestone** and **Lane**. `git diff --stat origin/<ba
 2. Give each new file one public top-level type, and name the file after that type in snake_case. SQL migrations and edge-function `index.ts` files are exempt.
 3. Follow the gateway pattern already in the folder. A screen in `lib/features/` takes the gateway (`lib/data/*_api.dart`) as an optional constructor argument. The live `*Api()` is only the default when that argument is null. Tests pass a fake. `lib/main.dart` may construct the live gateways it passes into the router.
 4. When behavior varies by kind, use a Dart `sealed` class and an exhaustive `switch`. Do not add a chain of `is` checks, `runtimeType` checks, or a string-keyed `if` ladder.
-5. Do not add a state-management, dependency-injection, error-handling, or result library, and do not add a new error or result pattern. That is a dependency (item 6) and an architecture question. Stop and report. A new error pattern means anything other than the four rules in Client gateway errors.
+5. Do not add a state-management, dependency-injection, error-handling, or result library, and do not add a new error or result pattern. That is a dependency (item 6) and an architecture question. Stop and report. A new error pattern means anything other than the five rules in Client gateway errors.
 Check: Function bodies and parameter lists in the diff stay within these limits, or the PR body names each exception and the reason. A new screen that calls a gateway takes that gateway as a constructor argument. The diff adds no new `is` or `runtimeType` dispatch chain.
 
 ### Which skill when
@@ -179,6 +180,7 @@ Run these commands. They are the commands in the four jobs of `.github/workflows
 4. Run `bash e2e/check_flows.sh`. It must exit 0. The CI `e2e` job also runs `flutter drive`. In **Gates**, write exactly `e2e: check_flows passed locally. flutter drive runs in the CI e2e job.`
 5. Paste `git diff --stat origin/<base>...HEAD` and a clean `git status`, where `<base>` is the PR's base branch.
 6. Under **Skills**, name every skill from the table above that applied. Write `None` only when no row applies.
+7. For every new parameter, branch or option, name the real caller and the input that reaches it; if there isn't one, delete it.
 Check: The PR body has a **Gates** section with the `ci_flutter:` summary line (and the last ~80 lines on failure, plus the CI run link) when the PR touches the Flutter client or shared flutter CI scripts, plus raw output for each other applicable command above, or the exact end-to-end line from step 4, including after every review-fix push. **Skills** names the skills that applied, or `None`.
 
 ### 5. Stop-and-report
@@ -241,9 +243,10 @@ Product failures from Postgres reach the screen through `mapRpcError`.
 1. Gateways in `lib/data/` let `PostgrestException` and `FunctionException` pass through. They map only by letting the caller use `mapRpcError`. They do not turn a failure into null, false, or an empty result. The one exception is a method whose locked spec says not-found and unreadable look the same.
 2. `lib/data/rpc_error.dart` holds `mapRpcError`, `rpcErrorPrefix`, and `rpcConstraintViolation`, as defined in § Architecture and layers item 7. `mapRpcError` returns the trimmed detail after `NOT_FOUND:`, `FORBIDDEN:`, `VALIDATION:`, or `INVITE_INVALID:`, or null when none of those prefixes start the message. Screens show that detail, gateway catalog copy chosen from `rpcErrorPrefix`, or the copy already on the screen when the result is null.
 3. The edge-function copy is `mapRpcError` in `supabase/functions/_shared/manage.ts`. It maps the same four prefixes to status codes. A new edge function uses that function. It does not keep a second list of prefixes.
-4. A failure that matches none of the four prefixes is a stop-and-report to Gilfoyle. Do not invent a type or a fifth prefix.
+4. A failure that matches none of the four prefixes is a stop-and-report to Gilfoyle. Do not invent a type (item 5's GatewayReadException is the one sanctioned type) or a fifth prefix.
+5. A screen that only needs 'the read failed' wraps the gateway call in `guardRead` (`lib/data/gateway_read.dart`) and catches `on GatewayReadException`. guardRead converts only its listed named types and carries no error text. Adding a type to that list is a stop-and-report to Gilfoyle. Screens that show a mapped detail still catch in a data helper and use `mapRpcError`. New screens add no `on Exception`.
 
-A new error pattern means anything other than these four rules.
+A new error pattern means anything other than these five rules.
 
 ### PR body sections
 

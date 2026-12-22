@@ -30,6 +30,7 @@ out="${tmp_root}/analyze.txt"
 test_out="${tmp_root}/flutter_test.txt"
 
 bash "${repo_root}/scripts/tools/check_overbuild.sh"
+bash "${repo_root}/scripts/tools/check_hit_test_on_binding.sh"
 
 cd "$app_dir"
 

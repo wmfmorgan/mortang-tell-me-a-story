@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 import 'package:flutter/services.dart';
@@ -1220,8 +1221,10 @@ void main() {
       24,
     );
     expect(
-      tester.renderObject<RenderBox>(find.text('Tell Me a Story')).size.width,
-      greaterThan(300),
+      tester
+          .renderObject<RenderParagraph>(find.text('Tell Me a Story'))
+          .didExceedMaxLines,
+      isFalse,
     );
     final search = tester
         .renderObject<RenderBox>(find.byKey(const Key('timeline-search')))

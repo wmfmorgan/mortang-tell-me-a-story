@@ -13,10 +13,12 @@ void main() {
     expect(albumParchment, const Color(0xFFFBF7F2));
     expect(albumTerracotta, const Color(0xFF8B5E4B));
     expect(albumSage, const Color(0xFF7A8B74));
+    expect(sageTint, const Color(0xFFE1E5DD));
     expect(branchMoss, const Color(0xFF5B7F3A));
     expect(albumInk, const Color(0xFF2C2416));
     expect(albumInkFaint, const Color(0x332C2416));
     expect(albumInkDim, const Color(0xB32C2416));
+    expect(albumMossInk, const Color(0xFF4A6A2F));
     expect(albumParchmentClear, const Color(0x00FBF7F2));
     expect(albumParchmentClear, isNot(Colors.transparent));
     expect(albumBlush, const Color(0xFFF5DED6));
