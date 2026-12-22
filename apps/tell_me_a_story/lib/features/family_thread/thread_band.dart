@@ -88,8 +88,7 @@ double threadSpineXAt({
   if (rowIndex < 0 || rowIndex >= repaint.pitches.length) {
     return spineCenterX;
   }
-  repaint.syncHeightsFromLayoutIfDirty();
-  repaint.syncUnmeasuredRowHeights();
+  repaint.syncLiveRowHeights();
   var live = liveYInRow;
   for (var i = 0; i < rowIndex; i++) {
     live += repaint.heightAt(i);
@@ -190,9 +189,17 @@ class ThreadBandRepaint extends ChangeNotifier {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _notifyScheduled = false;
       if (_disposed) return;
-      if (_heightsDirty) syncHeightsFromLayoutIfDirty();
+      _flushLiveHeightsFromLayout();
       notifyListeners();
     });
+  }
+
+  void _flushLiveHeightsFromLayout() {
+    _heightsDirty = false;
+    var guard = 0;
+    while (_pullHeightsFromLayout() && guard <= _keys.length) {
+      guard++;
+    }
   }
 
   void syncHeightsFromLayoutIfDirty() {
@@ -201,26 +208,12 @@ class ThreadBandRepaint extends ChangeNotifier {
     _pullHeightsFromLayout();
   }
 
-  /// Syncs when dirty, unmeasured, or live layout drifted from cached heights.
+  /// Pulls live row heights from layout and schedules markers when anything changed.
   bool syncLiveRowHeights() {
-    if (!_heightsDirty && !_mountedRowsNeedLiveHeightSync()) return false;
-    if (_heightsDirty) _heightsDirty = false;
-    return _pullHeightsFromLayout();
-  }
-
-  /// Pulls live heights when a mounted row is unmeasured or layout drifted.
-  bool syncUnmeasuredRowHeights() => syncLiveRowHeights();
-
-  bool _mountedRowsNeedLiveHeightSync() {
-    for (var i = 0; i < _keys.length; i++) {
-      if (i >= _rowIds.length) break;
-      final live = _readRowHeight(_keys[i]);
-      if (live == null) continue;
-      final prev = _heights[_rowIds[i]];
-      if (prev == null) return true;
-      if ((prev - live).abs() > 0.5) return true;
-    }
-    return false;
+    _heightsDirty = false;
+    final changed = _pullHeightsFromLayout();
+    if (changed) _scheduleMarkerSync();
+    return changed;
   }
 
   bool _pullHeightsFromLayout() {
@@ -231,10 +224,7 @@ class ThreadBandRepaint extends ChangeNotifier {
       final live = _readRowHeight(_keys[i]);
       if (live == null) continue;
       final prev = _heights[id];
-      if (prev == null) {
-        _heights[id] = live;
-        changed = true;
-      } else if ((prev - live).abs() > 0.5) {
+      if (prev == null || (prev - live).abs() > 0.5) {
         _heights[id] = live;
         changed = true;
       }
@@ -339,9 +329,7 @@ class ThreadSceneBandPainter extends CustomPainter {
     final stackBox = data.stackKey.currentContext?.findRenderObject();
     if (stackBox is! RenderBox || size.isEmpty) return;
 
-    if (data.repaint.syncLiveRowHeights()) {
-      data.repaint._scheduleMarkerSync();
-    }
+    data.repaint.syncLiveRowHeights();
 
     final line = _centerline(stackBox, size);
     if (line == null) return;
