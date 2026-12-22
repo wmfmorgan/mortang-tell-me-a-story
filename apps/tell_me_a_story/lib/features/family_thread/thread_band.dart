@@ -89,6 +89,7 @@ double threadSpineXAt({
     return spineCenterX;
   }
   repaint.syncHeightsFromLayoutIfDirty();
+  repaint.syncUnmeasuredRowHeights();
   var live = liveYInRow;
   for (var i = 0; i < rowIndex; i++) {
     live += repaint.heightAt(i);
@@ -168,6 +169,7 @@ class ThreadBandRepaint extends ChangeNotifier {
     }
     if (pitchesChanged) _heights.clear();
     if (pitchesChanged || idsChanged) _heightsDirty = true;
+    if (_heights.isEmpty && keys.isNotEmpty) _heightsDirty = true;
     _rebuildMap();
   }
 
@@ -199,24 +201,30 @@ class ThreadBandRepaint extends ChangeNotifier {
     _pullHeightsFromLayout();
   }
 
-  /// Pulls live heights for mounted rows that have not been measured yet.
-  bool syncUnmeasuredRowHeights() {
-    if (!_mountedRowsNeedHeightSync()) return false;
+  /// Syncs when dirty, unmeasured, or live layout drifted from cached heights.
+  bool syncLiveRowHeights() {
+    if (!_heightsDirty && !_mountedRowsNeedLiveHeightSync()) return false;
+    if (_heightsDirty) _heightsDirty = false;
     return _pullHeightsFromLayout();
   }
 
-  bool _mountedRowsNeedHeightSync() {
+  /// Pulls live heights when a mounted row is unmeasured or layout drifted.
+  bool syncUnmeasuredRowHeights() => syncLiveRowHeights();
+
+  bool _mountedRowsNeedLiveHeightSync() {
     for (var i = 0; i < _keys.length; i++) {
       if (i >= _rowIds.length) break;
-      if (_readRowHeight(_keys[i]) == null) continue;
-      if (!_heights.containsKey(_rowIds[i])) return true;
+      final live = _readRowHeight(_keys[i]);
+      if (live == null) continue;
+      final prev = _heights[_rowIds[i]];
+      if (prev == null) return true;
+      if ((prev - live).abs() > 0.5) return true;
     }
     return false;
   }
 
   bool _pullHeightsFromLayout() {
     var changed = false;
-    var newlyMeasured = false;
     for (var i = 0; i < _keys.length; i++) {
       if (i >= _rowIds.length) break;
       final id = _rowIds[i];
@@ -226,14 +234,13 @@ class ThreadBandRepaint extends ChangeNotifier {
       if (prev == null) {
         _heights[id] = live;
         changed = true;
-        newlyMeasured = true;
       } else if ((prev - live).abs() > 0.5) {
         _heights[id] = live;
         changed = true;
       }
     }
     if (changed) _rebuildMap();
-    return newlyMeasured;
+    return changed;
   }
 
   double heightAt(int index) {
@@ -332,8 +339,7 @@ class ThreadSceneBandPainter extends CustomPainter {
     final stackBox = data.stackKey.currentContext?.findRenderObject();
     if (stackBox is! RenderBox || size.isEmpty) return;
 
-    data.repaint.syncHeightsFromLayoutIfDirty();
-    if (data.repaint.syncUnmeasuredRowHeights()) {
+    if (data.repaint.syncLiveRowHeights()) {
       data.repaint._scheduleMarkerSync();
     }
 

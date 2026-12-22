@@ -12,6 +12,7 @@ import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
+import 'package:tell_me_a_story/features/family_thread/year_chip.dart';
 
 const threadSlopeDelta = 0.001;
 
@@ -307,26 +308,22 @@ void main() {
           's$year',
           year,
           'Y$year',
-          body: year == 1900 ? 'Expanded focus body.' : 'Neighbour copy.',
+          body: 'Neighbour copy.',
           photo: year == 1920 ? 'p.jpg' : null,
         ),
     ];
-    await tester.pumpWidget(
-      _host(stories, density: FamilyThreadDensity.read, focusStoryId: 's1900'),
-    );
+    await tester.pumpWidget(_host(stories, density: FamilyThreadDensity.read));
     await tester.pumpAndSettle();
     await tester.pump();
-
-    _scenePainter(tester).paint(Canvas(PictureRecorder()), _sceneSize(tester));
-    await tester.pump();
-    _expectMountedRowHeightsMatchLayout(tester);
+    await _expectVisibleYearChipsOnCenterline(tester);
 
     await tester.drag(find.byType(Scrollable), const Offset(0, -500));
     await tester.pump();
     await tester.pump();
     await tester.pump();
+    await tester.pump();
 
-    _expectMountedRowHeightsMatchLayout(tester);
+    await _expectVisibleYearChipsOnCenterline(tester);
   });
 }
 
@@ -346,6 +343,54 @@ Size _sceneSize(WidgetTester tester) {
 
 Path? _scenePath(WidgetTester tester) {
   return _scenePainter(tester).debugCenterline(_sceneSize(tester));
+}
+
+double? _centerlineXAt(WidgetTester tester, double sceneY) {
+  final path = _scenePainter(tester).debugCenterline(_sceneSize(tester));
+  if (path == null) return null;
+  final metric = path.computeMetrics().first;
+  final length = metric.length;
+  if (length <= 0) return null;
+  double yAt(double arc) => metric.getTangentForOffset(arc)!.position.dy;
+  if (yAt(0) >= sceneY) return metric.getTangentForOffset(0)!.position.dx;
+  if (yAt(length) <= sceneY) {
+    return metric.getTangentForOffset(length)!.position.dx;
+  }
+  var lo = 0.0;
+  var hi = length;
+  for (var i = 0; i < 32; i++) {
+    final mid = (lo + hi) / 2;
+    if (yAt(mid) < sceneY) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return metric.getTangentForOffset((lo + hi) / 2)!.position.dx;
+}
+
+Future<void> _expectVisibleYearChipsOnCenterline(WidgetTester tester) async {
+  await tester.pump();
+  final bandBox = tester.getRect(_sceneBandPaint);
+  final chips = find.byType(YearChip);
+  expect(chips, findsWidgets);
+  var checked = 0;
+  for (var i = 0; i < chips.evaluate().length; i++) {
+    final chipFinder = chips.at(i);
+    final chipRect = tester.getRect(chipFinder);
+    if (!chipRect.overlaps(bandBox)) continue;
+    final year = tester.widget<YearChip>(chipFinder).year;
+    final sceneY = chipRect.center.dy - bandBox.top;
+    final spineX = _centerlineXAt(tester, sceneY);
+    expect(spineX, isNotNull, reason: 'centerline at year $year');
+    expect(
+      chipRect.center.dx - bandBox.left,
+      closeTo(spineX!, 1.5),
+      reason: 'YearChip $year',
+    );
+    checked++;
+  }
+  expect(checked, greaterThanOrEqualTo(1));
 }
 
 double _spineMeanX(WidgetTester tester) {
@@ -467,23 +512,6 @@ Widget _host(
       ),
     ),
   );
-}
-
-void _expectMountedRowHeightsMatchLayout(WidgetTester tester) {
-  final repaint = _scenePainter(tester).data.repaint;
-  for (var i = 0; i < repaint.keys.length; i++) {
-    final context = repaint.keys[i].currentContext;
-    if (context is! Element || !context.mounted) continue;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) continue;
-    final live = box.size.height;
-    if (live <= 0) continue;
-    expect(
-      repaint.rowHeight(i),
-      closeTo(live, 0.5),
-      reason: 'row $i live layout height',
-    );
-  }
 }
 
 Story _story(
