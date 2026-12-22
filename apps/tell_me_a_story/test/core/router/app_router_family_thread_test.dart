@@ -13,7 +13,6 @@ import 'package:tell_me_a_story/data/invite_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/auth/invite_sign_in_page.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
-import 'package:tell_me_a_story/features/timeline/timeline_page.dart';
 
 import '../../fakes/fake_invite_api.dart';
 import '../../support/family_thread_surface.dart';
@@ -45,7 +44,6 @@ void main() {
 
     expect(router.state.uri.path, AppRoutes.timeline);
     expect(find.byType(FamilyThreadPage), findsOneWidget);
-    expect(find.byType(TimelinePage), findsNothing);
   });
 
   testWidgets(
@@ -152,7 +150,6 @@ void main() {
       expect(router.state.uri.path, '/invite/family-token');
       expect(find.byType(InviteSignInPage), findsOneWidget);
       expect(find.byType(FamilyThreadPage), findsNothing);
-      expect(find.byType(TimelinePage), findsNothing);
     },
   );
 

@@ -152,6 +152,11 @@ class Story {
   }
 }
 
+String storyTitle(Story story) {
+  final title = story.title?.trim() ?? '';
+  return title.isEmpty ? 'Untitled' : title;
+}
+
 String? _embedLabel(Object? places) {
   if (places is Map) {
     final label = places['label'];

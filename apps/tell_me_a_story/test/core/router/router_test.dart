@@ -21,7 +21,7 @@ import 'package:tell_me_a_story/features/auth/magic_link_page.dart';
 import 'package:tell_me_a_story/features/drafts/drafts_page.dart';
 import 'package:tell_me_a_story/features/stories/new_story_page.dart';
 import 'package:tell_me_a_story/features/family/family_landing_page.dart';
-import 'package:tell_me_a_story/features/timeline/timeline_page.dart';
+import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
 
 import '../../support/quiet_gateways.dart';
 
@@ -335,7 +335,7 @@ void main() {
       AppRoutes.magicLink,
     );
     expect(find.byType(MagicLinkPage), findsOneWidget);
-    expect(find.byType(TimelinePage), findsNothing);
+    expect(find.byType(FamilyThreadPage), findsNothing);
 
     auth.dispose();
   });
