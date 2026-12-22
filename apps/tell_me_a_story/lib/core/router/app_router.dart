@@ -172,7 +172,6 @@ abstract final class AppRoutes {
   static const magicLink = '/';
   static const familyLanding = '/family';
   static const timeline = '/timeline';
-  static const familyThread = '/family-thread';
   static const allStories = '/family/:id/stories';
 
   static String allStoriesPath(String familyId) => '/family/$familyId/stories';
@@ -332,10 +331,6 @@ GoRouter createAppRouter({
               ? FamilyThreadDensity.overview
               : null,
         ),
-      ),
-      GoRoute(
-        path: AppRoutes.familyThread,
-        redirect: (_, _) => AppRoutes.timeline,
       ),
       GoRoute(
         path: AppRoutes.allStories,

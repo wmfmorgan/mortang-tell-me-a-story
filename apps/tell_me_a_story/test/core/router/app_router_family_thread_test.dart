@@ -48,23 +48,6 @@ void main() {
     expect(find.byType(TimelinePage), findsNothing);
   });
 
-  testWidgets('family-thread redirects to timeline', (tester) async {
-    final auth = AuthRefresh(initiallySignedIn: true);
-    final router = testAppRouter(authRefresh: auth);
-    addTearDown(auth.dispose);
-    addTearDown(router.dispose);
-
-    await tester.pumpWidget(TellMeAStoryApp(router: router));
-    await tester.pumpAndSettle();
-
-    router.go(AppRoutes.familyThread);
-    await tester.pumpAndSettle();
-
-    expect(router.state.uri.path, AppRoutes.timeline);
-    expect(find.byType(FamilyThreadPage), findsOneWidget);
-    expect(find.byType(TimelinePage), findsNothing);
-  });
-
   testWidgets(
     'view=decades keeps Overview when strip runs before stories load',
     (tester) async {
@@ -184,12 +167,6 @@ void main() {
     for (final entity in libDir.listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final relative = _libRelative(entity.path);
-      if (relative == 'core/router/app_router.dart') continue;
-      // The page hosted at /family-thread names its own route to strip
-      // ?newTimelineOrigin= (P6b). That is not a link to the route.
-      if (relative == 'features/family_thread/family_thread_page.dart') {
-        continue;
-      }
       final source = entity.readAsStringSync();
       if (source.contains('AppRoutes.familyThread') ||
           source.contains('/family-thread')) {
