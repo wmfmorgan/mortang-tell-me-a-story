@@ -7,11 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tell_me_a_story/core/theme/album_theme.dart';
 import 'package:tell_me_a_story/data/family_thread_density.dart';
+import 'package:tell_me_a_story/data/photos_api.dart';
 import 'package:tell_me_a_story/data/stories_api.dart';
+import 'package:tell_me_a_story/features/family_thread/chip_connector.dart';
 import 'package:tell_me_a_story/features/family_thread/story_card.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
+import 'package:tell_me_a_story/features/family_thread/thread_photo_cache.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_view.dart';
+import 'package:tell_me_a_story/features/family_thread/year_chip.dart';
+
+import 'read_card_test_support.dart';
 
 const threadSlopeDelta = 0.001;
 
@@ -295,6 +301,152 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('read focused photo year chip sits on the spine at rest', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _host(
+        [
+          _story('s1990', 1990, 'Before', photo: '1990.jpg'),
+          _story(
+            's1995',
+            1995,
+            'Wedding day',
+            body: 'A long wedding caption that wraps in read.',
+            photo: '1995.jpg',
+          ),
+          _story('s2000', 2000, 'After', photo: '2000.jpg'),
+        ],
+        density: FamilyThreadDensity.read,
+        focusStoryId: 's1995',
+        photos: ReadCardTestPhotos.new,
+        photoCache: ThreadPhotoCache(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (var frame = 0; frame < 8; frame++) {
+      await tester.pump();
+    }
+    _expectPhotoRowTallerThanNominalPitch(tester, 's1995');
+    await _expectYearChipOnCenterline(tester, 1995);
+  });
+
+  testWidgets('read scroll keeps year chips on the centerline as rows mount', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const photoYears = {1985, 1990, 1995, 2000, 2005};
+    final stories = <Story>[
+      for (var year = 1975; year <= 2010; year += 5)
+        _story(
+          's$year',
+          year,
+          year == 1995 ? 'Wedding day' : 'Story $year',
+          body: 'Neighbour copy.',
+          photo: photoYears.contains(year) ? '$year.jpg' : null,
+        ),
+    ];
+    await tester.pumpWidget(
+      _host(
+        stories,
+        density: FamilyThreadDensity.read,
+        photos: ReadCardTestPhotos.new,
+        photoCache: ThreadPhotoCache(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump();
+    await _expectVisibleYearChipsOnCenterline(tester);
+
+    await tester.drag(find.byType(Scrollable), const Offset(0, -520));
+    await tester.pumpAndSettle();
+    for (var frame = 0; frame < 12; frame++) {
+      await tester.pump();
+    }
+
+    await _expectVisibleYearChipsOnCenterline(tester);
+  });
+
+  testWidgets(
+    'browse scroll keeps every visible year chip on the spine past story four',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final stories = <Story>[
+        for (var i = 0; i < 14; i++)
+          _story(
+            's${1970 + i * 2}',
+            1970 + i * 2,
+            i.isEven
+                ? 'Short'
+                : 'A longer browse title that wraps to two lines',
+            body: i.isOdd ? 'Extra body copy for height.' : 'One line.',
+          ),
+      ];
+      await tester.pumpWidget(
+        _host(stories, density: FamilyThreadDensity.browse),
+      );
+      await tester.pumpAndSettle();
+      await _settleMarkers(tester);
+      await _expectVisibleYearChipsAndConnectors(tester);
+
+      for (var pass = 0; pass < 6; pass++) {
+        await tester.drag(find.byType(Scrollable), const Offset(0, -480));
+        await _settleMarkers(tester);
+        await _expectVisibleYearChipsAndConnectors(tester);
+      }
+      for (var pass = 0; pass < 4; pass++) {
+        await tester.drag(find.byType(Scrollable), const Offset(0, 520));
+        await _settleMarkers(tester);
+        await _expectVisibleYearChipsAndConnectors(tester);
+      }
+    },
+  );
+
+  testWidgets(
+    'read scroll keeps focused and unfocused chips on the spine across the thread',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const photoYears = {1982, 1986, 1990, 1994, 1998};
+      final stories = <Story>[
+        for (var year = 1978; year <= 2006; year += 2)
+          _story(
+            's$year',
+            year,
+            'Story $year',
+            body: 'Mixed copy for read cards.',
+            photo: photoYears.contains(year) ? '$year.jpg' : null,
+          ),
+      ];
+      await tester.pumpWidget(
+        _host(
+          stories,
+          density: FamilyThreadDensity.read,
+          photos: ReadCardTestPhotos.new,
+          photoCache: ThreadPhotoCache(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _settleMarkers(tester);
+      await _expectVisibleYearChipsOnCenterline(tester);
+
+      for (var pass = 0; pass < 8; pass++) {
+        await tester.drag(find.byType(Scrollable), const Offset(0, -420));
+        await _settleMarkers(tester);
+        await _expectVisibleYearChipsOnCenterline(tester);
+      }
+      for (var pass = 0; pass < 4; pass++) {
+        await tester.drag(find.byType(Scrollable), const Offset(0, 480));
+        await _settleMarkers(tester);
+        await _expectVisibleYearChipsOnCenterline(tester);
+      }
+    },
+  );
 }
 
 Finder get _sceneBandPaint => find.descendant(
@@ -313,6 +465,102 @@ Size _sceneSize(WidgetTester tester) {
 
 Path? _scenePath(WidgetTester tester) {
   return _scenePainter(tester).debugCenterline(_sceneSize(tester));
+}
+
+double? _centerlineXAt(WidgetTester tester, double sceneY) {
+  final path = _scenePainter(tester).debugCenterline(_sceneSize(tester));
+  if (path == null) return null;
+  final metric = path.computeMetrics().first;
+  final length = metric.length;
+  if (length <= 0) return null;
+  double yAt(double arc) => metric.getTangentForOffset(arc)!.position.dy;
+  if (yAt(0) >= sceneY) return metric.getTangentForOffset(0)!.position.dx;
+  if (yAt(length) <= sceneY) {
+    return metric.getTangentForOffset(length)!.position.dx;
+  }
+  var lo = 0.0;
+  var hi = length;
+  for (var i = 0; i < 32; i++) {
+    final mid = (lo + hi) / 2;
+    if (yAt(mid) < sceneY) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return metric.getTangentForOffset((lo + hi) / 2)!.position.dx;
+}
+
+void _expectPhotoRowTallerThanNominalPitch(WidgetTester tester, String rowId) {
+  final rowBox = tester.renderObject<RenderBox>(find.byKey(ValueKey(rowId)));
+  expect(rowBox.size.height, greaterThan(threadPitchRead + 80));
+}
+
+Future<void> _expectYearChipOnCenterline(WidgetTester tester, int year) async {
+  await tester.pump();
+  final bandBox = tester.getRect(_sceneBandPaint);
+  final chipRect = tester.getRect(find.widgetWithText(YearChip, '$year'));
+  final sceneY = chipRect.center.dy - bandBox.top;
+  final spineX = _centerlineXAt(tester, sceneY);
+  expect(spineX, isNotNull);
+  expect(
+    chipRect.center.dx - bandBox.left,
+    closeTo(spineX!, 1),
+    reason: 'YearChip $year',
+  );
+}
+
+Future<void> _settleMarkers(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  for (var frame = 0; frame < 20; frame++) {
+    await tester.pump();
+  }
+}
+
+Future<void> _expectVisibleYearChipsAndConnectors(WidgetTester tester) async {
+  await _expectVisibleYearChipsOnCenterline(tester);
+  final bandBox = tester.getRect(_sceneBandPaint);
+  final chipYs = <double>[];
+  final chips = find.byType(YearChip);
+  for (var i = 0; i < chips.evaluate().length; i++) {
+    final chipRect = tester.getRect(chips.at(i));
+    if (chipRect.overlaps(bandBox)) chipYs.add(chipRect.center.dy);
+  }
+  var connectors = 0;
+  final links = find.byType(ChipConnector);
+  for (var i = 0; i < links.evaluate().length; i++) {
+    final linkRect = tester.getRect(links.at(i));
+    if (!linkRect.overlaps(bandBox)) continue;
+    expect(linkRect.width, greaterThan(4));
+    final matched = chipYs.any((y) => (y - linkRect.center.dy).abs() <= 1);
+    expect(matched, isTrue, reason: 'connector y ${linkRect.center.dy}');
+    connectors++;
+  }
+  expect(connectors, greaterThanOrEqualTo(1));
+}
+
+Future<void> _expectVisibleYearChipsOnCenterline(WidgetTester tester) async {
+  await tester.pump();
+  final bandBox = tester.getRect(_sceneBandPaint);
+  final chips = find.byType(YearChip);
+  expect(chips, findsWidgets);
+  var checked = 0;
+  for (var i = 0; i < chips.evaluate().length; i++) {
+    final chipFinder = chips.at(i);
+    final chipRect = tester.getRect(chipFinder);
+    if (!chipRect.overlaps(bandBox)) continue;
+    final year = tester.widget<YearChip>(chipFinder).year;
+    final sceneY = chipRect.center.dy - bandBox.top;
+    final spineX = _centerlineXAt(tester, sceneY);
+    expect(spineX, isNotNull, reason: 'centerline at year $year');
+    expect(
+      chipRect.center.dx - bandBox.left,
+      closeTo(spineX!, 1),
+      reason: 'YearChip $year',
+    );
+    checked++;
+  }
+  expect(checked, greaterThanOrEqualTo(1));
 }
 
 double _spineMeanX(WidgetTester tester) {
@@ -415,6 +663,8 @@ Widget _host(
   String? focusStoryId,
   ThreadFilter filter = ThreadFilter.cleared,
   TextScaler textScaler = TextScaler.noScaling,
+  PhotosGateway Function()? photos,
+  ThreadPhotoCache? photoCache,
 }) {
   return MaterialApp(
     theme: albumTheme(),
@@ -431,12 +681,20 @@ Widget _host(
         density: density,
         focusStoryId: focusStoryId,
         filter: filter,
+        photos: photos,
+        photoCache: photoCache,
       ),
     ),
   );
 }
 
-Story _story(String id, int year, String title) {
+Story _story(
+  String id,
+  int year,
+  String title, {
+  String body = 'A line for the card.',
+  String? photo,
+}) {
   return Story(
     id: id,
     familyId: 'family',
@@ -444,6 +702,8 @@ Story _story(String id, int year, String title) {
     status: StoryStatus.published,
     timeframeStart: DateTime.utc(year, 6, 1),
     title: title,
-    body: 'A line for the card.',
+    body: body,
+    photoPaths: photo == null ? const [] : [photo],
+    photoEditVersions: photo == null ? const [] : const [0],
   );
 }

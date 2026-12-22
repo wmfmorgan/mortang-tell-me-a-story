@@ -76,6 +76,42 @@ double threadWaveOffset(double y, {required bool singleSide}) {
   return amplitude * math.sin(2 * math.pi * y / length);
 }
 
+/// Top of [index] in [stackBox] coordinates, when that row has been laid out.
+@visibleForTesting
+double? threadRowTop(RenderBox stackBox, ThreadBandRepaint repaint, int index) {
+  if (index < 0 || index >= repaint.keys.length) return null;
+  final context = repaint.keys[index].currentContext;
+  if (context is! Element || !context.mounted) return null;
+  final box = context.renderObject;
+  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+  return box.localToGlobal(Offset.zero, ancestor: stackBox).dy;
+}
+
+({int index, double top, double prefix})? _layoutAxisAnchor(
+  RenderBox stackBox,
+  ThreadBandRepaint repaint,
+) {
+  for (var i = 0; i < repaint.pitches.length; i++) {
+    final top = threadRowTop(stackBox, repaint, i);
+    if (top == null) continue;
+    var prefix = 0.0;
+    for (var j = 0; j < i; j++) {
+      prefix += repaint.heightAt(j);
+    }
+    return (index: i, top: top, prefix: prefix);
+  }
+  return null;
+}
+
+double threadLiveAxisOffset({
+  required ThreadBandRepaint repaint,
+  required int rowIndex,
+  required double liveYInRow,
+}) {
+  repaint.syncLiveRowHeights();
+  return repaint.liveOffsetAt(rowIndex, liveYInRow);
+}
+
 /// Spine x at a live y inside [rowIndex], using B1's map and wave.
 double threadSpineXAt({
   required ThreadBandRepaint repaint,
@@ -88,11 +124,11 @@ double threadSpineXAt({
   if (rowIndex < 0 || rowIndex >= repaint.pitches.length) {
     return spineCenterX;
   }
-  repaint.syncHeightsFromLayoutIfDirty();
-  var live = liveYInRow;
-  for (var i = 0; i < rowIndex; i++) {
-    live += repaint.heightAt(i);
-  }
+  final live = threadLiveAxisOffset(
+    repaint: repaint,
+    rowIndex: rowIndex,
+    liveYInRow: liveYInRow,
+  );
   final nominal = _nominalAtLive(repaint, live);
   return spineCenterX +
       threadWaveOffset(nominal - repaint.originNominal, singleSide: singleSide);
@@ -134,10 +170,12 @@ class ThreadBandRepaint extends ChangeNotifier {
   int _oldestBeat = 0;
   final _heights = <String, double>{};
   double Function(double at) _map = (double at) => at;
+  List<double> _liveKnots = const [0];
   double _originNominal = 0.0;
   var _heightsDirty = false;
   var _notifyScheduled = false;
   var _disposed = false;
+  GlobalKey? _layoutStackKey;
 
   List<double> get pitches => _pitches;
   List<GlobalKey> get keys => _keys;
@@ -157,6 +195,17 @@ class ThreadBandRepaint extends ChangeNotifier {
   }) {
     final idsChanged = !listEquals(rowIds, _rowIds);
     final pitchesChanged = !listEquals(pitches, _pitches);
+    if (pitchesChanged &&
+        !idsChanged &&
+        pitches.length == _pitches.length &&
+        rowIds.length == _rowIds.length) {
+      for (var i = 0; i < pitches.length; i++) {
+        if (rowIds[i] == _rowIds[i] && (pitches[i] - _pitches[i]).abs() > 0.5) {
+          _heights.clear();
+          break;
+        }
+      }
+    }
     _pitches = pitches;
     _rowIds = rowIds;
     _keys = keys;
@@ -166,14 +215,15 @@ class ThreadBandRepaint extends ChangeNotifier {
     if (idsChanged) {
       _heights.removeWhere((id, _) => !rowIds.contains(id));
     }
-    if (pitchesChanged) _heights.clear();
     if (pitchesChanged || idsChanged) _heightsDirty = true;
+    if (_heights.isEmpty && keys.isNotEmpty) _heightsDirty = true;
     _rebuildMap();
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _layoutStackKey = null;
     super.dispose();
   }
 
@@ -188,9 +238,106 @@ class ThreadBandRepaint extends ChangeNotifier {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _notifyScheduled = false;
       if (_disposed) return;
-      if (_heightsDirty) syncHeightsFromLayoutIfDirty();
+      _flushLiveHeightsFromLayout();
       notifyListeners();
     });
+  }
+
+  void bindLayoutStack(GlobalKey stackKey) {
+    _layoutStackKey = stackKey;
+  }
+
+  RenderBox? _layoutStackBox() {
+    final context = _layoutStackKey?.currentContext;
+    if (context is! Element || !context.mounted) return null;
+    final box = context.renderObject;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box;
+  }
+
+  bool _layoutGeometrySafe() {
+    final stackBox = _layoutStackBox();
+    if (stackBox == null) return false;
+    final owner = stackBox.owner;
+    return owner == null || !owner.debugDoingLayout;
+  }
+
+  static bool _liveKnotsChanged(List<double> prior, List<double> live) {
+    if (prior.length != live.length) return true;
+    for (var i = 0; i < prior.length; i++) {
+      if ((prior[i] - live[i]).abs() > 0.5) return true;
+    }
+    return false;
+  }
+
+  void _flushLiveHeightsFromLayout() {
+    _heightsDirty = false;
+    _pullHeightsFromLayout();
+    syncLiveAxisFromLayout();
+  }
+
+  List<double>? _liveKnotsFromLayout(RenderBox stackBox) {
+    if (_pitches.isEmpty || _nominalStarts.length < 2) return null;
+    final anchor = _layoutAxisAnchor(stackBox, this);
+    if (anchor == null) return null;
+
+    final live = List<double>.filled(_pitches.length + 1, 0);
+    var usedLayout = false;
+    for (var i = 0; i < _pitches.length; i++) {
+      final top = threadRowTop(stackBox, this, i);
+      if (top != null) {
+        live[i] = anchor.prefix + (top - anchor.top);
+        usedLayout = true;
+      } else if (i == 0) {
+        live[i] = 0;
+      } else {
+        live[i] = live[i - 1] + heightAt(i - 1);
+      }
+    }
+    final last = _pitches.length - 1;
+    final lastTop = threadRowTop(stackBox, this, last);
+    final lastHeight = _readRowHeight(_keys[last]) ?? heightAt(last);
+    live[_pitches.length] = lastTop != null && usedLayout
+        ? anchor.prefix + (lastTop - anchor.top) + lastHeight
+        : live[last] + lastHeight;
+    if (!usedLayout) return null;
+    return live;
+  }
+
+  void _applyLiveKnots(List<double> live) {
+    _liveKnots = live;
+    _map = threadAxisMap(_nominalStarts, live);
+  }
+
+  /// Rebases live-axis knots on the first mounted row's top in the scroll stack.
+  bool syncLiveAxisFromLayout() {
+    final stackBox = _layoutStackBox();
+    if (stackBox == null) return false;
+    final live = _liveKnotsFromLayout(stackBox);
+    if (live == null) return false;
+    final prior = _liveKnots;
+    final changed = _liveKnotsChanged(prior, live);
+    if (!changed) return false;
+    _applyLiveKnots(live);
+    _scheduleMarkerSync();
+    return true;
+  }
+
+  double liveOffsetAt(int rowIndex, double liveYInRow) {
+    if (rowIndex < 0 || rowIndex >= _pitches.length) return liveYInRow;
+    if (_liveKnots.length == _pitches.length + 1) {
+      final start = _liveKnots[rowIndex];
+      final end = _liveKnots[rowIndex + 1];
+      final y = start + liveYInRow;
+      if (y < start) return start;
+      if (y > end) return end;
+      return y;
+    }
+    var live = liveYInRow;
+    for (var i = 0; i < rowIndex; i++) {
+      live += heightAt(i);
+    }
+    return live;
   }
 
   void syncHeightsFromLayoutIfDirty() {
@@ -199,7 +346,15 @@ class ThreadBandRepaint extends ChangeNotifier {
     _pullHeightsFromLayout();
   }
 
-  void _pullHeightsFromLayout() {
+  /// Pulls live row heights from layout and schedules markers when anything changed.
+  bool syncLiveRowHeights() {
+    _heightsDirty = false;
+    final changed = _pullHeightsFromLayout();
+    if (changed) _scheduleMarkerSync();
+    return changed;
+  }
+
+  bool _pullHeightsFromLayout() {
     var changed = false;
     for (var i = 0; i < _keys.length; i++) {
       if (i >= _rowIds.length) break;
@@ -212,7 +367,11 @@ class ThreadBandRepaint extends ChangeNotifier {
         changed = true;
       }
     }
-    if (changed) _rebuildMap();
+    if (changed) {
+      _rebuildMap();
+      if (_layoutGeometrySafe()) syncLiveAxisFromLayout();
+    }
+    return changed;
   }
 
   double heightAt(int index) {
@@ -237,6 +396,7 @@ class ThreadBandRepaint extends ChangeNotifier {
   void _rebuildMap() {
     if (_pitches.isEmpty) {
       _nominalStarts = const [0];
+      _liveKnots = const [0];
       _map = (double at) => at;
       _originNominal = 0;
       return;
@@ -248,7 +408,7 @@ class ThreadBandRepaint extends ChangeNotifier {
       live[i + 1] = live[i] + heightAt(i);
     }
     _nominalStarts = nominal;
-    _map = threadAxisMap(nominal, live);
+    _applyLiveKnots(live);
     final oldest = _oldestBeat.clamp(0, _pitches.length - 1);
     _originNominal = nominal[oldest] + _pitches[oldest] / 2;
   }
@@ -311,7 +471,9 @@ class ThreadSceneBandPainter extends CustomPainter {
     final stackBox = data.stackKey.currentContext?.findRenderObject();
     if (stackBox is! RenderBox || size.isEmpty) return;
 
-    data.repaint.syncHeightsFromLayoutIfDirty();
+    data.repaint.bindLayoutStack(data.stackKey);
+    data.repaint.syncLiveRowHeights();
+    data.repaint.syncLiveAxisFromLayout();
 
     final line = _centerline(stackBox, size);
     if (line == null) return;
@@ -422,8 +584,12 @@ class ThreadSceneBandPainter extends CustomPainter {
     }
 
     final samples = <double>{nomStart, nomEnd};
-    for (var row = start + 1; row <= end; row++) {
-      samples.add(repaint.nominalAt(row));
+    for (var row = start; row <= end; row++) {
+      final base = repaint.nominalAt(row);
+      samples.add(base);
+      if (row < end) {
+        samples.add(base + repaint.pitches[row] * 0.5);
+      }
     }
     for (var i = 0; i <= steps; i++) {
       samples.add(nomStart + (nomEnd - nomStart) * i / steps);
@@ -504,12 +670,7 @@ class ThreadSceneBandPainter extends CustomPainter {
   }
 
   double? _rowTop(RenderBox stackBox, int index) {
-    if (index < 0 || index >= data.repaint.keys.length) return null;
-    final context = data.repaint.keys[index].currentContext;
-    if (context is! Element || !context.mounted) return null;
-    final box = context.renderObject;
-    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero, ancestor: stackBox).dy;
+    return threadRowTop(stackBox, data.repaint, index);
   }
 
   @override
