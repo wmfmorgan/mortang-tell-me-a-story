@@ -118,7 +118,7 @@ void main() {
     final hosted = _routerHost(
       stories: ThreadStories([origin]),
       families: families,
-      location: '${AppRoutes.familyThread}?newTimelineOrigin=origin',
+      location: '${AppRoutes.timeline}?newTimelineOrigin=origin',
     );
     addTearDown(hosted.router.dispose);
 
@@ -140,7 +140,7 @@ void main() {
     expect(find.byKey(const Key('start-timeline-dialog')), findsNothing);
     expect(
       hosted.router.routerDelegate.currentConfiguration.uri.path,
-      AppRoutes.familyThread,
+      AppRoutes.timeline,
     );
     expect(
       hosted
@@ -155,7 +155,7 @@ void main() {
     final unknown = _routerHost(
       stories: ThreadStories([origin]),
       families: families,
-      location: '${AppRoutes.familyThread}?newTimelineOrigin=missing',
+      location: '${AppRoutes.timeline}?newTimelineOrigin=missing',
       pageKey: const ValueKey('unknown-origin'),
     );
     addTearDown(unknown.router.dispose);
@@ -270,7 +270,7 @@ Widget _host({
     initialLocation: location,
     routes: [
       GoRoute(
-        path: AppRoutes.familyThread,
+        path: AppRoutes.timeline,
         builder: (context, state) =>
             _page(stories: stories, families: families, key: pageKey),
       ),

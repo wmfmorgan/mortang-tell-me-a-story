@@ -383,7 +383,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     }
     if (!mounted) return;
     final path = router.routerDelegate.currentConfiguration.uri.path;
-    if (path == AppRoutes.familyThread || path == AppRoutes.timeline) {
+    if (path == AppRoutes.timeline) {
       router.go(path);
     }
   }
