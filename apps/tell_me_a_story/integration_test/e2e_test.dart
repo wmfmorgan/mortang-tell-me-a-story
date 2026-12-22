@@ -808,13 +808,25 @@ Future<void> _publish(
     }
   });
   await _step(flow, 'card', () async {
-    await pumpUntilFound(tester, find.byKey(const Key('family-thread-loaded')));
-    expect(
-      find.text('No stories yet. Capture the first one for this family.'),
-      findsNothing,
-    );
-    await pumpUntilFound(tester, find.text(title));
+    await _waitForStoryOnThread(tester, title);
   });
+}
+
+/// Header Timeline opens Overview; browse cards show the published title.
+Future<void> _waitForStoryOnThread(WidgetTester tester, String title) async {
+  await pumpUntilFound(tester, find.byKey(const Key('family-thread-loaded')));
+  expect(
+    find.text('No stories yet. Capture the first one for this family.'),
+    findsNothing,
+  );
+  final browse = find.text('Browse');
+  if (browse.evaluate().isNotEmpty) {
+    await tester.ensureVisible(browse);
+    await tester.tap(browse);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+  await pumpUntilFound(tester, find.text(title));
 }
 
 Future<void> _untilDraftReady(
@@ -908,7 +920,7 @@ Future<void> _openPublished(
     if (title == null || title.isEmpty) {
       throw TestFailure('published story has no title');
     }
-    await pumpUntilFound(tester, find.text(title));
+    await _waitForStoryOnThread(tester, title);
     final open = find.text('Open story');
     if (open.evaluate().isEmpty) {
       await tester.tap(find.text('Read'));
