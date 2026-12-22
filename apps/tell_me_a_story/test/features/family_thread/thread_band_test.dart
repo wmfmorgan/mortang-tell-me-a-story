@@ -541,7 +541,6 @@ Future<void> _expectVisibleYearChipsAndConnectors(WidgetTester tester) async {
 
 Future<void> _expectVisibleYearChipsOnCenterline(WidgetTester tester) async {
   await tester.pump();
-  _scenePainter(tester).paint(Canvas(PictureRecorder()), _sceneSize(tester));
   final bandBox = tester.getRect(_sceneBandPaint);
   final chips = find.byType(YearChip);
   expect(chips, findsWidgets);

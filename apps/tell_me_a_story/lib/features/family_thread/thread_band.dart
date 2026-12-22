@@ -175,7 +175,7 @@ class ThreadBandRepaint extends ChangeNotifier {
   var _heightsDirty = false;
   var _notifyScheduled = false;
   var _disposed = false;
-  RenderBox? _layoutStack;
+  GlobalKey? _layoutStackKey;
 
   List<double> get pitches => _pitches;
   List<GlobalKey> get keys => _keys;
@@ -195,6 +195,17 @@ class ThreadBandRepaint extends ChangeNotifier {
   }) {
     final idsChanged = !listEquals(rowIds, _rowIds);
     final pitchesChanged = !listEquals(pitches, _pitches);
+    if (pitchesChanged &&
+        !idsChanged &&
+        pitches.length == _pitches.length &&
+        rowIds.length == _rowIds.length) {
+      for (var i = 0; i < pitches.length; i++) {
+        if (rowIds[i] == _rowIds[i] && (pitches[i] - _pitches[i]).abs() > 0.5) {
+          _heights.clear();
+          break;
+        }
+      }
+    }
     _pitches = pitches;
     _rowIds = rowIds;
     _keys = keys;
@@ -212,6 +223,7 @@ class ThreadBandRepaint extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _layoutStackKey = null;
     super.dispose();
   }
 
@@ -231,22 +243,43 @@ class ThreadBandRepaint extends ChangeNotifier {
     });
   }
 
-  void bindLayoutStack(RenderBox stackBox) {
-    _layoutStack = stackBox;
+  void bindLayoutStack(GlobalKey stackKey) {
+    _layoutStackKey = stackKey;
+  }
+
+  RenderBox? _layoutStackBox() {
+    final context = _layoutStackKey?.currentContext;
+    if (context is! Element || !context.mounted) return null;
+    final box = context.renderObject;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box;
+  }
+
+  bool _layoutGeometrySafe() {
+    final stackBox = _layoutStackBox();
+    if (stackBox == null) return false;
+    final owner = stackBox.owner;
+    return owner == null || !owner.debugDoingLayout;
+  }
+
+  static bool _liveKnotsChanged(List<double> prior, List<double> live) {
+    if (prior.length != live.length) return true;
+    for (var i = 0; i < prior.length; i++) {
+      if ((prior[i] - live[i]).abs() > 0.5) return true;
+    }
+    return false;
   }
 
   void _flushLiveHeightsFromLayout() {
     _heightsDirty = false;
     _pullHeightsFromLayout();
-    final stack = _layoutStack;
-    if (stack != null) syncLiveAxisFromLayout(stack);
+    syncLiveAxisFromLayout();
   }
 
-  /// Rebases live-axis knots on laid-out row tops when row 0 is mounted.
-  bool syncLiveAxisFromLayout(RenderBox stackBox) {
-    if (_pitches.isEmpty || _nominalStarts.length < 2) return false;
+  List<double>? _liveKnotsFromLayout(RenderBox stackBox) {
+    if (_pitches.isEmpty || _nominalStarts.length < 2) return null;
     final anchor = _layoutAxisAnchor(stackBox, this);
-    if (anchor == null) return false;
+    if (anchor == null) return null;
 
     final live = List<double>.filled(_pitches.length + 1, 0);
     var usedLayout = false;
@@ -267,24 +300,38 @@ class ThreadBandRepaint extends ChangeNotifier {
     live[_pitches.length] = lastTop != null && usedLayout
         ? anchor.prefix + (lastTop - anchor.top) + lastHeight
         : live[last] + lastHeight;
-    if (!usedLayout) return false;
+    if (!usedLayout) return null;
+    return live;
+  }
 
-    final probe = _nominalStarts.length > 1 ? _nominalStarts[1] : 0.0;
-    final prior = _map(probe);
-    _map = threadAxisMap(_nominalStarts, live);
+  void _applyLiveKnots(List<double> live) {
     _liveKnots = live;
-    final changed = (prior - _map(probe)).abs() > 0.5;
-    if (changed) _scheduleMarkerSync();
-    return changed;
+    _map = threadAxisMap(_nominalStarts, live);
+  }
+
+  /// Rebases live-axis knots on the first mounted row's top in the scroll stack.
+  bool syncLiveAxisFromLayout() {
+    final stackBox = _layoutStackBox();
+    if (stackBox == null) return false;
+    final live = _liveKnotsFromLayout(stackBox);
+    if (live == null) return false;
+    final prior = _liveKnots;
+    final changed = _liveKnotsChanged(prior, live);
+    if (!changed) return false;
+    _applyLiveKnots(live);
+    _scheduleMarkerSync();
+    return true;
   }
 
   double liveOffsetAt(int rowIndex, double liveYInRow) {
     if (rowIndex < 0 || rowIndex >= _pitches.length) return liveYInRow;
-    final rowH = heightAt(rowIndex);
-    if (rowH > 0 && _liveKnots.length == _pitches.length + 1) {
+    if (_liveKnots.length == _pitches.length + 1) {
       final start = _liveKnots[rowIndex];
       final end = _liveKnots[rowIndex + 1];
-      return start + liveYInRow / rowH * (end - start);
+      final y = start + liveYInRow;
+      if (y < start) return start;
+      if (y > end) return end;
+      return y;
     }
     var live = liveYInRow;
     for (var i = 0; i < rowIndex; i++) {
@@ -320,7 +367,10 @@ class ThreadBandRepaint extends ChangeNotifier {
         changed = true;
       }
     }
-    if (changed) _rebuildMap();
+    if (changed) {
+      _rebuildMap();
+      if (_layoutGeometrySafe()) syncLiveAxisFromLayout();
+    }
     return changed;
   }
 
@@ -346,6 +396,7 @@ class ThreadBandRepaint extends ChangeNotifier {
   void _rebuildMap() {
     if (_pitches.isEmpty) {
       _nominalStarts = const [0];
+      _liveKnots = const [0];
       _map = (double at) => at;
       _originNominal = 0;
       return;
@@ -357,8 +408,7 @@ class ThreadBandRepaint extends ChangeNotifier {
       live[i + 1] = live[i] + heightAt(i);
     }
     _nominalStarts = nominal;
-    _liveKnots = live;
-    _map = threadAxisMap(nominal, live);
+    _applyLiveKnots(live);
     final oldest = _oldestBeat.clamp(0, _pitches.length - 1);
     _originNominal = nominal[oldest] + _pitches[oldest] / 2;
   }
@@ -421,9 +471,9 @@ class ThreadSceneBandPainter extends CustomPainter {
     final stackBox = data.stackKey.currentContext?.findRenderObject();
     if (stackBox is! RenderBox || size.isEmpty) return;
 
-    data.repaint.bindLayoutStack(stackBox);
+    data.repaint.bindLayoutStack(data.stackKey);
     data.repaint.syncLiveRowHeights();
-    data.repaint.syncLiveAxisFromLayout(stackBox);
+    data.repaint.syncLiveAxisFromLayout();
 
     final line = _centerline(stackBox, size);
     if (line == null) return;
