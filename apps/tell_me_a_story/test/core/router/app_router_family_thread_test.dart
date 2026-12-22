@@ -15,7 +15,6 @@ import 'package:tell_me_a_story/features/timeline/timeline_page.dart';
 
 import '../../fakes/fake_invite_api.dart';
 import '../../support/family_thread_surface.dart';
-import '../../support/quiet_gateways.dart';
 import '../../support/test_app_router.dart';
 
 FamilyThreadDensity _density(WidgetTester tester) {
