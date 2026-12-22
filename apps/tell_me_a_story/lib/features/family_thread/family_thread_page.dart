@@ -279,12 +279,10 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       remembered: FamilySelection.id,
       memberships: mine,
     );
-    final (stewarded, tree) = await (
-      _familiesApi.listStewarded(),
-      id == null
-          ? Future<List<TreeFamily>>.value(const <TreeFamily>[])
-          : _familiesApi.listFamilyTree(id),
-    ).wait;
+    final stewarded = await _familiesApi.listStewarded();
+    final tree = id == null
+        ? const <TreeFamily>[]
+        : await _familiesApi.listFamilyTree(id);
     return (
       id: id,
       name: _nameFor(id, mine, tree),
