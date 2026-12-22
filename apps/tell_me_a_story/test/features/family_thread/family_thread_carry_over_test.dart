@@ -202,6 +202,8 @@ void main() {
       find.byKey(const Key('start-timeline-story-origin')),
       findsOneWidget,
     );
+    await tester.tap(find.byKey(const Key('start-timeline-picker-cancel')));
+    await tester.pumpAndSettle();
 
     FamilySelection.remember('bea');
     await tester.pumpWidget(
