@@ -126,7 +126,7 @@ class ThreadBeatTile extends StatelessWidget {
   Widget _overviewPad(Widget child) {
     if (beat is! DecadeBeat) return child;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: threadOverviewRowPad / 2),
       child: child,
     );
   }

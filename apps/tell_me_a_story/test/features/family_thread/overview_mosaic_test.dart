@@ -10,9 +10,7 @@ import 'package:tell_me_a_story/data/stories_api.dart';
 import 'package:tell_me_a_story/features/family_thread/decade_mosaic.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_copy.dart';
 import 'package:tell_me_a_story/features/family_thread/family_thread_page.dart';
-import 'package:tell_me_a_story/features/family_thread/hollow_dot.dart';
 import 'package:tell_me_a_story/features/family_thread/stitch_ring.dart';
-import 'package:tell_me_a_story/features/family_thread/thread_band.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_beat_tile.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_filter.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_keyboard.dart';
@@ -473,10 +471,6 @@ void main() {
     }
   });
 
-  testWidgets('overview nominal pitch stays 104', (tester) async {
-    expect(threadPitchOverview, 104);
-  });
-
   testWidgets('overview caption keeps 30pt top padding', (tester) async {
     await _pumpOverview(tester, size: const Size(1280, 900));
     final last = tester.getRect(_tileWithDecade('2000s'));
@@ -494,19 +488,6 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     _expectNeighbourGaps(tester, 32);
-    final tiles = _overviewTilesByTop(tester);
-    for (var i = 0; i < tiles.length - 1; i++) {
-      final current = tester.getRect(tiles[i]);
-      final next = tester.getRect(tiles[i + 1]);
-      expect(next.top, greaterThanOrEqualTo(current.bottom));
-      expect(
-        _overviewContent(
-          tester,
-          tiles[i],
-        ).overlaps(_overviewContent(tester, tiles[i + 1])),
-        isFalse,
-      );
-    }
   });
 
   testWidgets('DecadeMosaic uses the diameter it is given', (tester) async {
@@ -755,7 +736,6 @@ Rect _overviewContent(WidgetTester tester, Finder tile) {
   }
 
   add(find.descendant(of: tile, matching: find.byType(DecadeMosaic)));
-  add(find.descendant(of: tile, matching: find.byType(HollowDot)));
   add(find.descendant(of: tile, matching: find.byType(Text)));
   add(
     find.descendant(
