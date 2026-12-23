@@ -41,6 +41,7 @@ const threadReadCentreMinWidth =
 const threadExpandedCardMax = 560.0;
 const threadExpandedWidthInset = 48.0;
 const threadPhotoAspect = 4 / 3;
+const threadOverviewRowPad = 32.0;
 const threadBrowseFocusPad = 32.0;
 const threadStitchRingOutset = 6.0;
 const threadBrowseRingOutsetX = 12.0;
