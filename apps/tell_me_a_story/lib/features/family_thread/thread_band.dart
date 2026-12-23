@@ -3,7 +3,6 @@ import 'dart:ui' show PathMetric;
 
 import 'package:flutter/foundation.dart'
     show ChangeNotifier, listEquals, visibleForTesting;
-import 'package:flutter/rendering.dart' show SliverLogicalParentData;
 import 'package:flutter/widgets.dart';
 
 import '../../core/theme/album_theme.dart';
@@ -77,18 +76,6 @@ double threadWaveOffset(double y, {required bool singleSide}) {
   return amplitude * math.sin(2 * math.pi * y / length);
 }
 
-bool _rowGlobalTransformReady(RenderBox box, RenderBox ancestor) {
-  RenderObject? node = box;
-  while (node != null && !identical(node, ancestor)) {
-    final data = node.parentData;
-    if (data is SliverLogicalParentData && data.layoutOffset == null) {
-      return false;
-    }
-    node = node.parent;
-  }
-  return identical(node, ancestor);
-}
-
 /// Top of [index] in [stackBox] coordinates, when that row has been laid out.
 @visibleForTesting
 double? threadRowTop(RenderBox stackBox, ThreadBandRepaint repaint, int index) {
@@ -97,7 +84,6 @@ double? threadRowTop(RenderBox stackBox, ThreadBandRepaint repaint, int index) {
   if (context is! Element || !context.mounted) return null;
   final box = context.renderObject;
   if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-  if (!_rowGlobalTransformReady(box, stackBox)) return null;
   return box.localToGlobal(Offset.zero, ancestor: stackBox).dy;
 }
 
@@ -269,13 +255,6 @@ class ThreadBandRepaint extends ChangeNotifier {
     return box;
   }
 
-  bool _layoutGeometrySafe() {
-    final stackBox = _layoutStackBox();
-    if (stackBox == null) return false;
-    final owner = stackBox.owner;
-    return owner == null || !owner.debugDoingLayout;
-  }
-
   static bool _liveKnotsChanged(List<double> prior, List<double> live) {
     if (prior.length != live.length) return true;
     for (var i = 0; i < prior.length; i++) {
@@ -383,7 +362,6 @@ class ThreadBandRepaint extends ChangeNotifier {
     }
     if (changed) {
       _rebuildMap();
-      if (_layoutGeometrySafe()) syncLiveAxisFromLayout();
     }
     return changed;
   }

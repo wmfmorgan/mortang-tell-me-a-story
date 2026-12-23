@@ -68,39 +68,70 @@ void main() {
   });
 
   testWidgets(
-    'threadRowTop returns null when row sliver layoutOffset is unset',
+    'syncLiveRowHeights skips live axis sync when a row sliver offset is unset',
     (tester) async {
       await _pumpYears(tester, [
         for (var y = 1980; y <= 2000; y += 2) y,
       ], FamilyThreadDensity.browse);
       final painter = _scenePainter(tester);
-      final repaint = painter.data.repaint;
-      final stackBox =
-          painter.data.stackKey.currentContext!.findRenderObject() as RenderBox;
+      final source = painter.data.repaint;
+      final stackKey = painter.data.stackKey;
+      final stackBox = stackKey.currentContext!.findRenderObject() as RenderBox;
 
       var rowIndex = -1;
-      double? laidTop;
-      for (var i = 0; i < repaint.keys.length; i++) {
-        laidTop = threadRowTop(stackBox, repaint, i);
-        if (laidTop != null) {
+      for (var i = 0; i < source.keys.length; i++) {
+        if (threadRowTop(stackBox, source, i) != null) {
           rowIndex = i;
           break;
         }
       }
       expect(rowIndex, greaterThanOrEqualTo(0));
-      expect(laidTop, isNotNull);
 
-      final rowObject = repaint.keys[rowIndex].currentContext!
+      final rowObject = source.keys[rowIndex].currentContext!
           .findRenderObject()!;
       final parentData = _rowSliverParentData(rowObject);
       final savedOffset = parentData.layoutOffset;
       expect(savedOffset, isNotNull);
 
+      final fresh = ThreadBandRepaint()
+        ..prepare(
+          pitches: List.of(source.pitches),
+          rowIds: [for (var i = 0; i < source.keys.length; i++) 'probe-$i'],
+          keys: source.keys,
+          firstBeat: source.firstBeat,
+          lastBeat: source.lastBeat,
+          oldestBeat: source.oldestBeat,
+        )
+        ..bindLayoutStack(stackKey);
+
       parentData.layoutOffset = null;
-      expect(threadRowTop(stackBox, repaint, rowIndex), isNull);
+      expect(fresh.syncLiveRowHeights(), isTrue);
+      expect(
+        fresh.heightAt(rowIndex),
+        greaterThan(0),
+        reason: 'row height still recorded',
+      );
 
       parentData.layoutOffset = savedOffset;
-      expect(threadRowTop(stackBox, repaint, rowIndex), closeTo(laidTop!, 0.5));
+      await tester.pump();
+      var anchorIndex = -1;
+      for (var i = 0; i < fresh.keys.length; i++) {
+        if (threadRowTop(stackBox, fresh, i) != null) {
+          anchorIndex = i;
+          break;
+        }
+      }
+      expect(anchorIndex, greaterThanOrEqualTo(0));
+      final anchorTop = threadRowTop(stackBox, fresh, anchorIndex)!;
+      final rowTop = threadRowTop(stackBox, fresh, rowIndex)!;
+      var prefix = 0.0;
+      for (var j = 0; j < anchorIndex; j++) {
+        prefix += fresh.heightAt(j);
+      }
+      expect(
+        fresh.liveOffsetAt(rowIndex, 0),
+        closeTo(prefix + (rowTop - anchorTop), 0.5),
+      );
     },
   );
 
