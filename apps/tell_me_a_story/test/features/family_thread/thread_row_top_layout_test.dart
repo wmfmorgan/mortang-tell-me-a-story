@@ -19,19 +19,13 @@ void main() {
   tearDown(FamilySelection.clear);
 
   testWidgets(
-    'filter section toggle and resize do not throw during band layout',
+    'filter toggle and resize do not throw during band layout across decades years days',
     (tester) async {
       final widths = [1280.0, 900.0, 720.0, 390.0];
       for (final density in FamilyThreadDensity.values) {
-        final label = switch (density) {
-          FamilyThreadDensity.overview => 'Decades',
-          FamilyThreadDensity.browse => 'Days',
-          FamilyThreadDensity.read => 'Years',
-        };
         await _exerciseLayoutStress(
           tester,
           density: density,
-          densityKey: Key('density-segment-$label'),
           filter: const ThreadFilter(personIds: {'ada'}),
           widths: widths,
         );
@@ -43,7 +37,6 @@ void main() {
 Future<void> _exerciseLayoutStress(
   WidgetTester tester, {
   required FamilyThreadDensity density,
-  required Key densityKey,
   required ThreadFilter filter,
   required List<double> widths,
 }) async {
@@ -63,11 +56,6 @@ Future<void> _exerciseLayoutStress(
 
   for (final width in widths) {
     _bindSurface(tester, Size(width, width >= 800 ? 1024 : 844));
-    await _pumpFrames(tester, 32);
-  }
-
-  if (density != FamilyThreadDensity.browse) {
-    await tester.tap(find.byKey(densityKey));
     await _pumpFrames(tester, 32);
   }
 

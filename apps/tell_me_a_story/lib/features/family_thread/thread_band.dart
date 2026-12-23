@@ -77,15 +77,11 @@ double threadWaveOffset(double y, {required bool singleSide}) {
   return amplitude * math.sin(2 * math.pi * y / length);
 }
 
-/// True when [box] can be converted into [ancestor] without a sliver offset.
-@visibleForTesting
-bool threadRowGlobalTransformReady(RenderBox box, RenderBox ancestor) {
+bool _rowGlobalTransformReady(RenderBox box, RenderBox ancestor) {
   RenderObject? node = box;
   while (node != null && !identical(node, ancestor)) {
-    if (node is RenderBox && node.debugNeedsLayout) return false;
-    final parentData = node.parentData;
-    if (parentData is SliverLogicalParentData &&
-        parentData.layoutOffset == null) {
+    final data = node.parentData;
+    if (data is SliverLogicalParentData && data.layoutOffset == null) {
       return false;
     }
     node = node.parent;
@@ -101,7 +97,7 @@ double? threadRowTop(RenderBox stackBox, ThreadBandRepaint repaint, int index) {
   if (context is! Element || !context.mounted) return null;
   final box = context.renderObject;
   if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-  if (!threadRowGlobalTransformReady(box, stackBox)) return null;
+  if (!_rowGlobalTransformReady(box, stackBox)) return null;
   return box.localToGlobal(Offset.zero, ancestor: stackBox).dy;
 }
 

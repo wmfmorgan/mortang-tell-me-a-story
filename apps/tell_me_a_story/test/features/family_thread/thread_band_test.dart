@@ -68,6 +68,43 @@ void main() {
   });
 
   testWidgets(
+    'threadRowTop returns null when row sliver layoutOffset is unset',
+    (tester) async {
+      await _pumpYears(tester, [
+        for (var y = 1980; y <= 2000; y += 2) y,
+      ], FamilyThreadDensity.browse);
+      final painter = _scenePainter(tester);
+      final repaint = painter.data.repaint;
+      final stackBox =
+          painter.data.stackKey.currentContext!.findRenderObject() as RenderBox;
+
+      var rowIndex = -1;
+      double? laidTop;
+      for (var i = 0; i < repaint.keys.length; i++) {
+        laidTop = threadRowTop(stackBox, repaint, i);
+        if (laidTop != null) {
+          rowIndex = i;
+          break;
+        }
+      }
+      expect(rowIndex, greaterThanOrEqualTo(0));
+      expect(laidTop, isNotNull);
+
+      final rowObject = repaint.keys[rowIndex].currentContext!
+          .findRenderObject()!;
+      final parentData = _rowSliverParentData(rowObject);
+      final savedOffset = parentData.layoutOffset;
+      expect(savedOffset, isNotNull);
+
+      parentData.layoutOffset = null;
+      expect(threadRowTop(stackBox, repaint, rowIndex), isNull);
+
+      parentData.layoutOffset = savedOffset;
+      expect(threadRowTop(stackBox, repaint, rowIndex), closeTo(laidTop!, 0.5));
+    },
+  );
+
+  testWidgets(
     'row boundaries bend under 1 degree in read browse and overview',
     (tester) async {
       for (final width in [1280.0, 390.0]) {
@@ -686,6 +723,18 @@ Widget _host(
       ),
     ),
   );
+}
+
+SliverMultiBoxAdaptorParentData _rowSliverParentData(RenderObject from) {
+  RenderObject? node = from;
+  while (node != null) {
+    final data = node.parentData;
+    if (data is SliverMultiBoxAdaptorParentData) {
+      return data;
+    }
+    node = node.parent;
+  }
+  throw StateError('row has no SliverMultiBoxAdaptorParentData');
 }
 
 Story _story(
