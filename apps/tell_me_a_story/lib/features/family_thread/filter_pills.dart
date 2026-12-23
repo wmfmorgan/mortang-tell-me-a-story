@@ -31,8 +31,7 @@ class FilterPills extends StatelessWidget {
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          for (final pill in pills)
-            _PillView(pill: pill, onChanged: onChanged),
+          for (final pill in pills) _PillView(pill: pill, onChanged: onChanged),
           TextButton(
             onPressed: () => onChanged(ThreadFilter.cleared),
             style: TextButton.styleFrom(
