@@ -255,13 +255,6 @@ class ThreadBandRepaint extends ChangeNotifier {
     return box;
   }
 
-  bool _layoutGeometrySafe() {
-    final stackBox = _layoutStackBox();
-    if (stackBox == null) return false;
-    final owner = stackBox.owner;
-    return owner == null || !owner.debugDoingLayout;
-  }
-
   static bool _liveKnotsChanged(List<double> prior, List<double> live) {
     if (prior.length != live.length) return true;
     for (var i = 0; i < prior.length; i++) {
@@ -369,7 +362,6 @@ class ThreadBandRepaint extends ChangeNotifier {
     }
     if (changed) {
       _rebuildMap();
-      if (_layoutGeometrySafe()) syncLiveAxisFromLayout();
     }
     return changed;
   }

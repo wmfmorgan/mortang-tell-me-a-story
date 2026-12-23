@@ -68,6 +68,51 @@ void main() {
   });
 
   testWidgets(
+    'syncLiveRowHeights does not read row positions while a sliver offset is unset',
+    (tester) async {
+      await _pumpYears(tester, [
+        for (var y = 1980; y <= 2000; y += 2) y,
+      ], FamilyThreadDensity.browse);
+      final painter = _scenePainter(tester);
+      final source = painter.data.repaint;
+      final stackKey = painter.data.stackKey;
+      final stackBox = stackKey.currentContext!.findRenderObject() as RenderBox;
+
+      var rowIndex = -1;
+      for (var i = 0; i < source.keys.length; i++) {
+        if (threadRowTop(stackBox, source, i) != null) {
+          rowIndex = i;
+          break;
+        }
+      }
+      expect(rowIndex, greaterThanOrEqualTo(0));
+
+      final rowObject = source.keys[rowIndex].currentContext!
+          .findRenderObject()!;
+      final parentData = _rowSliverParentData(rowObject);
+      final savedOffset = parentData.layoutOffset;
+      expect(savedOffset, isNotNull);
+
+      final fresh = ThreadBandRepaint()
+        ..prepare(
+          pitches: List.of(source.pitches),
+          rowIds: [for (var i = 0; i < source.keys.length; i++) 'probe-$i'],
+          keys: source.keys,
+          firstBeat: source.firstBeat,
+          lastBeat: source.lastBeat,
+          oldestBeat: source.oldestBeat,
+        )
+        ..bindLayoutStack(stackKey);
+
+      parentData.layoutOffset = null;
+      expect(fresh.syncLiveRowHeights(), isTrue);
+
+      parentData.layoutOffset = savedOffset;
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
     'row boundaries bend under 1 degree in read browse and overview',
     (tester) async {
       for (final width in [1280.0, 390.0]) {
@@ -686,6 +731,18 @@ Widget _host(
       ),
     ),
   );
+}
+
+SliverMultiBoxAdaptorParentData _rowSliverParentData(RenderObject from) {
+  RenderObject? node = from;
+  while (node != null) {
+    final data = node.parentData;
+    if (data is SliverMultiBoxAdaptorParentData) {
+      return data;
+    }
+    node = node.parent;
+  }
+  throw StateError('row has no SliverMultiBoxAdaptorParentData');
 }
 
 Story _story(
