@@ -1134,7 +1134,7 @@ class _ThreadToolbar extends StatelessWidget {
           child: densityChild,
         );
         return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: BoxConstraints(minHeight: 56, minWidth: maxW),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,

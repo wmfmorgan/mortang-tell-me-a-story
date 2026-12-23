@@ -25,7 +25,7 @@ void main() {
   testWidgets('decade tap at overview opens browse', (tester) async {
     await tester.pumpWidget(_plain(_pair()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.text('Decades'));
     await tester.pumpAndSettle();
 
     await tester.tap(
@@ -45,7 +45,7 @@ void main() {
       findsNothing,
     );
     expect(find.bySemanticsLabel('2000s, 1 story'), findsNothing);
-    expect(find.bySemanticsLabel('Showing Read'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Days'), findsNothing);
     expect(find.text('Kept the letter'), findsOneWidget);
   });
 
@@ -65,7 +65,7 @@ void main() {
       tester.getRect(find.widgetWithText(ThreadBeatTile, 'Barn')).top,
       closeTo(top, 1),
     );
-    expect(find.bySemanticsLabel('Showing Read'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Days'), findsNothing);
     expect(find.text('Barn letter'), findsOneWidget);
     expect(find.text('Open story'), findsOneWidget);
   });
@@ -77,7 +77,7 @@ void main() {
     await tester.tap(find.byKey(const Key('thread-year')));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Showing Read'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Days'), findsOneWidget);
     expect(find.text('Kept the letter'), findsOneWidget);
     expectOnFocusLine(tester, 'Newest');
   });
@@ -96,7 +96,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expectOnFocusLine(tester, 'Second');
-    expect(find.bySemanticsLabel('Showing Read'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Days'), findsOneWidget);
     expect(find.text('Second letter'), findsOneWidget);
   });
 
@@ -120,7 +120,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(800, 1600));
     await tester.pumpWidget(_plain(_pair(barnBody: 'Barn letter')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
     final top = tester.getRect(find.widgetWithText(ThreadBeatTile, 'Barn')).top;
 
@@ -137,7 +137,7 @@ void main() {
   testWidgets('focused read card opens the reader', (tester) async {
     await tester.pumpWidget(_router(_pair()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Newest'));
@@ -155,7 +155,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
 
-    expect(find.bySemanticsLabel('Showing Read'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Days'), findsOneWidget);
     expect(find.text('Kept the letter'), findsOneWidget);
     expect(find.text('Open story'), findsOneWidget);
     expect(find.byKey(const Key('reader-back')), findsNothing);
@@ -168,7 +168,7 @@ void main() {
     await tester.pumpAndSettle();
     await _key(tester, LogicalKeyboardKey.arrowUp);
     await _key(tester, LogicalKeyboardKey.arrowUp);
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
     final offset = _offset(tester);
 
@@ -207,7 +207,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('new'), findsOneWidget);
-      expect(find.bySemanticsLabel('Showing Read'), findsNothing);
+      expect(find.bySemanticsLabel('Showing Days'), findsNothing);
     },
   );
 
@@ -263,7 +263,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.equal);
     await tester.pump();
-    expect(find.bySemanticsLabel('Showing Read'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Days'), findsOneWidget);
   });
 
   testWidgets('back restores focus to the thread node on the same story', (
