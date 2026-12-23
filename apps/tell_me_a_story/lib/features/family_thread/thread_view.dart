@@ -267,6 +267,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     final dropped = filterChanged && _filterDropped(previousFocus);
+    final keptFocusFilter = filterChanged && !dropped;
     final jump = densityChanged || dropped || focusChanged;
     if (storiesChanged && !jump && _motionBusy()) {
       _livePin = true;
@@ -284,7 +285,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     _settleCurve = Curves.easeOut;
-    if (storiesChanged || jump) {
+    if (storiesChanged || jump || keptFocusFilter) {
       _reanchor(target: _beats[_indexOfFocus()]);
     }
   }

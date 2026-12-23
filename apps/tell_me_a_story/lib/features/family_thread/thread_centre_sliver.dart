@@ -106,7 +106,7 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
     box.layout(constraints.asBoxConstraints(), parentUsesSize: true);
     final extent = box.size.height;
     final viewport = constraints.viewportMainAxisExtent;
-    final correction = _takeCorrection(extent, viewport);
+    final correction = _takeCorrection(constraints, extent, viewport);
     if (correction != null) {
       geometry = SliverGeometry(scrollOffsetCorrection: correction);
       return;
@@ -126,14 +126,20 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
     setChildParentData(box, constraints, geometry!);
   }
 
-  double? _takeCorrection(double extent, double viewport) {
+  double? _takeCorrection(
+    SliverConstraints constraints,
+    double extent,
+    double viewport,
+  ) {
     if (!_focused) return null;
     final target = _scrollCorrection(extent, viewport, _alignOversizeTop);
+    final visible = calculatePaintOffset(constraints, from: 0, to: extent) > 0;
     if (_generation != _appliedGeneration) {
       _appliedGeneration = _generation;
       _appliedOffset = target;
       _suppress = false;
       if (target == 0) return null;
+      if (!visible) return null;
       return target;
     }
     if (_suppress || !_deltas) {
@@ -143,6 +149,7 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
     final delta = target - _appliedOffset;
     if (delta.abs() < threadPixelEpsilon) return null;
     _appliedOffset = target;
+    if (!visible) return null;
     return delta;
   }
 
