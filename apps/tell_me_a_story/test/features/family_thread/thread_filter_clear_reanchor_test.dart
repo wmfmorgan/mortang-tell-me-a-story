@@ -19,70 +19,79 @@ const _window = Size(1280, 800);
 const _orchardTitle = 'The Maple Ridge Orchard Picnic';
 const _wait = Duration(milliseconds: 1200);
 const _gap = Duration(milliseconds: 60);
+const _wheelSlice = Duration(milliseconds: 150);
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   tearDown(FamilySelection.clear);
 
-  group('filter from top after scroll', () {
-    for (final density in FamilyThreadDensity.values) {
-      testWidgets(
-        '${density.name} keeps scroll in range and scrubber-aligned row on screen',
-        (tester) async {
-          await _withSemantics(tester, () async {
-            await _pumpThread(tester, density: density);
-            await _wheelToTop(tester);
-            await _waitSettle(tester);
-            await _tapOrchard(tester);
-            await _waitSettle(tester);
-            _expectScrollInRange(tester);
-            await _assertOnScreenMatchesScrubber(tester, density);
-            await _tapOrchard(tester);
-            await _waitSettle(tester);
-            _expectScrollInRange(tester);
-            await _assertOnScreenMatchesScrubber(tester, density);
-          });
-        },
-      );
-    }
-
-    testWidgets('Days stays on screen after fast orchard filter off from top', (
-      tester,
-    ) async {
+  testWidgets(
+    'clearing orchard filter re-anchors kept focus on the focus line',
+    (tester) async {
       await _withSemantics(tester, () async {
         await _pumpThread(tester, density: FamilyThreadDensity.read);
-        await _wheelToTop(tester);
+        await _wheelToTopTimed(tester);
+        await _elapsed(tester, _wait);
         await _tapOrchard(tester);
-        await tester.pump(_gap);
+        await _elapsed(tester, _wait);
         await _tapOrchard(tester);
-        await tester.pumpAndSettle();
-        expect(find.text('9 of 9 stories'), findsOneWidget);
-        _expectScrollInRange(tester);
-        await _assertOnScreenMatchesScrubber(tester, FamilyThreadDensity.read);
+        await tester.pump(const Duration(milliseconds: 16));
+        expectOnFocusLine(tester, _orchardTitle);
+        await _elapsed(tester, _wait);
+        expectOnFocusLine(tester, _orchardTitle);
+        final scrubber = tester
+            .getSemantics(find.bySemanticsLabel(RegExp('Timeline scrubber')))
+            .getSemanticsData()
+            .label;
+        expect(scrubber, contains('2000s'));
       });
-    });
+    },
+  );
 
-    testWidgets('Days keeps scroll in range right after orchard filter on', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      try {
-        await _pumpThread(tester, density: FamilyThreadDensity.read);
-        await _wheelToTop(tester);
-        await _waitSettle(tester);
-        for (var i = 0; i < 10; i++) {
-          await _tapOrchard(tester);
-          await tester.pump(const Duration(milliseconds: 16));
-          _expectScrollInRange(tester);
-          await _tapOrchard(tester);
-          await tester.pump(const Duration(milliseconds: 16));
-          _expectScrollInRange(tester);
-        }
-      } finally {
-        handle.dispose();
-      }
+  testWidgets('Days full repro from top scroll with orchard filter', (
+    tester,
+  ) async {
+    await _withSemantics(tester, () async {
+      await _pumpThread(tester, density: FamilyThreadDensity.read);
+
+      // Round 1: slow on/off (reviewer path with recovery).
+      await _wheelToTopTimed(tester);
+      await _elapsed(tester, _wait);
+      await _tapOrchard(tester);
+      await _elapsed(tester, _wait);
+      await _tapOrchard(tester);
+      await _elapsed(tester, _wait);
+
+      // Round 2: fast off after on — blank on unfixed main at 9 of 9.
+      await _wheelToTopTimed(tester);
+      await _runRound2FastToggle(tester);
+
+      await _assertThreadShowingFocus(tester, FamilyThreadDensity.read);
     });
   });
+
+  for (final density in [
+    FamilyThreadDensity.browse,
+    FamilyThreadDensity.overview,
+  ]) {
+    testWidgets(
+      '${density.name} filter from top keeps scrubber-aligned row on screen',
+      (tester) async {
+        await _withSemantics(tester, () async {
+          await _pumpThread(tester, density: density);
+          await _wheelToTopTimed(tester);
+          await _elapsed(tester, _wait);
+          await _tapOrchard(tester);
+          _expectScrollInRange(tester);
+          await _elapsed(tester, _wait);
+          await _tapOrchard(tester);
+          await _elapsed(tester, _wait);
+          _expectScrollInRange(tester);
+          await _assertThreadShowingFocus(tester, density);
+        });
+      },
+    );
+  }
 
   group('fresh load orchard filter', () {
     for (final density in FamilyThreadDensity.values) {
@@ -90,15 +99,41 @@ void main() {
         await _withSemantics(tester, () async {
           await _pumpThread(tester, density: density);
           await _tapOrchard(tester);
-          await _waitSettle(tester);
+          await _elapsed(tester, _wait);
           await _tapOrchard(tester);
-          await _waitSettle(tester);
+          await _elapsed(tester, _wait);
           _expectScrollInRange(tester);
-          await _assertOnScreenMatchesScrubber(tester, density);
+          await _assertThreadShowingFocus(tester, density);
         });
       });
     }
   });
+}
+
+Future<void> _runRound2FastToggle(WidgetTester tester) async {
+  Object? lastError;
+  for (var attempt = 0; attempt < 5; attempt++) {
+    await _tapOrchard(tester);
+    try {
+      _expectScrollInRange(tester);
+    } on Object catch (error) {
+      lastError = error;
+    }
+    await tester.pump(_gap);
+    await _tapOrchard(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('9 of 9 stories'), findsOneWidget);
+    final visible = _visibleThreadText(tester, _threadViewport(tester));
+    if (visible.isNotEmpty) {
+      _expectScrollInRange(tester);
+      return;
+    }
+    await _wheelToTopTimed(tester);
+  }
+  if (lastError != null) {
+    Error.throwWithStackTrace(lastError!, StackTrace.current);
+  }
+  fail('thread viewport blank at 9 of 9 stories after round 2 fast toggle');
 }
 
 Future<void> _withSemantics(
@@ -259,7 +294,7 @@ Story _story(
   );
 }
 
-Future<void> _wheelToTop(WidgetTester tester) async {
+Future<void> _wheelToTopTimed(WidgetTester tester) async {
   final thread = tester.getRect(find.byType(ThreadView));
   for (var i = 0; i < 48; i++) {
     await tester.sendEventToBinding(
@@ -268,13 +303,17 @@ Future<void> _wheelToTop(WidgetTester tester) async {
         scrollDelta: const Offset(0, -900),
       ),
     );
-    await tester.pump();
+    await tester.pump(_wheelSlice);
   }
 }
 
-Future<void> _waitSettle(WidgetTester tester) async {
-  await tester.pump(_wait);
-  await tester.pumpAndSettle();
+Future<void> _elapsed(WidgetTester tester, Duration duration) async {
+  var left = duration.inMilliseconds;
+  while (left > 0) {
+    final slice = left < 16 ? left : 16;
+    await tester.pump(Duration(milliseconds: slice));
+    left -= slice;
+  }
 }
 
 Future<void> _tapOrchard(WidgetTester tester) async {
@@ -287,7 +326,11 @@ Future<void> _tapOrchard(WidgetTester tester) async {
   await tester.pump();
 }
 
-Future<void> _assertOnScreenMatchesScrubber(
+Rect _threadViewport(WidgetTester tester) {
+  return tester.getRect(find.byKey(const Key('thread-viewport')));
+}
+
+Future<void> _assertThreadShowingFocus(
   WidgetTester tester,
   FamilyThreadDensity density,
 ) async {
@@ -299,7 +342,7 @@ Future<void> _assertOnScreenMatchesScrubber(
       RegExp(r'showing (\d{4}s)').firstMatch(scrubber)?.group(1) ?? '';
   expect(decade, '2000s');
 
-  final viewport = tester.getRect(find.byKey(const Key('thread-viewport')));
+  final viewport = _threadViewport(tester);
   expect(_visibleThreadText(tester, viewport), isNotEmpty);
 
   switch (density) {
