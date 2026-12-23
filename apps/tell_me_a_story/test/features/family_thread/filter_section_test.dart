@@ -59,6 +59,7 @@ void main() {
       ),
     );
     expect(count.top, greaterThanOrEqualTo(title.bottom));
+    expect((title.top + count.bottom) / 2, closeTo(arrow.center.dy, 1));
     final header = tester.getRect(
       find.byKey(const Key('filter-section-header')),
     );
@@ -166,16 +167,16 @@ void main() {
     await tester.tap(find.byKey(const Key('filter-section-arrow')));
     await tester.pump();
     expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 56);
+    await tester.tap(find.byKey(const Key('density-segment-Days')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(store.writes, isNotEmpty);
     _size(tester, const Size(1280, 1024));
     await tester.pumpWidget(
       _host(_oneStory(), store: store, pageKey: const ValueKey('fresh-page')),
     );
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 280);
-    await tester.tap(find.byKey(const Key('density-segment-Days')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(store.writes, isNotEmpty);
     expect(store.writes.last.state.encode(), contains('storyId'));
     expect(store.writes.last.state.encode(), isNot(contains('panel')));
     expect(store.writes.last.state.encode(), isNot(contains('collapsed')));
@@ -325,6 +326,7 @@ void main() {
     );
     expect(title.left, greaterThanOrEqualTo(arrow.right));
     expect(count.left, greaterThanOrEqualTo(arrow.right));
+    expect(title.top, closeTo(arrow.top, 1));
     expect(tester.takeException(), isNull);
   });
 
@@ -402,10 +404,10 @@ void main() {
     await _tabChips(tester, _peopleNames);
     await _tabChips(tester, _placeNames);
     await _tab(tester);
-    final startHandle = FocusManager.instance.primaryFocus;
+    final firstHandle = FocusManager.instance.primaryFocus;
     expect(_focusUnderRangeSlider(tester), isTrue);
     await _tab(tester);
-    expect(FocusManager.instance.primaryFocus, isNot(startHandle));
+    expect(FocusManager.instance.primaryFocus, isNot(firstHandle));
     expect(_focusUnderRangeSlider(tester), isTrue);
     final clear = find.descendant(
       of: find.byKey(const Key('filter-panel')),
@@ -623,16 +625,7 @@ void _expectArrowFocus(
 
 bool _focusUnderRangeSlider(WidgetTester tester) {
   final focus = FocusManager.instance.primaryFocus?.context;
-  if (focus == null) return false;
-  var hit = false;
-  focus.visitAncestorElements((ancestor) {
-    if (ancestor.widget is RangeSlider) {
-      hit = true;
-      return false;
-    }
-    return true;
-  });
-  return hit;
+  return focus?.findAncestorWidgetOfExactType<RangeSlider>() != null;
 }
 
 bool _searchFieldFocused(WidgetTester tester) {
@@ -758,7 +751,8 @@ class _MemoryStore extends FamilyThreadOpenStateStore {
   final writes = <({String familyId, FamilyThreadOpenState state})>[];
 
   @override
-  Future<FamilyThreadOpenState?> read({required String familyId}) async => null;
+  Future<FamilyThreadOpenState?> read({required String familyId}) async =>
+      writes.lastOrNull?.state;
 
   @override
   Future<void> write({

@@ -683,21 +683,24 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   }
 
   Widget _sectionArrowLeading() {
-    return Padding(
-      padding: const EdgeInsets.only(
-        left: threadSidebarArrowLeft,
-        top: threadSidebarArrowTop,
-      ),
-      child: FilterSectionArrow(
-        expanded: _panelOpen,
-        focusNode: _sectionArrowFocus,
-        onPressed: _toggleSection,
-      ),
+    return FilterSectionArrow(
+      expanded: _panelOpen,
+      focusNode: _sectionArrowFocus,
+      onPressed: _toggleSection,
     );
   }
 
   Widget _collapsedStrip() {
-    return Align(alignment: Alignment.topLeft, child: _sectionArrowLeading());
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(
+          left: threadSidebarArrowLeft,
+          top: threadSidebarArrowTop,
+        ),
+        child: _sectionArrowLeading(),
+      ),
+    );
   }
 
   Widget _drawer(double width) {
@@ -743,7 +746,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       personLabels: _personLabels(_stories),
       placeLabels: _placeLabels(_stories),
       onChanged: _setFilter,
-      threadToolbarAligned: sidebar,
+      horizontalPadding: sidebar ? 24 : 8,
     );
     if (!sidebar) return pills;
     return Align(alignment: Alignment.centerLeft, child: pills);

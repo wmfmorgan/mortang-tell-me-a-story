@@ -11,21 +11,20 @@ class FilterPills extends StatelessWidget {
     required this.personLabels,
     required this.placeLabels,
     required this.onChanged,
-    this.threadToolbarAligned = false,
+    this.horizontalPadding = 8,
   });
 
   final ThreadFilter filter;
   final Map<String, String> personLabels;
   final Map<String, String> placeLabels;
   final ValueChanged<ThreadFilter> onChanged;
-  final bool threadToolbarAligned;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
     final pills = _pillsOf(filter, personLabels, placeLabels);
-    final horizontal = threadToolbarAligned ? 24.0 : 8.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 8),
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 0, horizontalPadding, 8),
       child: Wrap(
         spacing: 8,
         runSpacing: 4,

@@ -5,6 +5,7 @@ import '../../data/stories_api.dart';
 import 'family_thread_copy.dart';
 import 'thread_beat_model.dart';
 import 'thread_filter.dart';
+import 'thread_row_metrics.dart';
 
 class FilterPanel extends StatefulWidget {
   const FilterPanel({
@@ -170,7 +171,12 @@ class _FilterHeader extends StatelessWidget {
   Widget _desktopHeader(BuildContext context) {
     return Padding(
       key: const Key('filter-section-header'),
-      padding: const EdgeInsets.fromLTRB(0, 0, 16, 8),
+      padding: const EdgeInsets.fromLTRB(
+        threadSidebarArrowLeft,
+        threadSidebarArrowTop,
+        16,
+        8,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
