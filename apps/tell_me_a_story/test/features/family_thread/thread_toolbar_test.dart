@@ -48,15 +48,14 @@ void main() {
       find.descendant(of: panel, matching: find.text('1 of 1 story')),
     );
 
-    final filters = tester.getRect(find.byType(FilterButton));
+    expect(find.byType(FilterButton), findsNothing);
     final density = tester.getRect(find.byType(DensityControl));
-    expect(filters.left, greaterThan(toolbar.center.dx));
-    expect(density.left - filters.right, closeTo(8, 1));
+    expect(density.left, greaterThan(toolbar.center.dx));
     expect(toolbar.right - density.right, closeTo(24, 1.5));
-    expect(filters.center.dy, closeTo(toolbar.center.dy, 1.5));
+    expect(density.center.dy, closeTo(toolbar.center.dy, 1.5));
     expect(
-      tester.getSemantics(find.byType(FilterButton)),
-      isSemantics(isExpanded: true),
+      tester.getSemantics(find.byKey(const Key('filter-section-arrow'))),
+      isSemantics(isExpanded: true, label: 'Collapse filters'),
     );
     handle.dispose();
   });
@@ -68,10 +67,10 @@ void main() {
     _size(tester, const Size(1280, 1024));
     await tester.pumpWidget(_host(_stories()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(FilterButton));
+    await tester.tap(find.byKey(const Key('filter-section-arrow')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('filter-panel')), findsNothing);
+    expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 56);
     final toolbar = tester.getRect(find.byKey(const Key('thread-toolbar')));
     final count = find.descendant(
       of: find.byKey(const Key('thread-toolbar')),
@@ -81,8 +80,8 @@ void main() {
     _expectCountStyle(tester, count);
     expect(tester.getRect(count).left - toolbar.left, closeTo(24, 1.5));
     expect(
-      tester.getSemantics(find.byType(FilterButton)),
-      isSemantics(isExpanded: false),
+      tester.getSemantics(find.byKey(const Key('filter-section-arrow'))),
+      isSemantics(isExpanded: false, label: 'Expand filters'),
     );
     handle.dispose();
   });
