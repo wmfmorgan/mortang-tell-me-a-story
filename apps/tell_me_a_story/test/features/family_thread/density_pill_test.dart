@@ -241,13 +241,10 @@ void main() {
     await tester.pumpWidget(_pageHost(_stories()));
     await tester.pumpAndSettle();
 
-    final toolbar = tester.getRect(find.byKey(const Key('thread-toolbar')));
     final filters = tester.getRect(find.byType(FilterButton));
     final density = tester.getRect(find.byType(DensityControl));
-    final leftInset = filters.left - toolbar.left;
-    final rightInset = toolbar.right - density.right;
-    expect(leftInset, closeTo(rightInset, 1.5));
-    expect(leftInset, greaterThanOrEqualTo(16));
+    expect(filters.left, closeTo(16, 1.5));
+    expect(density.right, closeTo(374, 1.5));
     expect(density.center.dy, closeTo(filters.center.dy, 1.5));
     expect(density.left - filters.right, greaterThanOrEqualTo(8));
     expect(find.byType(Radio), findsNothing);
