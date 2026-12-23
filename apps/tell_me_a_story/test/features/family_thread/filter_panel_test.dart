@@ -199,7 +199,6 @@ void main() {
     // The slider test calls onChanged directly rather than dragging.
     narrowed.onChanged!(const RangeValues(2000, 2000));
     await tester.pumpAndSettle();
-    expect(find.byType(FilterButton), findsNothing);
     expect(find.text('2000s – 2000s'), findsWidgets);
 
     final full = tester.widget<RangeSlider>(find.byType(RangeSlider));
@@ -207,8 +206,6 @@ void main() {
     full.onChanged!(RangeValues(full.min, full.max));
     await tester.pumpAndSettle();
 
-    expect(find.byType(FilterButton), findsNothing);
-    expect(find.text('Filters · 1'), findsNothing);
     expect(find.text('2000s – 2000s'), findsNothing);
   });
 

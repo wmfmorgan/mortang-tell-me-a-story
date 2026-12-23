@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/album_theme.dart';
 import 'family_thread_copy.dart';
 
-class FilterSectionArrow extends StatefulWidget {
+class FilterSectionArrow extends StatelessWidget {
   const FilterSectionArrow({
     super.key,
     required this.expanded,
@@ -16,31 +16,18 @@ class FilterSectionArrow extends StatefulWidget {
   final VoidCallback onPressed;
 
   @override
-  State<FilterSectionArrow> createState() => _FilterSectionArrowState();
-}
-
-class _FilterSectionArrowState extends State<FilterSectionArrow> {
-  @override
-  void initState() {
-    super.initState();
-    widget.focusNode.addListener(_changed);
-  }
-
-  @override
-  void dispose() {
-    widget.focusNode.removeListener(_changed);
-    super.dispose();
-  }
-
-  void _changed() => setState(() {});
-
-  @override
   Widget build(BuildContext context) {
-    final label = widget.expanded
+    final label = expanded
         ? FamilyThreadCopy.collapseFilters
         : FamilyThreadCopy.expandFilters;
     return MergeSemantics(
-      child: Semantics(expanded: widget.expanded, child: _face(label)),
+      child: Semantics(
+        expanded: expanded,
+        child: ListenableBuilder(
+          listenable: focusNode,
+          builder: (context, _) => _face(label),
+        ),
+      ),
     );
   }
 
@@ -54,8 +41,8 @@ class _FilterSectionArrowState extends State<FilterSectionArrow> {
           width: 44,
           height: 44,
           child: IconButton(
-            focusNode: widget.focusNode,
-            onPressed: widget.onPressed,
+            focusNode: focusNode,
+            onPressed: onPressed,
             padding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
@@ -65,7 +52,7 @@ class _FilterSectionArrowState extends State<FilterSectionArrow> {
               foregroundColor: albumInk,
             ),
             icon: Icon(
-              widget.expanded ? Icons.chevron_left : Icons.chevron_right,
+              expanded ? Icons.chevron_left : Icons.chevron_right,
               size: 24,
               color: albumInk,
               semanticLabel: label,
@@ -88,7 +75,7 @@ class _FilterSectionArrowState extends State<FilterSectionArrow> {
           decoration: ShapeDecoration(
             shape: StadiumBorder(
               side: BorderSide(
-                color: widget.focusNode.hasFocus
+                color: focusNode.hasFocus
                     ? albumTerracotta
                     : albumBackdropClear,
                 width: 2,

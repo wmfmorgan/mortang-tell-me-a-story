@@ -28,6 +28,8 @@ const threadCompactCardMax = 400.0;
 const threadSidebarBreakpoint = 900.0;
 const threadSidebarWidth = 280.0;
 const threadSidebarCollapsedWidth = 56.0;
+const threadSidebarArrowLeft = 6.0;
+const threadSidebarArrowTop = 12.0;
 const threadScrubberExtent = 56.0;
 
 /// UX §2.4 desktop visual-check frame width (1280 with sidebar open).

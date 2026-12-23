@@ -11,31 +11,43 @@ class FilterPills extends StatelessWidget {
     required this.personLabels,
     required this.placeLabels,
     required this.onChanged,
+    this.threadToolbarAligned = false,
   });
 
   final ThreadFilter filter;
   final Map<String, String> personLabels;
   final Map<String, String> placeLabels;
   final ValueChanged<ThreadFilter> onChanged;
+  final bool threadToolbarAligned;
 
   @override
   Widget build(BuildContext context) {
     final pills = _pillsOf(filter, personLabels, placeLabels);
+    final horizontal = threadToolbarAligned ? 24.0 : 8.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final pill in pills) _PillView(pill: pill, onChanged: onChanged),
-          TextButton(
-            onPressed: () => onChanged(ThreadFilter.cleared),
-            style: TextButton.styleFrom(
-              foregroundColor: albumTerracotta,
-              minimumSize: const Size(44, 44),
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.start,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final pill in pills)
+                  _PillView(pill: pill, onChanged: onChanged),
+                TextButton(
+                  onPressed: () => onChanged(ThreadFilter.cleared),
+                  style: TextButton.styleFrom(
+                    foregroundColor: albumTerracotta,
+                    minimumSize: const Size(44, 44),
+                  ),
+                  child: const Text(FamilyThreadCopy.clearFilters),
+                ),
+              ],
             ),
-            child: const Text(FamilyThreadCopy.clearFilters),
           ),
         ],
       ),

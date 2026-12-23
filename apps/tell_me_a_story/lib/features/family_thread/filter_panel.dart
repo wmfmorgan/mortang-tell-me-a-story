@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/album_theme.dart';
 import '../../data/stories_api.dart';
 import 'family_thread_copy.dart';
-import 'filter_section_arrow.dart';
 import 'thread_beat_model.dart';
 import 'thread_filter.dart';
 
@@ -17,8 +16,7 @@ class FilterPanel extends StatefulWidget {
     required this.onChanged,
     this.countLabel,
     this.onClose,
-    this.onToggleSection,
-    this.sectionFocusNode,
+    this.leading,
   });
 
   final ThreadFilter filter;
@@ -28,8 +26,7 @@ class FilterPanel extends StatefulWidget {
   final ValueChanged<ThreadFilter> onChanged;
   final String? countLabel;
   final VoidCallback? onClose;
-  final VoidCallback? onToggleSection;
-  final FocusNode? sectionFocusNode;
+  final Widget? leading;
 
   @override
   State<FilterPanel> createState() => _FilterPanelState();
@@ -65,8 +62,7 @@ class _FilterPanelState extends State<FilterPanel> {
         _FilterHeader(
           countLabel: widget.countLabel,
           onClose: widget.onClose,
-          onToggleSection: widget.onToggleSection,
-          sectionFocusNode: widget.sectionFocusNode,
+          leading: widget.leading,
         ),
         Expanded(child: _sections()),
       ],
@@ -149,18 +145,16 @@ class _FilterHeader extends StatelessWidget {
   const _FilterHeader({
     required this.countLabel,
     required this.onClose,
-    required this.onToggleSection,
-    required this.sectionFocusNode,
+    required this.leading,
   });
 
   final String? countLabel;
   final VoidCallback? onClose;
-  final VoidCallback? onToggleSection;
-  final FocusNode? sectionFocusNode;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
-    if (onToggleSection != null) return _desktopHeader(context);
+    if (leading != null) return _desktopHeader(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
       child: Row(
@@ -176,15 +170,11 @@ class _FilterHeader extends StatelessWidget {
   Widget _desktopHeader(BuildContext context) {
     return Padding(
       key: const Key('filter-section-header'),
-      padding: const EdgeInsets.fromLTRB(6, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(0, 0, 16, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FilterSectionArrow(
-            expanded: true,
-            focusNode: sectionFocusNode!,
-            onPressed: onToggleSection!,
-          ),
+          leading!,
           const SizedBox(width: 8),
           Expanded(
             child: ConstrainedBox(
@@ -368,12 +358,19 @@ class _Years extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            FamilyThreadCopy.years,
-            style: Theme.of(context).textTheme.titleSmall,
+          ExcludeFocus(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  FamilyThreadCopy.years,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                Text(FamilyThreadCopy.decadeRange(from, to)),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(FamilyThreadCopy.decadeRange(from, to)),
           if (span.max > span.min) _slider(from, to),
         ],
       ),

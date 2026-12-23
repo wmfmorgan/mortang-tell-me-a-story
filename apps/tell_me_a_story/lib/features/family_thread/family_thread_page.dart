@@ -567,12 +567,13 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
 
   Widget _loadedColumn(bool sidebar, {required bool wide}) {
     final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FocusTraversalOrder(
           order: const NumericFocusOrder(1),
           child: _toolbar(sidebar, wide: wide),
         ),
-        if (_filter.isActive) _pills(),
+        if (_filter.isActive) _pills(sidebar),
         if (_announce) _DensityAnnouncement(density: _density),
         Expanded(
           child: FocusTraversalOrder(
@@ -652,21 +653,10 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       enabled: !_loading,
       onDensity: _setDensity,
       activeCount: _filter.activeCount,
-      filtersExpanded: sidebar ? _panelOpen : _drawerOpen,
+      filtersExpanded: _drawerOpen,
       countLabel: _countLabel(wide, sidebarOpen: sidebar && _panelOpen),
-      onFilters: () => _toggleFilters(sidebar),
-      showFiltersPill: !sidebar,
+      onFilters: sidebar ? null : () => setState(() => _drawerOpen = true),
     );
-  }
-
-  void _toggleFilters(bool sidebar) {
-    setState(() {
-      if (sidebar) {
-        _panelOpen = !_panelOpen;
-        return;
-      }
-      _drawerOpen = true;
-    });
   }
 
   void _toggleSection() {
@@ -686,36 +676,29 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
           color: albumParchment,
           border: Border(right: BorderSide(color: albumPillBorder)),
         ),
-        child: _panelOpen ? _openPanel() : _collapsedStrip(),
+        child: _panelOpen
+            ? _panel(leading: _sectionArrowLeading(), countLabel: _matchCount())
+            : _collapsedStrip(),
       ),
     );
   }
 
-  Widget _openPanel() {
-    return FilterPanel(
-      filter: _filter,
-      stories: _stories,
-      personLabels: _personLabels(_stories),
-      placeLabels: _placeLabels(_stories),
-      countLabel: _matchCount(),
-      onToggleSection: _toggleSection,
-      sectionFocusNode: _sectionArrowFocus,
-      onChanged: _setFilter,
+  Widget _sectionArrowLeading() {
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: threadSidebarArrowLeft,
+        top: threadSidebarArrowTop,
+      ),
+      child: FilterSectionArrow(
+        expanded: _panelOpen,
+        focusNode: _sectionArrowFocus,
+        onPressed: _toggleSection,
+      ),
     );
   }
 
   Widget _collapsedStrip() {
-    return Align(
-      alignment: Alignment.topLeft,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 6, top: 12),
-        child: FilterSectionArrow(
-          expanded: false,
-          focusNode: _sectionArrowFocus,
-          onPressed: _toggleSection,
-        ),
-      ),
-    );
+    return Align(alignment: Alignment.topLeft, child: _sectionArrowLeading());
   }
 
   Widget _drawer(double width) {
@@ -737,7 +720,11 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
 
   void _clearFilters() => _setFilter(ThreadFilter.cleared);
 
-  FilterPanel _panel({String? countLabel, VoidCallback? onClose}) {
+  FilterPanel _panel({
+    String? countLabel,
+    VoidCallback? onClose,
+    Widget? leading,
+  }) {
     return FilterPanel(
       filter: _filter,
       stories: _stories,
@@ -745,17 +732,21 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       placeLabels: _placeLabels(_stories),
       countLabel: countLabel,
       onClose: onClose,
+      leading: leading,
       onChanged: _setFilter,
     );
   }
 
-  Widget _pills() {
-    return FilterPills(
+  Widget _pills(bool sidebar) {
+    final pills = FilterPills(
+      key: const Key('active-filter-pills'),
       filter: _filter,
       personLabels: _personLabels(_stories),
       placeLabels: _placeLabels(_stories),
       onChanged: _setFilter,
+      threadToolbarAligned: sidebar,
     );
+    return pills;
   }
 
   void _setFilter(ThreadFilter next) {
@@ -1018,7 +1009,6 @@ class _ThreadToolbar extends StatelessWidget {
     required this.filtersExpanded,
     required this.countLabel,
     required this.onFilters,
-    required this.showFiltersPill,
   });
 
   final bool wide;
@@ -1028,8 +1018,7 @@ class _ThreadToolbar extends StatelessWidget {
   final int activeCount;
   final bool filtersExpanded;
   final String? countLabel;
-  final VoidCallback onFilters;
-  final bool showFiltersPill;
+  final VoidCallback? onFilters;
 
   @override
   Widget build(BuildContext context) {
@@ -1043,11 +1032,13 @@ class _ThreadToolbar extends StatelessWidget {
   Widget _wideBar(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final filters = FilterButton(
-          activeCount: activeCount,
-          expanded: filtersExpanded,
-          onPressed: onFilters,
-        );
+        final filters = onFilters == null
+            ? null
+            : FilterButton(
+                activeCount: activeCount,
+                expanded: filtersExpanded,
+                onPressed: onFilters,
+              );
         final densityControl = DensityControl(
           density: density,
           enabled: enabled,
@@ -1074,7 +1065,7 @@ class _ThreadToolbar extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 64),
           child: Row(
             children: [
-              if (count != null) count,
+              ?count,
               const SizedBox(width: 12),
               Expanded(
                 child: Align(
@@ -1085,10 +1076,8 @@ class _ThreadToolbar extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (showFiltersPill) ...[
-                          filters,
-                          const SizedBox(width: 8),
-                        ],
+                        ?filters,
+                        if (filters != null) const SizedBox(width: 8),
                         densityControl,
                       ],
                     ),
@@ -1111,7 +1100,7 @@ class _ThreadToolbar extends StatelessWidget {
         final filters = FilterButton(
           activeCount: activeCount,
           expanded: filtersExpanded,
-          onPressed: onFilters,
+          onPressed: onFilters!,
         );
         final densityControl = DensityControl(
           density: density,

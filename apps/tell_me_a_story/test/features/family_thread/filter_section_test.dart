@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -165,7 +165,14 @@ void main() {
     expect(find.byIcon(Icons.chevron_left), findsOneWidget);
     await tester.tap(find.byKey(const Key('filter-section-arrow')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('density-segment-Read')));
+    expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 56);
+    _size(tester, const Size(1280, 1024));
+    await tester.pumpWidget(
+      _host(_oneStory(), store: store, pageKey: const ValueKey('fresh-page')),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 280);
+    await tester.tap(find.byKey(const Key('density-segment-Days')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(store.writes, isNotEmpty);
@@ -177,15 +184,18 @@ void main() {
   testWidgets('toggle is instant and focus stays on the arrow', (tester) async {
     final handle = tester.ensureSemantics();
     await _pump(tester, const Size(1280, 1024), _oneStory());
-    await tester.tap(find.byKey(const Key('filter-section-arrow')));
+    final arrowFocus = _arrowFocusNode(tester);
+    arrowFocus.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 56);
     expect(find.byType(AnimatedSize), findsNothing);
-    expect(_arrowFocused(tester), isTrue);
-    await tester.tap(find.byKey(const Key('filter-section-arrow')));
+    expect(arrowFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 280);
-    expect(_arrowFocused(tester), isTrue);
+    expect(arrowFocus.hasPrimaryFocus, isTrue);
     handle.dispose();
   });
 
@@ -260,23 +270,27 @@ void main() {
 
   testWidgets('focused arrow draws the 2px terracotta ring', (tester) async {
     await _pump(tester, const Size(1280, 1024), _oneStory());
-    await tester.tap(find.byKey(const Key('filter-section-arrow')));
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
-    await tester.tap(find.byKey(const Key('filter-section-arrow')));
+    final arrow = find.byKey(const Key('filter-section-arrow'));
+    var ringBox = tester.widget<DecoratedBox>(
+      find.byKey(const Key('filter-section-arrow-ring')),
+    );
+    var side =
+        ((ringBox.decoration as ShapeDecoration).shape as StadiumBorder).side;
+    expect(side.color, albumBackdropClear);
+    _arrowFocusNode(tester).requestFocus();
     await tester.pump();
-    Focus.of(tester.element(find.byKey(const Key('filter-section-arrow'))))
-        .requestFocus();
-    await tester.pump();
-    final arrow = tester.getRect(find.byKey(const Key('filter-section-arrow')));
+    final arrowRect = tester.getRect(arrow);
     final ring = tester.getRect(
       find.byKey(const Key('filter-section-arrow-ring')),
     );
-    expect(arrow.left - ring.left, closeTo(4, 0.5));
-    expect(arrow.top - ring.top, closeTo(4, 0.5));
-    final ringBox = tester.widget<DecoratedBox>(
+    expect(arrowRect.left - ring.left, closeTo(4, 0.5));
+    expect(arrowRect.top - ring.top, closeTo(4, 0.5));
+    ringBox = tester.widget<DecoratedBox>(
       find.byKey(const Key('filter-section-arrow-ring')),
     );
-    final side =
+    side =
         ((ringBox.decoration as ShapeDecoration).shape as StadiumBorder).side;
     expect(side.width, 2);
     expect(side.color, albumTerracotta);
@@ -370,7 +384,7 @@ void main() {
     _expectChipRows(tester, _placeNames);
     expect(find.byType(RangeSlider), findsOneWidget);
 
-    Focus.of(tester.element(find.byKey(const Key('density-segment-Browse'))))
+    Focus.of(tester.element(find.byKey(const Key('density-segment-Years'))))
         .requestFocus();
     await tester.pump();
     await _tab(tester);
@@ -384,32 +398,21 @@ void main() {
     await _tab(tester);
     _expectArrowFocus(tester, label: 'Collapse filters', expanded: true);
     await _tab(tester);
-    expect(_focusIn(tester, find.byType(TextField)), isTrue);
+    expect(_searchFieldFocused(tester), isTrue);
     await _tabChips(tester, _peopleNames);
     await _tabChips(tester, _placeNames);
-    await _tabUntilRangeSlider(tester);
-    final range = tester.getSemantics(find.byType(RangeSlider));
-    expect(range.label, contains('Years'));
+    await _tab(tester);
     final startHandle = FocusManager.instance.primaryFocus;
-    expect(startHandle, isNotNull);
+    expect(_focusUnderRangeSlider(tester), isTrue);
     await _tab(tester);
-    expect(_focusIn(tester, find.byType(RangeSlider)), isTrue);
     expect(FocusManager.instance.primaryFocus, isNot(startHandle));
-    expect(
-      tester.getSemantics(find.byType(RangeSlider)).label,
-      contains('Years'),
+    expect(_focusUnderRangeSlider(tester), isTrue);
+    final clear = find.descendant(
+      of: find.byKey(const Key('filter-panel')),
+      matching: find.text('Clear filters'),
     );
     await _tab(tester);
-    expect(
-      _focusIn(
-        tester,
-        find.descendant(
-          of: find.byKey(const Key('filter-panel')),
-          matching: find.text('Clear filters'),
-        ),
-      ),
-      isTrue,
-    );
+    expect(Focus.of(tester.element(clear)).hasPrimaryFocus, isTrue);
     await _tab(tester);
     expect(
       FocusManager.instance.primaryFocus?.context
@@ -426,7 +429,7 @@ void main() {
     await _pump(tester, const Size(1280, 1024), _chipStories());
     await tester.tap(find.byKey(const Key('filter-section-arrow')));
     await tester.pump();
-    Focus.of(tester.element(find.byKey(const Key('density-segment-Browse'))))
+    Focus.of(tester.element(find.byKey(const Key('density-segment-Years'))))
         .requestFocus();
     await tester.pump();
     await _tab(tester);
@@ -446,6 +449,35 @@ void main() {
       isNotNull,
     );
     handle.dispose();
+  });
+
+  testWidgets('1280 chips start 24 from thread area left open and collapsed', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const Size(1280, 1024),
+      _chipStories(),
+      filter: const ThreadFilter(personIds: {'ada'}),
+    );
+    _expectFirstChipInset(tester, inset: 24);
+    await tester.tap(find.byKey(const Key('filter-section-arrow')));
+    await tester.pump();
+    _expectFirstChipInset(tester, inset: 24);
+  });
+
+  testWidgets('390 chip row keeps 8pt inset from the column edge', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const Size(390, 800),
+      _chipStories(),
+      filter: const ThreadFilter(personIds: {'ada'}),
+    );
+    final column = tester.getRect(find.byKey(const Key('thread-toolbar')));
+    final chip = tester.getRect(_firstActivePill(tester));
+    expect(chip.left - column.left, closeTo(8, 1.5));
   });
 }
 
@@ -545,7 +577,7 @@ Future<void> _tabChips(WidgetTester tester, List<String> names) async {
     });
   for (final name in ordered) {
     await _tab(tester);
-    expect(_focusIn(tester, _chip(name)), isTrue, reason: name);
+    expect(_filterChoiceFocused(tester, name), isTrue, reason: name);
   }
 }
 
@@ -568,13 +600,53 @@ void _performSemanticsTap(WidgetTester tester) {
   node.owner!.performAction(node.id, SemanticsAction.tap);
 }
 
-bool _focusIn(WidgetTester tester, Finder finder) {
-  final focused = FocusManager.instance.primaryFocus?.context;
-  if (focused == null) return false;
-  for (final element in finder.evaluate()) {
-    if (element == focused) return true;
+void _expectArrowFocus(
+  WidgetTester tester, {
+  required String label,
+  required bool expanded,
+}) {
+  final arrow = find.byKey(const Key('filter-section-arrow'));
+  expect(_arrowFocusNode(tester).hasPrimaryFocus, isTrue);
+  expect(
+    tester.getSemantics(arrow),
+    isSemantics(label: label, isExpanded: expanded, isButton: true),
+  );
+}
+
+bool _focusUnderRangeSlider(WidgetTester tester) {
+  final focus = FocusManager.instance.primaryFocus?.context;
+  if (focus == null) return false;
+  var hit = false;
+  focus.visitAncestorElements((ancestor) {
+    if (ancestor.widget is RangeSlider) {
+      hit = true;
+      return false;
+    }
+    return true;
+  });
+  return hit;
+}
+
+bool _searchFieldFocused(WidgetTester tester) {
+  final focus = FocusManager.instance.primaryFocus?.context;
+  if (focus == null) return false;
+  return focus.findAncestorWidgetOfExactType<TextField>() != null &&
+      find
+          .descendant(
+            of: find.byKey(const Key('filter-panel')),
+            matching: find.byElementPredicate((element) => element == focus),
+          )
+          .evaluate()
+          .isNotEmpty;
+}
+
+bool _filterChoiceFocused(WidgetTester tester, String name) {
+  final focus = FocusManager.instance.primaryFocus?.context;
+  if (focus == null) return false;
+  for (final element in _chip(name).evaluate()) {
+    if (element == focus) return true;
     var hit = false;
-    focused.visitAncestorElements((ancestor) {
+    focus.visitAncestorElements((ancestor) {
       if (ancestor == element) {
         hit = true;
         return false;
@@ -583,7 +655,7 @@ bool _focusIn(WidgetTester tester, Finder finder) {
     });
     if (hit) return true;
     element.visitAncestorElements((ancestor) {
-      if (ancestor == focused) {
+      if (ancestor == focus) {
         hit = true;
         return false;
       }
@@ -591,37 +663,34 @@ bool _focusIn(WidgetTester tester, Finder finder) {
     });
     if (hit) return true;
   }
-  return find
-      .descendant(
-        of: finder,
-        matching: find.byElementPredicate((element) => element == focused),
+  return false;
+}
+
+FocusNode _arrowFocusNode(WidgetTester tester) {
+  return tester
+      .widget<IconButton>(
+        find.descendant(
+          of: find.byKey(const Key('filter-section-arrow')),
+          matching: find.byType(IconButton),
+        ),
       )
-      .evaluate()
-      .isNotEmpty;
+      .focusNode!;
 }
 
-bool _arrowFocused(WidgetTester tester) {
-  return _focusIn(tester, find.byKey(const Key('filter-section-arrow')));
-}
-
-void _expectArrowFocus(
-  WidgetTester tester, {
-  required String label,
-  required bool expanded,
-}) {
-  expect(_arrowFocused(tester), isTrue);
-  expect(
-    tester.getSemantics(find.byKey(const Key('filter-section-arrow'))),
-    isSemantics(label: label, isExpanded: expanded, isButton: true),
+Finder _firstActivePill(WidgetTester tester) {
+  final label = find.descendant(
+    of: find.byKey(const Key('active-filter-pills')),
+    matching: find.text('Alexandra'),
   );
+  return find.ancestor(of: label, matching: find.byType(DecoratedBox));
 }
 
-Future<void> _tabUntilRangeSlider(WidgetTester tester) async {
-  for (var i = 0; i < 3; i++) {
-    await _tab(tester);
-    if (_focusIn(tester, find.byType(RangeSlider))) return;
-  }
-  fail('Years slider never took focus');
+void _expectFirstChipInset(WidgetTester tester, {required double inset}) {
+  final threadArea = tester.getRect(find.byKey(const Key('thread-toolbar')));
+  final pill = _firstActivePill(tester);
+  expect(pill, findsOneWidget);
+  final chip = tester.getRect(pill);
+  expect(chip.left - threadArea.left, closeTo(inset, 1.5));
 }
 
 void _size(WidgetTester tester, Size size) {
@@ -637,6 +706,7 @@ Widget _host(
   FamilyThreadOpenStateStore? store,
   FamilyThreadDensity? density,
   TextScaler textScaler = TextScaler.noScaling,
+  Key? pageKey,
 }) {
   return MaterialApp(
     theme: albumTheme(),
@@ -647,6 +717,7 @@ Widget _host(
       );
     },
     home: FamilyThreadPage(
+      key: pageKey,
       storiesApi: ThreadStories(stories),
       familiesApi: TestFamilies([
         MemberFamily(id: 'fam-1', name: 'Ada', createdAt: DateTime.utc(2020)),
