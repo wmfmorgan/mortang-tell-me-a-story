@@ -25,6 +25,7 @@ import 'family_thread_copy.dart';
 import 'filter_button.dart';
 import 'filter_drawer.dart';
 import 'filter_panel.dart';
+import 'filter_section_arrow.dart';
 import 'filter_pills.dart';
 import 'insert_published_origin.dart';
 import 'thread_beat.dart';
@@ -111,6 +112,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   var _filter = ThreadFilter.cleared;
   var _panelOpen = true;
   var _drawerOpen = false;
+  final _sectionArrowFocus = FocusNode();
   String? _familyId;
   String? _originId;
   String? _focusId;
@@ -183,6 +185,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   void dispose() {
     _photoCache.clear();
     _subscribed?.dispose();
+    _sectionArrowFocus.dispose();
     super.dispose();
   }
 
@@ -535,10 +538,13 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (sidebar && _panelOpen)
+              if (sidebar)
                 FocusTraversalOrder(
                   order: const NumericFocusOrder(3),
-                  child: _sidebar(),
+                  child: FocusTraversalGroup(
+                    policy: WidgetOrderTraversalPolicy(),
+                    child: _sidebar(),
+                  ),
                 ),
               Expanded(child: _loadedColumn(sidebar, wide: wide)),
             ],
@@ -566,7 +572,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
           order: const NumericFocusOrder(1),
           child: _toolbar(sidebar, wide: wide),
         ),
-        if (_filter.isActive) _pills(),
+        if (_filter.isActive) _pills(sidebar),
         if (_announce) _DensityAnnouncement(density: _density),
         Expanded(
           child: FocusTraversalOrder(
@@ -646,32 +652,53 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       enabled: !_loading,
       onDensity: _setDensity,
       activeCount: _filter.activeCount,
-      filtersExpanded: sidebar ? _panelOpen : _drawerOpen,
+      filtersExpanded: _drawerOpen,
       countLabel: _countLabel(wide, sidebarOpen: sidebar && _panelOpen),
-      onFilters: () => _toggleFilters(sidebar),
+      onFilters: sidebar ? null : () => setState(() => _drawerOpen = true),
     );
   }
 
-  void _toggleFilters(bool sidebar) {
-    setState(() {
-      if (sidebar) {
-        _panelOpen = !_panelOpen;
-        return;
-      }
-      _drawerOpen = true;
+  void _toggleSection() {
+    setState(() => _panelOpen = !_panelOpen);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _sectionArrowFocus.requestFocus();
     });
   }
 
   Widget _sidebar() {
     return SizedBox(
       key: const Key('filter-panel'),
-      width: threadSidebarWidth,
+      width: _panelOpen ? threadSidebarWidth : threadSidebarCollapsedWidth,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           color: albumParchment,
           border: Border(right: BorderSide(color: albumPillBorder)),
         ),
-        child: _panel(countLabel: _matchCount()),
+        child: _panelOpen
+            ? _panel(leading: _sectionArrowLeading(), countLabel: _matchCount())
+            : _collapsedStrip(),
+      ),
+    );
+  }
+
+  Widget _sectionArrowLeading() {
+    return FilterSectionArrow(
+      expanded: _panelOpen,
+      focusNode: _sectionArrowFocus,
+      onPressed: _toggleSection,
+    );
+  }
+
+  Widget _collapsedStrip() {
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(
+          left: threadSidebarArrowLeft,
+          top: threadSidebarArrowTop,
+        ),
+        child: _sectionArrowLeading(),
       ),
     );
   }
@@ -695,7 +722,11 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
 
   void _clearFilters() => _setFilter(ThreadFilter.cleared);
 
-  FilterPanel _panel({String? countLabel, VoidCallback? onClose}) {
+  FilterPanel _panel({
+    String? countLabel,
+    VoidCallback? onClose,
+    Widget? leading,
+  }) {
     return FilterPanel(
       filter: _filter,
       stories: _stories,
@@ -703,17 +734,22 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       placeLabels: _placeLabels(_stories),
       countLabel: countLabel,
       onClose: onClose,
+      leading: leading,
       onChanged: _setFilter,
     );
   }
 
-  Widget _pills() {
-    return FilterPills(
+  Widget _pills(bool sidebar) {
+    final pills = FilterPills(
+      key: const Key('active-filter-pills'),
       filter: _filter,
       personLabels: _personLabels(_stories),
       placeLabels: _placeLabels(_stories),
       onChanged: _setFilter,
+      horizontalPadding: sidebar ? 24 : 8,
     );
+    if (!sidebar) return pills;
+    return Align(alignment: Alignment.centerLeft, child: pills);
   }
 
   void _setFilter(ThreadFilter next) {
@@ -985,7 +1021,7 @@ class _ThreadToolbar extends StatelessWidget {
   final int activeCount;
   final bool filtersExpanded;
   final String? countLabel;
-  final VoidCallback onFilters;
+  final VoidCallback? onFilters;
 
   @override
   Widget build(BuildContext context) {
@@ -999,11 +1035,13 @@ class _ThreadToolbar extends StatelessWidget {
   Widget _wideBar(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final filters = FilterButton(
-          activeCount: activeCount,
-          expanded: filtersExpanded,
-          onPressed: onFilters,
-        );
+        final filters = onFilters == null
+            ? null
+            : FilterButton(
+                activeCount: activeCount,
+                expanded: filtersExpanded,
+                onPressed: onFilters,
+              );
         final densityControl = DensityControl(
           density: density,
           enabled: enabled,
@@ -1030,7 +1068,7 @@ class _ThreadToolbar extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 64),
           child: Row(
             children: [
-              if (count != null) count,
+              ?count,
               const SizedBox(width: 12),
               Expanded(
                 child: Align(
@@ -1041,8 +1079,8 @@ class _ThreadToolbar extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        filters,
-                        const SizedBox(width: 8),
+                        ?filters,
+                        if (filters != null) const SizedBox(width: 8),
                         densityControl,
                       ],
                     ),
@@ -1065,7 +1103,7 @@ class _ThreadToolbar extends StatelessWidget {
         final filters = FilterButton(
           activeCount: activeCount,
           expanded: filtersExpanded,
-          onPressed: onFilters,
+          onPressed: onFilters!,
         );
         final densityControl = DensityControl(
           density: density,

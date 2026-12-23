@@ -11,18 +11,20 @@ class FilterPills extends StatelessWidget {
     required this.personLabels,
     required this.placeLabels,
     required this.onChanged,
+    this.horizontalPadding = 8,
   });
 
   final ThreadFilter filter;
   final Map<String, String> personLabels;
   final Map<String, String> placeLabels;
   final ValueChanged<ThreadFilter> onChanged;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
     final pills = _pillsOf(filter, personLabels, placeLabels);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 0, horizontalPadding, 8),
       child: Wrap(
         spacing: 8,
         runSpacing: 4,

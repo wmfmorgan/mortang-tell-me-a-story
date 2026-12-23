@@ -36,13 +36,14 @@ void main() {
     expect(find.text('Clear filters'), findsOneWidget);
     expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 280);
 
-    await tester.tap(find.byType(FilterButton));
+    await tester.tap(find.byKey(const Key('filter-section-arrow')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('filter-panel')), findsNothing);
+    expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 56);
+    expect(find.text('Search titles, stories and people'), findsNothing);
 
-    await tester.tap(find.byType(FilterButton));
+    await tester.tap(find.byKey(const Key('filter-section-arrow')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('filter-panel')), findsOneWidget);
+    expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 280);
 
     _size(tester, const Size(899, 800));
     await tester.pumpAndSettle();
@@ -198,7 +199,6 @@ void main() {
     // The slider test calls onChanged directly rather than dragging.
     narrowed.onChanged!(const RangeValues(2000, 2000));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilterButton, 'Filters · 1'), findsOneWidget);
     expect(find.text('2000s – 2000s'), findsWidgets);
 
     final full = tester.widget<RangeSlider>(find.byType(RangeSlider));
@@ -206,8 +206,6 @@ void main() {
     full.onChanged!(RangeValues(full.min, full.max));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(FilterButton, 'Filters'), findsOneWidget);
-    expect(find.text('Filters · 1'), findsNothing);
     expect(find.text('2000s – 2000s'), findsNothing);
   });
 

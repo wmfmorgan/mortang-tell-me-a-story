@@ -5,6 +5,7 @@ import '../../data/stories_api.dart';
 import 'family_thread_copy.dart';
 import 'thread_beat_model.dart';
 import 'thread_filter.dart';
+import 'thread_row_metrics.dart';
 
 class FilterPanel extends StatefulWidget {
   const FilterPanel({
@@ -16,6 +17,7 @@ class FilterPanel extends StatefulWidget {
     required this.onChanged,
     this.countLabel,
     this.onClose,
+    this.leading,
   });
 
   final ThreadFilter filter;
@@ -25,6 +27,7 @@ class FilterPanel extends StatefulWidget {
   final ValueChanged<ThreadFilter> onChanged;
   final String? countLabel;
   final VoidCallback? onClose;
+  final Widget? leading;
 
   @override
   State<FilterPanel> createState() => _FilterPanelState();
@@ -57,7 +60,11 @@ class _FilterPanelState extends State<FilterPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _FilterHeader(countLabel: widget.countLabel, onClose: widget.onClose),
+        _FilterHeader(
+          countLabel: widget.countLabel,
+          onClose: widget.onClose,
+          leading: widget.leading,
+        ),
         Expanded(child: _sections()),
       ],
     );
@@ -136,41 +143,77 @@ class _FilterPanelState extends State<FilterPanel> {
 }
 
 class _FilterHeader extends StatelessWidget {
-  const _FilterHeader({required this.countLabel, required this.onClose});
+  const _FilterHeader({
+    required this.countLabel,
+    required this.onClose,
+    required this.leading,
+  });
 
   final String? countLabel;
   final VoidCallback? onClose;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
+    if (leading != null) return _desktopHeader(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  FamilyThreadCopy.filters,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                if (countLabel != null)
-                  Text(
-                    countLabel!,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
-                      color: albumInkDim,
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          Expanded(child: _titleBlock(context)),
           if (onClose != null) _closeButton(),
         ],
       ),
+    );
+  }
+
+  Widget _desktopHeader(BuildContext context) {
+    return Padding(
+      key: const Key('filter-section-header'),
+      padding: const EdgeInsets.fromLTRB(
+        threadSidebarArrowLeft,
+        threadSidebarArrowTop,
+        16,
+        8,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          leading!,
+          const SizedBox(width: 8),
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _titleBlock(context),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _titleBlock(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          FamilyThreadCopy.filters,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        if (countLabel != null)
+          Text(
+            countLabel!,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              color: albumInkDim,
+            ),
+          ),
+      ],
     );
   }
 
