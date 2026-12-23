@@ -9,9 +9,9 @@ abstract final class FamilyThreadCopy {
       'No stories yet. Capture the first one for this family.';
   static const fallbackFamily = 'Family';
   static const densityGroup = 'Density';
-  static const overview = 'Overview';
-  static const browse = 'Browse';
-  static const read = 'Read';
+  static const overview = 'Decades';
+  static const browse = 'Years';
+  static const read = 'Days';
 
   static String threadList(int storyCount) =>
       'Family Thread, ${_stories(storyCount)}';
