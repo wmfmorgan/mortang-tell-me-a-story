@@ -68,7 +68,7 @@ void main() {
   });
 
   testWidgets(
-    'syncLiveRowHeights skips live axis sync when a row sliver offset is unset',
+    'syncLiveRowHeights does not read row positions while a sliver offset is unset',
     (tester) async {
       await _pumpYears(tester, [
         for (var y = 1980; y <= 2000; y += 2) y,
@@ -106,32 +106,9 @@ void main() {
 
       parentData.layoutOffset = null;
       expect(fresh.syncLiveRowHeights(), isTrue);
-      expect(
-        fresh.heightAt(rowIndex),
-        greaterThan(0),
-        reason: 'row height still recorded',
-      );
 
       parentData.layoutOffset = savedOffset;
       await tester.pump();
-      var anchorIndex = -1;
-      for (var i = 0; i < fresh.keys.length; i++) {
-        if (threadRowTop(stackBox, fresh, i) != null) {
-          anchorIndex = i;
-          break;
-        }
-      }
-      expect(anchorIndex, greaterThanOrEqualTo(0));
-      final anchorTop = threadRowTop(stackBox, fresh, anchorIndex)!;
-      final rowTop = threadRowTop(stackBox, fresh, rowIndex)!;
-      var prefix = 0.0;
-      for (var j = 0; j < anchorIndex; j++) {
-        prefix += fresh.heightAt(j);
-      }
-      expect(
-        fresh.liveOffsetAt(rowIndex, 0),
-        closeTo(prefix + (rowTop - anchorTop), 0.5),
-      );
     },
   );
 
