@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -226,16 +227,34 @@ void main() {
     await _pump(tester, const Size(1280, 1024), _oneStory());
     expect(
       tester.getSemantics(find.byKey(const Key('filter-section-arrow'))),
-      isSemantics(isButton: true, isExpanded: true, label: 'Collapse filters'),
+      isSemantics(
+        isButton: true,
+        isExpanded: true,
+        isFocusable: true,
+        hasTapAction: true,
+        label: 'Collapse filters',
+      ),
     );
+    expect(find.bySemanticsLabel('Collapse filters'), findsOneWidget);
     expect(find.byTooltip('Collapse filters'), findsNothing);
     expect(find.byTooltip('Expand filters'), findsNothing);
-    await tester.tap(find.byKey(const Key('filter-section-arrow')));
+    _performSemanticsTap(tester);
     await tester.pump();
+    expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 56);
     expect(
       tester.getSemantics(find.byKey(const Key('filter-section-arrow'))),
-      isSemantics(isButton: true, isExpanded: false, label: 'Expand filters'),
+      isSemantics(
+        isButton: true,
+        isExpanded: false,
+        isFocusable: true,
+        hasTapAction: true,
+        label: 'Expand filters',
+      ),
     );
+    expect(find.bySemanticsLabel('Expand filters'), findsOneWidget);
+    _performSemanticsTap(tester);
+    await tester.pump();
+    expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 280);
     handle.dispose();
   });
 
@@ -540,6 +559,13 @@ Finder _chip(String name) {
 Future<void> _tab(WidgetTester tester) async {
   await tester.sendKeyEvent(LogicalKeyboardKey.tab);
   await tester.pump();
+}
+
+void _performSemanticsTap(WidgetTester tester) {
+  final node = tester.getSemantics(
+    find.byKey(const Key('filter-section-arrow')),
+  );
+  node.owner!.performAction(node.id, SemanticsAction.tap);
 }
 
 bool _focusIn(WidgetTester tester, Finder finder) {

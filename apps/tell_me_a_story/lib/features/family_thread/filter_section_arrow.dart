@@ -39,11 +39,8 @@ class _FilterSectionArrowState extends State<FilterSectionArrow> {
     final label = widget.expanded
         ? FamilyThreadCopy.collapseFilters
         : FamilyThreadCopy.expandFilters;
-    return Semantics(
-      button: true,
-      expanded: widget.expanded,
-      label: label,
-      child: ExcludeSemantics(child: _face(label)),
+    return MergeSemantics(
+      child: Semantics(expanded: widget.expanded, child: _face(label)),
     );
   }
 

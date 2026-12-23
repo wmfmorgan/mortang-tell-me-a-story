@@ -18,7 +18,6 @@ class FilterPanel extends StatefulWidget {
     this.countLabel,
     this.onClose,
     this.onToggleSection,
-    this.sectionExpanded = true,
     this.sectionFocusNode,
   });
 
@@ -30,7 +29,6 @@ class FilterPanel extends StatefulWidget {
   final String? countLabel;
   final VoidCallback? onClose;
   final VoidCallback? onToggleSection;
-  final bool sectionExpanded;
   final FocusNode? sectionFocusNode;
 
   @override
@@ -68,7 +66,6 @@ class _FilterPanelState extends State<FilterPanel> {
           countLabel: widget.countLabel,
           onClose: widget.onClose,
           onToggleSection: widget.onToggleSection,
-          sectionExpanded: widget.sectionExpanded,
           sectionFocusNode: widget.sectionFocusNode,
         ),
         Expanded(child: _sections()),
@@ -153,14 +150,12 @@ class _FilterHeader extends StatelessWidget {
     required this.countLabel,
     required this.onClose,
     required this.onToggleSection,
-    required this.sectionExpanded,
     required this.sectionFocusNode,
   });
 
   final String? countLabel;
   final VoidCallback? onClose;
   final VoidCallback? onToggleSection;
-  final bool sectionExpanded;
   final FocusNode? sectionFocusNode;
 
   @override
@@ -186,7 +181,7 @@ class _FilterHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FilterSectionArrow(
-            expanded: sectionExpanded,
+            expanded: true,
             focusNode: sectionFocusNode!,
             onPressed: onToggleSection!,
           ),

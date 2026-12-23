@@ -699,7 +699,6 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       placeLabels: _placeLabels(_stories),
       countLabel: _matchCount(),
       onToggleSection: _toggleSection,
-      sectionExpanded: true,
       sectionFocusNode: _sectionArrowFocus,
       onChanged: _setFilter,
     );
