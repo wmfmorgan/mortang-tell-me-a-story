@@ -66,11 +66,13 @@ class ThreadBeatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!filter.matchesBeat(beat)) {
-      return _HollowBeat(
-        beat: beat,
-        focusStoryId: focusStoryId,
-        filter: filter,
-        bandOnLeft: bandOnLeft,
+      return _overviewPad(
+        _HollowBeat(
+          beat: beat,
+          focusStoryId: focusStoryId,
+          filter: filter,
+          bandOnLeft: bandOnLeft,
+        ),
       );
     }
     final paint = highlightDistance ?? distance;
@@ -113,10 +115,18 @@ class ThreadBeatTile extends StatelessWidget {
         child: child,
       );
     }
-    if (!_readFocus) return child;
+    if (!_readFocus) return _overviewPad(child);
     final topLead = phone ? threadExpandedLead : threadExpandedChipRoom;
     return Padding(
       padding: EdgeInsets.only(top: topLead, bottom: threadExpandedLead),
+      child: child,
+    );
+  }
+
+  Widget _overviewPad(Widget child) {
+    if (beat is! DecadeBeat) return child;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: child,
     );
   }

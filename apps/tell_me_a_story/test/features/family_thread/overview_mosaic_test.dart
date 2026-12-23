@@ -469,7 +469,7 @@ void main() {
         filter: const ThreadFilter(personIds: {'ada'}),
       );
       expect(tester.getSize(_tileWithDecade('1980s')).height, 76);
-      _expectOverviewPad(tester, '1980s');
+      _expectHollowOverviewPad(tester, '1980s');
     }
   });
 
@@ -709,6 +709,17 @@ Finder _focusedTile() {
 void _expectOverviewPad(WidgetTester tester, String decade) {
   final tile = tester.getRect(_tileWithDecade(decade));
   final content = _overviewContent(tester, _tileWithDecade(decade));
+  expect(content.top - tile.top, 16);
+  expect(tile.bottom - content.bottom, 16);
+}
+
+void _expectHollowOverviewPad(WidgetTester tester, String decade) {
+  final tileFinder = _tileWithDecade(decade);
+  final tile = tester.getRect(tileFinder);
+  final content = tester.getRect(
+    find.descendant(of: tileFinder, matching: find.byType(ConstrainedBox)),
+  );
+  expect(content.height, 44);
   expect(content.top - tile.top, 16);
   expect(tile.bottom - content.bottom, 16);
 }
