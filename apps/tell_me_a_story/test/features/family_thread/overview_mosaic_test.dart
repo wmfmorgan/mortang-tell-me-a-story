@@ -193,7 +193,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('browse-decade')));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Showing Browse'), findsOneWidget);
+      expect(find.bySemanticsLabel('Showing Years'), findsOneWidget);
       expect(find.text('Newest'), findsOneWidget);
     },
   );

@@ -97,35 +97,35 @@ void main() {
   ) async {
     await _pump(tester);
     await _key(tester, LogicalKeyboardKey.minus);
-    expect(find.bySemanticsLabel('Showing Overview'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Decades'), findsOneWidget);
 
     final before = _threadOffset(tester);
     await _ctrlWheel(tester, _threadAt(tester), const Offset(0, -400));
 
     expect(_threadOffset(tester), before);
     await tester.pump();
-    expect(find.bySemanticsLabel('Showing Browse'), findsOneWidget);
-    expect(find.bySemanticsLabel('Showing Read'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Years'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Days'), findsNothing);
   });
 
   testWidgets('second step blocked inside 300ms cooldown', (tester) async {
     await _pump(tester);
     await _ctrlWheel(tester, _threadAt(tester), const Offset(0, -80));
     await tester.pump();
-    expect(find.bySemanticsLabel('Showing Read'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Days'), findsOneWidget);
 
     _elapse(const Duration(milliseconds: 200));
     final held = _threadOffset(tester);
     await _ctrlWheel(tester, _threadAt(tester), const Offset(0, 80));
     expect(_threadOffset(tester), held);
     await tester.pump();
-    expect(find.bySemanticsLabel('Showing Read'), findsOneWidget);
-    expect(find.bySemanticsLabel('Showing Browse'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Days'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Years'), findsNothing);
 
     _elapse(const Duration(milliseconds: 200));
     await _ctrlWheel(tester, _threadAt(tester), const Offset(0, 80));
     await tester.pump();
-    expect(find.bySemanticsLabel('Showing Browse'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Years'), findsOneWidget);
   });
 
   testWidgets('ctrl wheel outside thread is not claimed', (tester) async {
@@ -137,8 +137,8 @@ void main() {
     await _ctrlWheel(tester, tester.getCenter(outside), const Offset(0, 80));
 
     expect(_offsetOf(tester, outside), greaterThan(before));
-    expect(find.bySemanticsLabel('Showing Read'), findsNothing);
-    expect(find.bySemanticsLabel('Showing Overview'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Days'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Decades'), findsNothing);
   });
 
   testWidgets('pinch in coarser, pinch out finer, one step per gesture', (
@@ -146,23 +146,23 @@ void main() {
   ) async {
     await _pump(tester);
     await _key(tester, LogicalKeyboardKey.equal);
-    expect(find.bySemanticsLabel('Showing Read'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Days'), findsOneWidget);
 
     await _pinch(tester, 0.5);
     await _pinch(tester, 0.5);
     await tester.pump();
-    expect(find.bySemanticsLabel('Showing Browse'), findsOneWidget);
-    expect(find.bySemanticsLabel('Showing Overview'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Years'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Decades'), findsNothing);
 
     await _key(tester, LogicalKeyboardKey.minus);
-    expect(find.bySemanticsLabel('Showing Overview'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Decades'), findsOneWidget);
     _elapse(const Duration(milliseconds: 400));
 
     await _pinch(tester, 2);
     await _pinch(tester, 2);
     await tester.pump();
-    expect(find.bySemanticsLabel('Showing Browse'), findsOneWidget);
-    expect(find.bySemanticsLabel('Showing Read'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Years'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Days'), findsNothing);
   });
 
   testWidgets('card tap lands after a density change', (tester) async {
@@ -184,12 +184,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await _key(tester, LogicalKeyboardKey.equal);
-    expect(find.bySemanticsLabel('Showing Read'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Days'), findsOneWidget);
 
     await _pinch(tester, 0.5);
     await _pinch(tester, 0.5);
     await tester.pump();
-    expect(find.bySemanticsLabel('Showing Browse'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Years'), findsOneWidget);
 
     await tester.tap(find.text('Newest'));
     await tester.pumpAndSettle();

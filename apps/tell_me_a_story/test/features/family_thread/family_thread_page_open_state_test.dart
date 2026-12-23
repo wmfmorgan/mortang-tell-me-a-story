@@ -176,7 +176,7 @@ void main() {
     expect(store.writes.single.state.storyId, 'older');
     expect(store.writes.single.state.density, FamilyThreadDensity.browse);
 
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
     expect(store.writes.last.state.density, FamilyThreadDensity.read);
     expect(store.writes.last.state.storyId, 'older');

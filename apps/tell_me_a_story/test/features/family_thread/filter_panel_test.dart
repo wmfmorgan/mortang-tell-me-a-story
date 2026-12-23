@@ -26,7 +26,13 @@ void main() {
     expect(find.text('Search titles, stories and people'), findsOneWidget);
     expect(find.text('People'), findsOneWidget);
     expect(find.text('Places'), findsOneWidget);
-    expect(find.text('Years'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('filter-panel')),
+        matching: find.text('Years'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Clear filters'), findsOneWidget);
     expect(tester.getSize(find.byKey(const Key('filter-panel'))).width, 280);
 

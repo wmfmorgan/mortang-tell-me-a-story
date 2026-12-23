@@ -47,7 +47,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_host(ThreadStories([...apiRows])));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.text('Decades'));
     await tester.pumpAndSettle();
 
     expectBeatAbove(tester, '1960s', '1980s');
@@ -63,7 +63,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_host(ThreadStories([...apiRows])));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
 
     expectOnFocusLine(tester, 'Newest');

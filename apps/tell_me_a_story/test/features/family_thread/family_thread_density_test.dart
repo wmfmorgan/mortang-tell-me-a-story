@@ -30,21 +30,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel('Density'), findsOneWidget);
-      expect(find.text('Overview'), findsOneWidget);
-      expect(find.text('Browse'), findsOneWidget);
-      expect(find.text('Read'), findsOneWidget);
+      expect(find.text('Decades'), findsOneWidget);
+      expect(find.text('Years'), findsOneWidget);
+      expect(find.text('Days'), findsOneWidget);
 
-      await tester.tap(find.text('Overview'));
+      await tester.tap(find.text('Decades'));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Showing Overview'), findsOneWidget);
+      expect(find.bySemanticsLabel('Showing Decades'), findsOneWidget);
 
-      await tester.tap(find.text('Read'));
+      await tester.tap(find.text('Days'));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Showing Read'), findsOneWidget);
+      expect(find.bySemanticsLabel('Showing Days'), findsOneWidget);
 
-      await tester.tap(find.text('Browse'));
+      await tester.tap(find.text('Years'));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Showing Browse'), findsOneWidget);
+      expect(find.bySemanticsLabel('Showing Years'), findsOneWidget);
     },
   );
 
@@ -63,11 +63,11 @@ void main() {
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Newest');
 
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.text('Decades'));
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, '2000s');
 
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Newest');
   });
@@ -83,7 +83,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pump();
 
     expectOnFocusLine(tester, 'Newest');
@@ -108,19 +108,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Newest');
 
-    await tester.tap(find.text('Browse'));
+    await tester.tap(find.text('Years'));
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Newest');
 
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.text('Decades'));
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, '2000s');
 
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Newest');
   });
@@ -142,7 +142,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.text('Old'), findsWidgets);
 
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
     expectOnFocusLine(tester, 'Old');
   });
@@ -166,16 +166,16 @@ void main() {
     expect(find.textContaining('carried'), findsWidgets);
   });
 
-  testWidgets('announces Showing Overview', (tester) async {
+  testWidgets('announces Showing Decades', (tester) async {
     await tester.pumpWidget(
       _host(ThreadStories([threadStory('a', 2004, 'Kept')])),
     );
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Showing Overview'), findsNothing);
-    await tester.tap(find.text('Overview'));
+    expect(find.bySemanticsLabel('Showing Decades'), findsNothing);
+    await tester.tap(find.text('Decades'));
     await tester.pump();
-    expect(find.bySemanticsLabel('Showing Overview'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Decades'), findsOneWidget);
   });
 
   testWidgets('reduced motion swaps instantly', (tester) async {
@@ -184,7 +184,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.text('Decades'));
     await tester.pump();
 
     final decade = find.descendant(
@@ -204,7 +204,7 @@ void main() {
         _host(ThreadStories([threadStory('a', 2004, 'Kept')])),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Overview'));
+      await tester.tap(find.text('Decades'));
       await tester.pumpAndSettle();
 
       expect(find.text('Ada · stories carried down the years'), findsOneWidget);
@@ -217,14 +217,14 @@ void main() {
     final stories = ThreadStories(const [], pending: pending.future);
     await tester.pumpWidget(_host(stories));
 
-    expect(find.text('Overview'), findsOneWidget);
-    await tester.tap(find.text('Overview'));
+    expect(find.text('Decades'), findsOneWidget);
+    await tester.tap(find.text('Decades'));
     await tester.pump();
 
     pending.complete([threadStory('a', 2004, 'Kept')]);
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Showing Overview'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Decades'), findsNothing);
     expect(find.text('Kept'), findsOneWidget);
     expect(find.textContaining('carried down the years'), findsNothing);
   });
