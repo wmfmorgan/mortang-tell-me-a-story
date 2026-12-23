@@ -1,9 +1,9 @@
 # Family Thread (timeline rebuild): UX
 
-**Status: LOCKED rev 1.7 (2026-12-21).** Rev 1.7 is a delta: it records Bill-approved free-scroll (SAD Rev 1.13). Scrolling no longer snaps on release. A paint-only highlight tracks the nearest matching beat, rest-persist and the polite announcement fire 150ms after scroll rests, and the dial chip previews that highlight over 200ms. Intentional jumps are unchanged. Slice B adds in-place tap expand. Previous lock: rev 1.6. **Rev 1.6** is a delta: it records Mugatu's UX rulings of 2026-12-12 at 5:05 PM CT for the B1 curved band (architecture by Gilfoyle at `b8673f9`): how the wave is painted, the nominal row pitches, tall-row stretch and dash spacing, the mode thresholds by density, and the phone spine centre. Nothing else changes. Previous lock: rev 1.5. **Rev 1.5** was a delta: it syncs the expanded Read card rules to Bill's no-height-cap ruling (2026-12-12, 8:00 AM CT, relayed by Erlich; shipped in PR #307, merged 2026-12-12 at 9:32 AM CT at `1c28fc9`), records Mugatu's photo-fan rulings for §7.1, and applies the CQ-277-01/02 doc nits. Nothing else changes. Previous lock: rev 1.4. **Rev 1.4:** Bill approved it as written, including Mugatu's picks on Q3 to Q8, on 2026-11-25 at 5:29 PM CT (relayed by Erlich). The lock before that was rev 1.3 (2026-11-25, 4:57 PM CT). Rev 1.4 is a full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan (relayed by Erlich): the shipped page is to match R1–R8. [§6.1](#61-dial-scrubber-rev-11) (the dial scrubber) is unchanged from rev 1.3 except for cross-links. The copy strings it adds (FT-38 to FT-40) go to Jared for his stamp. History: rev 1.0 was approved by Bill as written on 2026-11-22 at 6:33 AM CT. Rev 1.1 to 1.3 are lane 2 deltas to the time scrubber only, from Bill's 4:50 PM CT ask via Erlich: "the scrubber should look like this, and it should move smoothly like a dial." Written by Mugatu (UXD) from the approved milestone scope rev 4, Bill's density decisions (6:14 PM CT), mockups R1–R8 and the draft PR #249 learnings. The doc then goes to Gilfoyle (SAD) and Big Head (impl spec).
+**Status: rev 1.8, approved by Bill 2026-12-23 7:51 AM CT via Erlich; strings stamped by Jared ([Decisions log, 2026-12-23](https://app.notion.com/p/3e0c4bcef238818d8f00c50e88a46166)).** Rev 1.8 is a delta with three changes Bill approved. (1) On desktop (≥900pt) the toolbar **Filters** pill goes, and the filter section gets a collapse arrow at its top left. It starts open, and when collapsed a 56pt strip with the same arrow stays ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)). Under 900pt the Filters pill and the drawer stay as they are. (2) Decades view (Overview) rows get 16pt above and below, so neighbouring decades are 32pt apart at every width, and the Overview row heights are corrected to what the code draws ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). (3) The density pill labels change from Overview / Browse / Read to **Decades / Years / Days** ([§3](#3-density-model), [§19](#19-copy-strings)). View behaviour doesn't change. Stitch: R1–R6 and R8 are replaced by rev 1.8 screens, R7 is unchanged, and R9 (desktop, filter section collapsed, filters active) is new ([Stitch screens](#stitch-screens)). Nothing else changes. Previous lock: rev 1.7. **Rev 1.7 (LOCKED 2026-12-21):** Rev 1.7 is a delta: it records Bill-approved free-scroll (SAD Rev 1.13). Scrolling no longer snaps on release. A paint-only highlight tracks the nearest matching beat, rest-persist and the polite announcement fire 150ms after scroll rests, and the dial chip previews that highlight over 200ms. Intentional jumps are unchanged. Slice B adds in-place tap expand. Previous lock: rev 1.6. **Rev 1.6** is a delta: it records Mugatu's UX rulings of 2026-12-12 at 5:05 PM CT for the B1 curved band (architecture by Gilfoyle at `b8673f9`): how the wave is painted, the nominal row pitches, tall-row stretch and dash spacing, the mode thresholds by density, and the phone spine centre. Nothing else changes. Previous lock: rev 1.5. **Rev 1.5** was a delta: it syncs the expanded Read card rules to Bill's no-height-cap ruling (2026-12-12, 8:00 AM CT, relayed by Erlich; shipped in PR #307, merged 2026-12-12 at 9:32 AM CT at `1c28fc9`), records Mugatu's photo-fan rulings for §7.1, and applies the CQ-277-01/02 doc nits. Nothing else changes. Previous lock: rev 1.4. **Rev 1.4:** Bill approved it as written, including Mugatu's picks on Q3 to Q8, on 2026-11-25 at 5:29 PM CT (relayed by Erlich). The lock before that was rev 1.3 (2026-11-25, 4:57 PM CT). Rev 1.4 is a full-page Stitch-match revision from Bill's 4:59 PM CT approval of the Stitch-match plan (relayed by Erlich): the shipped page is to match R1–R8. [§6.1](#61-dial-scrubber-rev-11) (the dial scrubber) is unchanged from rev 1.3 except for cross-links. The copy strings it adds (FT-38 to FT-40) go to Jared for his stamp. History: rev 1.0 was approved by Bill as written on 2026-11-22 at 6:33 AM CT. Rev 1.1 to 1.3 are lane 2 deltas to the time scrubber only, from Bill's 4:50 PM CT ask via Erlich: "the scrubber should look like this, and it should move smoothly like a dial." Written by Mugatu (UXD) from the approved milestone scope rev 4, Bill's density decisions (6:14 PM CT), mockups R1–R8 and the draft PR #249 learnings. The doc then goes to Gilfoyle (SAD) and Big Head (impl spec).
 
 - **Scope source:** PRD, section **"Family Thread — milestone scope"**, rev 4, APPROVED 2026-11-21 8:31 PM CT by Bill and stamped by Jared: https://app.notion.com/p/3e0c4bcef238813e843af14d12c9a4b2. It supersedes the "Timeline page concepts — scope note" rev 1.
-- **Stitch:** project `13933817203770823979`, screens R1–R8. See [Stitch screens](#stitch-screens) and [Stitch cleanup](#stitch-cleanup-rev-14). The contact sheet is committed at [`docs/ux/assets/family-thread/R1-R8-contact.jpg`](assets/family-thread/R1-R8-contact.jpg).
+- **Stitch:** project `13933817203770823979`, screens R1–R9 (rev 1.8). See [Stitch screens](#stitch-screens) and [Stitch cleanup](#stitch-cleanup-rev-14). The contact sheet is committed at [`docs/ux/assets/family-thread/R1-R8-contact.jpg`](assets/family-thread/R1-R8-contact.jpg).
 - **Open UI questions:** none. Q3 to Q8 are closed: on 2026-11-25 at 5:29 PM CT Bill approved rev 1.4 as written, which takes option (a) on each ([§20](#20-open-ui-questions)). Q2 is closed: on 2026-11-25 at 4:55 PM CT Bill approved the new token albumMossInk #4A6A2F for the scrubber's matching-decade labels only ([§20](#20-open-ui-questions)). Q1 is closed: on 2026-11-22 at 6:33 AM CT Bill decided the nav and the button stay "Timeline".
 - **This doc overrides the mockups.** R1–R8 are exploration renders and contain known slips plus sample data. Where a mockup and this text differ, follow the text. [§15](#15-mockup-corrections) lists every known slip. Rev 1.4 adopts the R1–R8 look for the band, chips, cards, photos, toolbar, Overview and phone, with measured numbers written here ([§2.1–2.6](#21-toolbar-filters-pill-and-density-pill-rev-14), [§7.1](#71-full-size-photos-rev-14)). Each section has a visual check against its R screen ([§21](#21-visual-acceptance-checks-rev-14)).
 
@@ -19,7 +19,7 @@ Only the linked sources and named sections were read:
 
 - **Name:** the user-facing name is **Family Thread** (Bill, 8:26 PM CT: "Call it Family Thread"). The word "river" must not appear in any UI copy, screen-reader label, page title or web URL.
 - **What it includes:**
-  - One continuous thread screen with a three-stop density control: **Overview / Browse / Read**. It replaces the Decades/Years/Days zoom and the zoom switch.
+  - One continuous thread screen with a three-stop density control: **Decades / Years / Days** (rev 1.8; rev 1.0–1.7 labelled them Overview / Browse / Read). It replaces the old timeline's Decades/Years/Days zoom and the zoom switch.
   - The **thread band** in sageTint.
   - A time scrubber with **Jump to year**.
   - Photo story cards: a 4:3 cover, a fan of three plus "+n", or a quote card.
@@ -56,12 +56,12 @@ No blocking conflicts. Where the two differ, this doc follows the scope:
 | **beat** | one stop along the thread. Overview: one beat per decade. Browse: one per year. Read: one per story. |
 | **focus line** | the vertical centre of the thread area. The beat on it is *focused*. |
 | **focus story** | the story the screen is anchored to. Focus is always a story id, even in Overview and Browse. |
-| **density** | Overview / Browse / Read |
+| **density** | Overview / Browse / Read. Rev 1.8: the density pill labels these stops **Decades / Years / Days** ([§3](#3-density-model)). |
 | **year chip** | rev 1.4: the small year label that sits on the spine at each Browse and Read beat ([§2.3](#23-year-chips-and-beat-nodes-rev-14)) |
 | **row** | rev 1.4: the vertical space one beat takes. Rows have different heights ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). |
 | **alternating / single-side mode** | rev 1.4: the two thread layouts, picked by the thread area's width and the density ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)). Rev 1.6: Overview and Browse alternate at a 720pt thread area or wider; Read alternates only at 944pt or wider. |
 
-"Beat", "focus line", "focus story", "row" and the mode names are internal terms and never appear in the UI.
+"Beat", "focus line", "focus story", "row" and the mode names are internal terms and never appear in the UI. Rev 1.8: **Overview**, **Browse** and **Read** stay as the internal names of the three stops, in this doc and in code (`overview`, `browse`, `read`) and saved state. The visible labels and announcements are **Decades** (Overview), **Years** (Browse) and **Days** (Read). FT-38 "Browse the {decade}s" is a link label, not the stop name.
 
 ## 2. Layout
 
@@ -69,12 +69,12 @@ Stories run **oldest at the top, newest at the bottom**. Within a year they're o
 
 | Width | Filters | Thread | Scrubber |
 |---|---|---|---|
-| **≥900pt** | #248 **sidebar**, 280pt on the left, open by default. The toolbar's **Filters** button toggles it. | Alternating mode (beats alternate left and right of the band) when the thread area is 720pt or wider in Overview and Browse, or 944pt or wider in Read; otherwise single-side mode (rev 1.4, [§2.2](#22-thread-band-wave-and-solid-spine-rev-14); rev 1.6) | **Right-edge column**, 56pt wide |
+| **≥900pt** | #248 **sidebar**, 280pt on the left, open on load. Rev 1.8: a collapse arrow at the top left of the sidebar collapses it to a 56pt strip, and the arrow on the strip opens it again. There is no toolbar Filters pill at this width ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)). | Alternating mode (beats alternate left and right of the band) when the thread area is 720pt or wider in Overview and Browse, or 944pt or wider in Read; otherwise single-side mode (rev 1.4, [§2.2](#22-thread-band-wave-and-solid-spine-rev-14); rev 1.6) | **Right-edge column**, 56pt wide |
 | **600–899pt** | #248 **drawer** (bottom sheet) | The same rule: 720pt in Overview and Browse, 944pt in Read (rev 1.6). The thread area here is at most 843pt, so Read is always single-side. | Right-edge column |
 | **<600pt (phone)** | Drawer | Single-side mode: band 32pt from the left edge, content to the right | **Bottom strip**, 56pt tall, above the safe area |
 
 - **Header:** the existing app header (#130), unchanged.
-- **Toolbar:** a row under the header with the **Filters** pill, the **density** pill and the **"n of N" count**. Rev 1.4 moves the pills together and defines their look in [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14): on ≥600pt the count is on the left and both pills are on the right; on phone, Filters is on the left and density on the right, and the count sits in the drawer header.
+- **Toolbar:** a row under the header with the **Filters** pill, the **density** pill and the **"n of N" count**. Rev 1.4 moves the pills together and defines their look in [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14): on ≥600pt the count is on the left and both pills are on the right (rev 1.8: on ≥900pt only the density pill is on the right); on phone, Filters is on the left and density on the right, and the count sits in the drawer header.
 - **Active filter pills** appear in a row under the toolbar whenever a filter is on. Each pill has a 44×44 remove ×.
 - **Thread band:** sageTint (#E1E5DD), with a terracotta spine and a small terracotta knot (an 8pt filled dot) at the oldest story ([§18](#18-delight-pass)). No gradient, shadow or glow. Rev 1.4: its wave, width, solid spine and ends are in [§2.2](#22-thread-band-wave-and-solid-spine-rev-14). That replaces rev 1.0's straight 24pt (phone 16pt) bar with radius 12 ends.
 - **Decade landmarks** (Browse and Read only): decade labels at the first beat of each decade, on the side opposite that beat's card. They're decorative and hidden from screen readers, because each beat's label already carries its year. Rev 1.4: Newsreader italic 28pt in albumInkDim, in a 56pt spacer row of their own ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). This replaces rev 1.0's 40pt.
@@ -87,7 +87,7 @@ Adopts the R1, R2 and R5 toolbar. Replaces the rev 1.0 toolbar placement above w
 
 | Width | Row | Left | Right |
 |---|---|---|---|
-| ≥600pt | 64 tall, controls vertically centred, 24 in from the thread area's left and right edges | the **"n of N" count** (FT-14), Source Sans 3 13pt weight 400, albumInkDim. When the ≥900pt sidebar is open, the count moves into the sidebar header under the "Filters" heading (R1, R2) and this slot is empty, so the count is never shown twice. | **Filters pill**, 8 gap, **density pill** |
+| 600–899pt, and ≥900pt (rev 1.8) | 64 tall, controls vertically centred, 24 in from the thread area's left and right edges | the **"n of N" count** (FT-14), Source Sans 3 13pt weight 400, albumInkDim. When the ≥900pt sidebar is open, the count moves into the sidebar header under the "Filters" heading (R1, R2) and this slot is empty, so the count is never shown twice. When the ≥900pt filter section is collapsed (rev 1.8), the count stays in this left slot. | 600–899pt: **Filters pill**, 8 gap, **density pill**. ≥900pt (rev 1.8): **density pill** only, right-aligned in the same place |
 | <600pt (phone) | 56 tall, 16 in from both screen edges | **Filters pill** | **density pill** |
 
 - On phone, if the two pills don't fit on one row with at least 8 between them (narrow screens or large text), the density pill moves to its own row under the Filters pill. It then spans the width minus 16 at each side, and its three segments are equal width.
@@ -108,6 +108,29 @@ Adopts the R1, R2 and R5 toolbar. Replaces the rev 1.0 toolbar placement above w
 
 The look is a segmented pill. The semantics stay exactly as [§13](#13-accessibility): one radio group "Density" (FT-02) with three radios. ←/→ (and ↑/↓) move between stops and select them, the way a radio group does. Tab enters the group on the selected stop and leaves it in one step.
 
+**Density pill labels (rev 1.8):** the three segments read **Decades**, **Years** and **Days** (FT-03 to FT-05), left to right, for Overview, Browse and Read. The pill's look, sizes and semantics don't change. At 390pt and 100% text the three labels fit on one row beside the Filters pill. They are narrower than the old labels: "Decades" is about 50pt wide against about 57pt for "Overview" (Source Sans 3 14pt weight 600), and "Years" and "Days" are narrower than "Browse" and "Read". When the density pill moves to its own row (large text), its segments share the width equally, and a label that doesn't fit scales down inside its segment rather than wrapping or clipping. "Years" is the stop name; the panel's **Years** section (FT-11) and the Jump to year field **Year** (FT-20) keep their own labels. They sit in different places and do different things, so no label changes.
+
+**Desktop filter section: collapse arrow and collapsed strip (rev 1.8, ≥900pt)**
+
+Bill approved this on 2026-12-23 at 7:51 AM CT (via Erlich). It uses Flutter built-ins and the existing open/closed state (`_panelOpen`).
+
+| Part | Spec |
+|---|---|
+| Toolbar | No **Filters** pill at ≥900pt. The toolbar keeps its 64pt height and its 24pt right inset, and the **density pill** stays right-aligned where it is today. Under 900pt the Filters pill and the drawer stay exactly as they are. |
+| Start | The filter section is **open on load**. Its open/collapsed state is not saved ([§9](#9-open-state-a5)). |
+| Open header | The arrow comes first, at the top left. To its right, the **Filters** title (FT-09) with "{n} of {N} stories" (FT-14) beneath it, the two vertically centred as a block on the arrow. Gap from the arrow's 44pt box to the title: **8**. The header keeps its 12pt top and 8pt bottom padding, so at 100% text the header is **64** tall (12 + 44 + 8) and Search starts 64 below the top of the section (today 63). Everything below the header keeps its present padding (16 at the sides). The title and count keep their present styles. |
+| Arrow | A standard Flutter `IconButton`, **44×44** target, **24pt** glyph, **albumInk**. `Icons.chevron_left` when the section is open, `Icons.chevron_right` when it is collapsed. Its left edge is **6pt** from the section's left edge in both states ((56 − 44) ÷ 2 = 6). Its top is **12pt** below the top of the section in both states, so it doesn't move when toggled. The 2px focus ring with its 2px offset reaches 4pt outside the button, from 2 to 54pt across the section, so it fits inside the 56pt strip and the 6pt inset. |
+| Collapsed strip | **56pt** wide, full height of the section, same background (**albumParchment**) and right-hand divider (1px **albumPillBorder**) as the sidebar. It holds only the arrow. No badge or count on the strip. |
+| Collapsed, filters active | Today's behaviour stays: the active-filter chips and **Clear filters** sit in their row under the toolbar, and the "{n} of {N} stories" count sits in the toolbar's left slot, 24pt in from the thread area's left edge and vertically centred in the 64pt toolbar (R9). The thread area starts after the 56pt strip. |
+| Collapsed, no filters active | Today's behaviour: the toolbar's left slot shows "{N} of {N} stories", and there is no chips row. |
+| Toggle | The section appears or disappears at once, as the sidebar does today when the Filters pill is pressed. There is no animation, so reduced motion changes nothing. |
+| Semantics | A button with an expanded or collapsed state. Screen-reader label: "Collapse filters" (FT-41) while open, "Expand filters" (FT-42) while collapsed, set as the icon's semantic label. No tooltip. |
+| Focus after toggle | Keyboard focus stays on the arrow after it is pressed, in both directions. |
+| 200% text | The title and count grow, and the header grows with them (12 + text block + 8). The arrow stays 6 from the left and 12 from the top, so at 200% it sits level with the top of the title rather than centred on the block. The title and count stay to the arrow's right and don't overlap it. Nothing is clipped. |
+| Thread area | With the section collapsed the thread area is the window minus 56 (strip) minus 56 (scrubber). With it open it is the window minus 280 minus 56. The layout-mode ranges that follow from this are in [§2.2](#22-thread-band-wave-and-solid-spine-rev-14). |
+
+**Visual check (§2.1, rev 1.8):** build at 1280, sidebar open, next to **R1**: no Filters pill in the toolbar, density pill right-aligned, chevron_left at the top left of the sidebar with "Filters" and the count to its right. Build at 1280 with filters active and the section collapsed, next to **R9**: a 56pt strip with only chevron_right, the count at the left of the toolbar, and the chips and Clear filters under the toolbar.
+
 **Filters pill**
 
 | Part | Spec |
@@ -117,17 +140,17 @@ The look is a segmented pill. The semantics stay exactly as [§13](#13-accessibi
 | Active (k ≥ 1 filters) | label becomes "Filters · {k}" (FT-08). Fill **sageTint**, 1px **albumSage** border (non-text, ≈3.4:1 against parchment), label and icon **albumInk** (12.0:1). The same sageTint "selected" meaning as the filter chips in [§8](#8-filters-190-rules-248-panel). |
 | Hover / pressed (web) | fill **albumPaleRose** when inactive. When active it stays sageTint. |
 | Keyboard focus | 2px albumTerracotta ring with 2px offset, stadium shape |
-| Sidebar or drawer open | no extra visual. The open panel is the visible state. Screen readers hear the expanded state ([§13](#13-accessibility)). |
+| Drawer open | no extra visual. The open panel is the visible state. Screen readers hear the expanded state ([§13](#13-accessibility)). |
 
-**Visual check (§2.1):** build at 1280×1024, Overview, sidebar open, next to **R1**; build at 390×844, Browse, next to **R5**. Must match: both pills stadium and 44 tall; Filters pill shows the tune icon left of the label; selected segment is a terracotta stadium with white label inside a cream container; no radio circles anywhere; on 1280 the pills sit together at the right; on 390 Filters is left and density right. Tokens: albumPillFill, albumPillBorder, albumTerracotta, albumWhite, albumInk. A second build screenshot with two filters on must show "Filters · 2" on a sageTint pill.
+**Visual check (§2.1):** build at 1280×1024, Overview, sidebar open, next to **R1**; build at 390×844, Browse, next to **R5**. Must match: the pills stadium and 44 tall; Filters pill shows the tune icon left of the label; selected segment is a terracotta stadium with white label inside a cream container; no radio circles anywhere; on 1280 the density pill sits alone at the right and reads "Decades | Years | Days" (rev 1.8); on 390 Filters is left and density right, reading "Decades | Years | Days". Tokens: albumPillFill, albumPillBorder, albumTerracotta, albumWhite, albumInk. A second build screenshot at 390, or between 600 and 899pt, with two filters on must show "Filters · 2" on a sageTint pill.
 
 ### 2.2 Thread band: wave and solid spine (rev 1.4)
 
 Adopts the wavy band and solid terracotta spine from R1, R2 and R6. Replaces the rev 1.0 straight bar. The spine is a continuous **2**pt **albumTerracotta** stroke with round caps along the band's centre line in Overview, Browse, and Read (Bill 2026-12).
 
 **Two layout modes** (also used by [§2.4](#24-rows-cards-and-variable-heights-rev-14)):
-- **Alternating mode:** in **Overview and Browse**, the thread area (the space between the sidebar or screen edge and the scrubber column) is **720pt or wider**. In **Read**, the thread area is **944pt or wider** (rev 1.6, matching the expanded card in [§2.4](#24-rows-cards-and-variable-heights-rev-14)). The band's centre line runs down the middle of the thread area and beats alternate sides.
-- **Single-side mode:** in **Overview and Browse**, the thread area is **narrower than 720pt**. That's every phone, and on wider screens it's 600–775pt windows, or 900–1055pt windows with the sidebar open ([Q6](#20-open-ui-questions)). In **Read**, the thread area is **narrower than 944pt** (rev 1.6): every phone, every 600–899pt window, 900–999pt windows with the sidebar closed, and 900–1279pt windows with the sidebar open. The band is then 32pt from the left edge, and the expanded card and the compact cards take the full column ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). The band's centre line runs 32pt from the thread area's left edge and all content sits to its right. **The band always uses the same mode as the rows.**
+- **Alternating mode:** in **Overview and Browse**, the thread area (the space between the filter section, the collapsed strip or the screen edge, and the scrubber column) is **720pt or wider**. In **Read**, the thread area is **944pt or wider** (rev 1.6, matching the expanded card in [§2.4](#24-rows-cards-and-variable-heights-rev-14)). The band's centre line runs down the middle of the thread area and beats alternate sides.
+- **Single-side mode:** in **Overview and Browse**, the thread area is **narrower than 720pt**. That's every phone, and on wider screens it's 600–775pt windows, or 900–1055pt windows with the sidebar open ([Q6](#20-open-ui-questions)). In **Read**, the thread area is **narrower than 944pt** (rev 1.6): every phone, every 600–899pt window, 900–1055pt windows with the filter section collapsed to its 56pt strip (rev 1.8), and 900–1279pt windows with the sidebar open. The band is then 32pt from the left edge, and the expanded card and the compact cards take the full column ([§2.4](#24-rows-cards-and-variable-heights-rev-14)). The band's centre line runs 32pt from the thread area's left edge and all content sits to its right. **The band always uses the same mode as the rows.**
 
 | Part | Alternating mode | Single-side mode |
 |---|---|---|
@@ -186,10 +209,13 @@ Adopts the Stitch card sizes from R2, R3, R5 and R6. **Rows no longer share one 
 
 **Row anatomy and sizes**
 
+**Overview spacing (rev 1.8):** every Overview row, hollow (non-matching) decade rows included, has **16pt** padding above and below its content. Two neighbouring decades are therefore **32pt** apart at every width, and the first and last rows keep a 16pt outer edge. Use `Padding` with `EdgeInsets.symmetric(vertical: 16)`. Before rev 1.8 the Overview rows had no vertical padding, and the 104 and 148 heights this table gave were never applied. The content heights in the table below are what the code draws at 100% text: an unfocused row is as tall as its mosaic; a focused row is as tall as its label block (decade label, count line and the 44pt "Browse the {decade}s" link with its 2pt ring padding, [§2.5](#25-overview-mosaic-rev-14)), which is taller than its mosaic. Rows grow with text size. The decade node sits at the row's centre, which is still the centre of its content, so spine dots, focus alignment and decade jumps don't change. The wave's nominal Overview pitch stays 104 ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)); taller rows stretch their slice, which is already accepted. The caption keeps its own 30pt top padding below the last row's 16pt.
+
 | Density | Row | Width | Height (at 100% text) | Content |
 |---|---|---|---|---|
-| Overview | unfocused decade | mosaic **96** (single-side: **80**) | **104** | mosaic + label block ([§2.5](#25-overview-mosaic-rev-14)) |
-| Overview | focused decade | mosaic **112** (single-side: **96**) | **148** | mosaic, stitch ring, label block with the Browse link |
+| Overview | unfocused decade | mosaic **96** (single-side: **80**) | content **96** (single-side: **80**) + 16 above and below = **128** (single-side: **112**) (rev 1.8) | mosaic + label block ([§2.5](#25-overview-mosaic-rev-14)) |
+| Overview | focused decade | mosaic **112** (single-side: **96**) | content **126** (single-side: **121**) + 16 above and below = **158** (single-side: **153**) (rev 1.8) | mosaic, stitch ring, label block with the Browse link |
+| Overview | non-matching decade | hollow dot + decade label | content **44** + 16 above and below = **76** at every width (rev 1.8) | the rev 1.0 hollow 12pt dot and the decade label in albumInkDim ([§8](#8-filters-190-rules-248-panel)) |
 | Browse | unfocused year | medallion 64 + 12 gap + title block, up to the side column | **88** with a one-line title, **96** with two lines; never less than 88 | 64 year medallion ([§7d](#7-photo-cards-and-medallions)) next to the band; title Newsreader 18pt weight 400 albumInk, up to 2 lines; meta line Source Sans 3 12pt albumInkDim, "{place} · {people}", 1 line with ellipsis. Text sits on the side away from the band and aligns toward the medallion. |
 | Browse | non-matching year | hollow dot + title | **44** | the rev 1.0 hollow 12pt dot and the title in albumInkDim ([§8](#8-filters-190-rules-248-panel)) |
 | Browse | focused year: **story card** | side column, clamped to **280–360** (single-side: the full column) | card height + 16 above and below. A 360 card with one chip row is about 460 tall. | see "Browse story card" below |
@@ -249,8 +275,9 @@ Adopts R1. Tiles follow [§7d](#7-photo-cards-and-medallions), unchanged.
 
 - Under filters a partly matching decade builds its mosaic from matching stories and keeps the FT-23 filtered label. A decade with no matches is a hollow dot and its label, as in [§8](#8-filters-190-rules-248-panel).
 - The Browse link is the focused beat's action in the tab order, in the slot that Open story takes in Browse and Read ([§13](#13-accessibility)).
+- Rev 1.8: each Overview row has 16pt padding above and below its content, so neighbouring decades are 32pt apart ([§2.4](#24-rows-cards-and-variable-heights-rev-14)).
 
-**Visual check (§2.5):** build at 1280, Overview, next to **R1**. Must match: mosaics alternate sides of the wave; the focused decade's mosaic is visibly larger with a ring around it and a bold decade label, its count, and a terracotta "Browse the 1990s →"; other decades show a large decade label and a dim count; nodes sit on the spine; the caption is centred at the bottom. Mosaic about 96 across (focused about 112). There's no Stitch screen for phone Overview, so check phone Overview at 390 against this table and the R1 shapes.
+**Visual check (§2.5):** build at 1280, Overview, next to **R1**. Rev 1.8: neighbouring decades are 32pt apart, measured from the bottom of one decade's content to the top of the next. Must match: mosaics alternate sides of the wave; the focused decade's mosaic is visibly larger with a ring around it and a bold decade label, its count, and a terracotta "Browse the 1990s →"; other decades show a large decade label and a dim count; nodes sit on the spine; the caption is centred at the bottom. Mosaic about 96 across (focused about 112). There's no Stitch screen for phone Overview, so check phone Overview at 390 against this table and the R1 shapes.
 
 ### 2.6 Phone layout (rev 1.4)
 
@@ -270,20 +297,21 @@ The scope sets three fixed stops with nothing in between. The page is one screen
 
 | Stop | One beat is | Beat visual | Focused beat |
 |---|---|---|---|
-| **Overview** | a decade (only decades that have stories) | **decade mosaic**, 96pt (rev 1.4; 80pt single-side). Label: "1970s · 6 stories" | 112pt mosaic (96pt single-side) with the stitch ring, a bold label and "Browse the {decade}s →" ([§2.5](#25-overview-mosaic-rev-14)) |
-| **Browse** (default) | a year (only years that have stories) | 64pt **year medallion** with the title; the year is on its chip ([§2.3](#23-year-chips-and-beat-nodes-rev-14)) | Opens an upright **story card** in its row, at Stitch size ([§2.4](#24-rows-cards-and-variable-heights-rev-14)): 4:3 photo, title, date line, place and people chips, **Open story**, and "{k} more in {year}" when the year has more stories |
-| **Read** | a story | compact card: 2:1 photo strip, date line, title, chips (rev 1.4, [§2.4](#24-rows-cards-and-variable-heights-rev-14)) | **Expanded card**, up to 560pt wide and centred over the band on wide screens: full-size photo area per [§7.1](#71-full-size-photos-rev-14), date line, title, first 3 lines of the story, chips, **Open story** |
+| **Overview**, labelled **Decades** (rev 1.8) | a decade (only decades that have stories) | **decade mosaic**, 96pt (rev 1.4; 80pt single-side). Label: "1970s · 6 stories" | 112pt mosaic (96pt single-side) with the stitch ring, a bold label and "Browse the {decade}s →" ([§2.5](#25-overview-mosaic-rev-14)) |
+| **Browse** (default), labelled **Years** (rev 1.8) | a year (only years that have stories) | 64pt **year medallion** with the title; the year is on its chip ([§2.3](#23-year-chips-and-beat-nodes-rev-14)) | Opens an upright **story card** in its row, at Stitch size ([§2.4](#24-rows-cards-and-variable-heights-rev-14)): 4:3 photo, title, date line, place and people chips, **Open story**, and "{k} more in {year}" when the year has more stories |
+| **Read**, labelled **Days** (rev 1.8) | a story | compact card: 2:1 photo strip, date line, title, chips (rev 1.4, [§2.4](#24-rows-cards-and-variable-heights-rev-14)) | **Expanded card**, up to 560pt wide and centred over the band on wide screens: full-size photo area per [§7.1](#71-full-size-photos-rev-14), date line, title, first 3 lines of the story, chips, **Open story** |
 
 - **Anchoring rule:** the focus story stays on the focus line through every density change.
   - Read → Browse shows the focus story's year. Browse → Overview shows its decade.
   - Going back down returns to *the same story*. For example, focus the 1996 story, switch to Overview, and the 1990s cluster is centred. Switch back to Read and the 1996 story is centred.
 - **When you move focus at a coarser stop**, for example by scrolling to the 1970s in Overview, the focus story becomes that beat's **representative**: the oldest story in that decade or year, so reading starts at the beginning. One exception: if the previous focus story is inside that beat, it stays the focus story.
 - **Browse card content:** if the focus story is in the focused year, the card shows it. Otherwise it shows the year's oldest story.
-- **Days:** day precision appears only on the date line, at whatever precision the author entered (existing `storyDateLabel` behaviour). There is no Days stop.
+- **Days (rev 1.8):** the **Days** stop is Read. It shows **one entry per story**, not one per day. Day precision appears only on the date line, at whatever precision the author entered (existing `storyDateLabel` behaviour).
+- **Labels (rev 1.8):** the pill reads Decades / Years / Days. What each stop shows, and how anchoring and drill-down work, is unchanged. Overview, Browse and Read remain the internal names ([§1](#1-terms)).
 - **Rebuild, not morph** (#249 learning): a density change **rebuilds the beats** at the new stop, with the focus story's beat placed on the focus line.
   - The new beats fade in with a 150ms opacity change. There's no cross-fade, scale morph or scroll animation between stops.
   - With reduced motion on, the swap is instant.
-  - Screen readers announce "Showing Overview", "Showing Browse" or "Showing Read".
+  - Screen readers announce "Showing Decades", "Showing Years" or "Showing Days" (FT-06, rev 1.8).
 
 ## 4. Focus, scroll and fade
 
@@ -491,7 +519,7 @@ Adopts the print sizes from R3, R6 and R7. The rev 1.0 rules in 7a–7d (crop, r
 
 ## 8. Filters (#190 rules, #248 panel)
 
-- **Panel:** #248's filter panel as it is. A sidebar on ≥900pt, a drawer below that.
+- **Panel:** #248's filter panel as it is. A sidebar on ≥900pt, a drawer below that. Rev 1.8: on ≥900pt the sidebar has a collapse arrow at its top left and can collapse to a 56pt strip ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)).
   - **Search:** "Search titles, stories and people".
   - **People** and **Places** chips. Selected chips use a sageTint fill, an albumInk label and a ✓.
   - **Years:** a decade range slider showing "1950s – 2000s".
@@ -502,7 +530,7 @@ Adopts the print sizes from R3, R6 and R7. The rev 1.0 rules in 7a–7d (crop, r
   - At Overview, a decade with no matches becomes a hollow dot with its label. A decade with some matches builds its mosaic from the matching stories and is labelled "{decade}s · {m} of {n} stories".
   - Non-matching beats are skipped by snapping, by ↑/↓ and by scrubber jumps. They can't be tapped, but screen readers still read them.
 - **Focus under filters:** if the focus story stops matching, focus moves to the nearest matching story in time. **Clear filters** keeps the current focus.
-- **Count:** "{n} of {N} stories", always visible: in the toolbar on ≥600pt, or the sidebar header while the ≥900pt sidebar is open (rev 1.4), and in the drawer header on phone. The **Filters** pill shows "Filters · {k}" on sageTint when k filters are active ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)).
+- **Count:** "{n} of {N} stories", always visible: in the toolbar on ≥600pt, or the sidebar header while the ≥900pt sidebar is open (rev 1.4), and in the drawer header on phone. Under 900pt, the **Filters** pill shows "Filters · {k}" on sageTint when k filters are active ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)). Rev 1.8: at ≥900pt there is no Filters pill. When the section is collapsed, the count is in the toolbar's left slot and the active-filter chips and Clear filters stay under the toolbar; the 56pt strip shows only the arrow.
 - **No match:** the thread keeps its hollow dots, and a centred card sits on the focus line: "No stories match these filters." + **Clear filters**. The card is radius 12, albumPaleRose, with a 1px albumModalBorder.
 - **Removable pills:** one per active value. A decade range shows as one pill, "1950s – 2000s".
 
@@ -513,8 +541,9 @@ This section describes behaviour only. The storage mechanism is Gilfoyle's call.
 - **What's remembered**, **per family, on this device:** the last **density** and the **focus story**. It's saved 150ms after free-scroll rests, on an intentional jump, or when density changes, so a crash or kill loses at most the last rest.
 - **On open:** restore the density, then centre the focus story.
   - **The story is gone** (unpublished, deleted or no longer visible): open at the same density on the **nearest story in time**. When two are equally near, the newer one wins.
-  - **Nothing saved** (first visit, new device, a family never opened here, or storage unavailable such as private browsing): open at **Browse**, centred on the **newest published story**.
+  - **Nothing saved** (first visit, new device, a family never opened here, or storage unavailable such as private browsing): open at **Years** (Browse), centred on the **newest published story**.
   - **Filters are never restored** on open. The screen opens unfiltered, showing "N of N stories".
+- **Filter section state (rev 1.8):** whether the ≥900pt filter section is open or collapsed is not part of the saved open state. Every fresh open starts with it open. While the page stays open, the state is kept: Back from a story returns to the same open or collapsed state, and resizing below 900pt and back to ≥900pt keeps it too. That is the live page state, not a saved memory.
 - **Platforms:** this must work on **iOS** (across app relaunch and after the app is killed) and on **web** (across reload and new tabs in the same browser). The #249 prototype only persisted on web, which doesn't meet this.
 - **Not synced across devices** (out of scope). Each device has its own last place. No UI mentions syncing.
 - **Switching family** while on Family Thread (#82 family switch) opens the new family's own saved place.
@@ -586,10 +615,11 @@ WCAG 2.2 AA throughout.
   - albumSage and branchMoss are never used for text here. albumSage is used as a non-text border on the active Filters pill (rev 1.4).
   - Rev 1.4: albumWhite on albumTerracotta (the selected density segment and the focused year chip) is 5.5:1. albumInkDim on albumParchment (unfocused year chips) is 5.6:1. albumInk on sageTint (the active Filters pill) is 12.0:1.
   - Parchment text on a terracotta button is 5.2:1.
-- **Targets:** at least 44×44 for every control. That covers medallions (the 64pt, 80pt, 96pt and 112pt visuals already meet it), compact cards, density stops (each segment at least 72×44), the Filters pill (44 tall), filter chips, pill ×, the scrubber handle, Jump to year, Go/Cancel, Open story and the Overview "Browse the {decade}s →" link (44 tall). The hollow dots, year chips and card chips aren't separate controls, so they need no target of their own.
+- **Targets:** at least 44×44 for every control. That covers medallions (the 64pt, 80pt, 96pt and 112pt visuals already meet it), compact cards, density stops (each segment at least 72×44), the Filters pill (44 tall, under 900pt), the filter section collapse arrow (44×44, ≥900pt, rev 1.8), filter chips, pill ×, the scrubber handle, Jump to year, Go/Cancel, Open story and the Overview "Browse the {decade}s →" link (44 tall). The hollow dots, year chips and card chips aren't separate controls, so they need no target of their own.
 - **Screen-reader labels** (the exact strings are in [§19](#19-copy-strings)):
   - The density control is a radio group, "Density", with each stop as a radio. Selected state is exposed. Rev 1.4 changes only its look (a segmented pill, [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)). Its semantics are unchanged.
-  - The Filters pill is a button named by its visible text ("Filters" or "Filters · 2") with an expanded or collapsed state for the sidebar or drawer.
+  - The Filters pill is a button named by its visible text ("Filters" or "Filters · 2") with an expanded or collapsed state for the drawer. Rev 1.8: under 900pt only.
+  - Rev 1.8: at ≥900pt the filter section's arrow is a button with an expanded or collapsed state, labelled "Collapse filters" (FT-41) while open and "Expand filters" (FT-42) while collapsed. It has no visible text and no tooltip.
   - Year chips, Overview nodes, connectors, the band and landmarks are hidden. Each beat's label already starts with its year, so the year is read once.
   - The thread is one list, "Family Thread, {N} stories". Each beat is a list item with a combined label:
     - Year: "1996, The new tractor, The farm, Tom, 3 photos".
@@ -598,6 +628,8 @@ WCAG 2.2 AA throughout.
   - The scrubber is a slider: "Timeline scrubber, 1950s to 2020s, showing 1990s", with year values. Arrow keys step one eligible decade, Page Up/Down step two and Home/End go to the oldest/newest (rev 1.1, [§6.1](#61-dial-scrubber-rev-11)).
   - Focus, density and filter-count changes are announced politely.
 - **Keyboard and tab order:** header → toolbar (Filters, Density, Jump to year on ≥600pt) → filter sidebar when open → thread (**one tab stop**, roving focus with ↑/↓) → the focused card's Open story (in Overview: the focused decade's "Browse the {decade}s →" link, rev 1.4) → scrubber.
+  - **Measured order at 5c0d58e (rev 1.8):** on ≥600pt the page uses ordered traversal. Tab goes: app header → toolbar (Filters pill, then the density pill) → **Jump to year** → the sidebar when open → thread → the focused card's Open story → scrubber → the active-filter chips' × buttons and **Clear filters** under the toolbar. The chips row comes last because it has no traversal order of its own. Inside the open sidebar, Tab doesn't follow the visual order: at 1280 it goes roughly by each control's left edge, so the first chip of each row and the sidebar's **Clear filters** come before Search, and the Years slider comes last.
+  - **Rev 1.8, ≥900pt:** the toolbar Filters pill is gone, and the arrow is the first stop in the filter section. Open: app header → density pill → Jump to year → arrow → Search → People chips → Places chips → Years slider (start handle, then end handle) → the panel's Clear filters → thread → Open story (Overview: the "Browse the {decade}s →" link) → scrubber → active-filter chips and Clear filters. Collapsed: the same, with the arrow the only stop in the strip. Chips go left to right, then row by row. The order between areas is today's, with the arrow in place of the pill. The order inside the section is new and matches what's on screen (WCAG 2.4.3): give the section its own `FocusTraversalGroup` with `WidgetOrderTraversalPolicy`, as the thread already has. Focus stays on the arrow after it toggles the section. Under 900pt the order doesn't change.
   - The keyboard focus ring is a 2px albumTerracotta outline with a 2px offset. It's never hidden behind the sticky header (WCAG 2.4.11).
 - **Dragging alternative** (WCAG 2.5.7): every scrubber drag can also be done by tapping, with the arrow keys, or with Jump to year. Pinch and ctrl + wheel always have the density control as an alternative.
 - **Text resize:** layouts reflow up to 200% text. Card titles wrap to their line limit (3 lines on focused cards, 2 on compact cards and Browse rows), then truncate with an ellipsis, and the full title stays in the label. Rows grow taller and never clip ([§2.4](#24-rows-cards-and-variable-heights-rev-14)).
@@ -691,12 +723,12 @@ These are for **Jared's stamp** after Bill's review. {braces} are values. String
 |---|---|---|
 | FT-01 | Screen title (app bar semantics and browser tab) | Family Thread |
 | FT-02 | Density radio group label (screen reader) | Density |
-| FT-03 | Density stop | Overview |
-| FT-04 | Density stop | Browse |
-| FT-05 | Density stop | Read |
-| FT-06 | Density change announcement | Showing {Overview \| Browse \| Read} |
-| FT-07 | Toolbar button | Filters *(existing)* |
-| FT-08 | Toolbar button with active filters | Filters · {k} |
+| FT-03 | Density stop | Decades *(rev 1.8, was Overview; stamped by Jared 2026-12-23)* |
+| FT-04 | Density stop | Years *(rev 1.8, was Browse; stamped by Jared 2026-12-23)* |
+| FT-05 | Density stop | Days *(rev 1.8, was Read; stamped by Jared 2026-12-23)* |
+| FT-06 | Density change announcement | Showing {Decades \| Years \| Days} *(rev 1.8, was Showing {Overview \| Browse \| Read}; stamped by Jared 2026-12-23)* |
+| FT-07 | Toolbar button (under 900pt from rev 1.8) | Filters *(existing)* |
+| FT-08 | Toolbar button with active filters (under 900pt from rev 1.8) | Filters · {k} |
 | FT-09 | Panel heading | Filters *(existing)* |
 | FT-10 | Search placeholder | Search titles, stories and people *(existing)* |
 | FT-11 | Filter section labels | People · Places · Years *(existing)* |
@@ -729,8 +761,10 @@ These are for **Jared's stamp** after Bill's review. {braces} are values. String
 | FT-38 | Overview focused decade link (rev 1.4, [§2.5](#25-overview-mosaic-rev-14)) | Browse the {decade}s *(the → is an icon and isn't read; new, needs Jared's stamp)* |
 | FT-39 | Card footer photo count (rev 1.4, [§2.4](#24-rows-cards-and-variable-heights-rev-14)) | {n} photos (singular: 1 photo; left out when there are none) *(same wording as the photo part of FT-31; new as visible text, needs Jared's stamp)* |
 | FT-40 | Card chip overflow (rev 1.4, [§2.4](#24-rows-cards-and-variable-heights-rev-14)) | +{n} *(visual only; the beat label already names everyone; new, needs Jared's stamp)* |
+| FT-41 | Filter section collapse arrow, section open (screen reader) (rev 1.8, [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)) | Collapse filters *(screen reader only, no tooltip; stamped by Jared 2026-12-23)* |
+| FT-42 | Filter section collapse arrow, section collapsed (screen reader) (rev 1.8, [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)) | Expand filters *(screen reader only, no tooltip; stamped by Jared 2026-12-23)* |
 
-**40 strings** (FT-01 to FT-40). 10 are existing or verbatim carries (FT-07, 09, 10, 11, 12, 15, 18, 19, 28, 37), and 30 are new or changed. FT-38 to FT-40 are new in rev 1.4 and need Jared's stamp after Bill approves. No rev 1.4 string contains "river".
+**42 strings** (FT-01 to FT-42). 10 are existing or verbatim carries (FT-07, 09, 10, 11, 12, 15, 18, 19, 28, 37), and 32 are new or changed. Rev 1.8 changes FT-03 to FT-06 and adds FT-41 and FT-42; Jared stamped them on 2026-12-23 ([Decisions log](https://app.notion.com/p/3e0c4bcef238818d8f00c50e88a46166)). FT-38 to FT-40 are new in rev 1.4 and need Jared's stamp after Bill approves. No rev 1.4 string contains "river".
 
 ## 20. Open UI questions
 
@@ -754,13 +788,14 @@ These checks are in addition to the behaviour checks. A build PR that touches a 
 
 | § | Build screenshot | Next to | Must match |
 |---|---|---|---|
-| 2, 2.1 | 1280 Overview, sidebar open; 390 Browse; 1280 with 2 filters on | R1, R5, R4 | Toolbar placement, both pills 44 tall and stadium, tune icon, terracotta selected segment with white label, no radio circles, count position (sidebar header when open), "Filters · 2" on sageTint |
+| 2, 2.1 | 1280 Overview, sidebar open; 390 Browse; 1280 with 2 filters on | R1, R5, R4 | Toolbar placement, pills 44 tall and stadium, tune icon on the phone and 600–899pt Filters pill, terracotta selected segment with white label, no radio circles, count position (sidebar header when open), density pill reads "Decades \| Years \| Days" |
+| 2.1 (rev 1.8) | 1280 sidebar open; 1280 with filters active, section collapsed; 390 | R1, R9, R5 | At 1280 no Filters pill in the toolbar, density pill right-aligned, 44×44 arrow 6 from the section's left edge and 12 from its top, chevron_left when open and chevron_right when collapsed, 8pt gap to "Filters", header 64 tall at 100% text; collapsed strip 56 wide with only the arrow and no badge; count in the toolbar's left slot when collapsed; phone keeps the Filters pill, "Filters · 2" on sageTint with two filters on |
 | 2.2 | 1280 Overview; 390 Read | R1, R6 | sageTint wave about 28 wide, swinging about ±24 with a wavelength of about 360; solid terracotta spine 2 wide with round caps, following the curve; round band ends; knot on the spine; gentle phone wave near the left edge; no shadow or glow |
 | 2.3 | 1280 Browse; 390 Read; 1280 Overview | R2, R6, R1 | A chip on every row, centred on the spine, full years; unfocused cream with a border and dim text; focused terracotta with white bold text; 1px connectors; Overview nodes instead of chips |
 | 2.4 | 1280 Browse; 1280 Read; 390 Browse; 390 Read; 390 Read at 200% text | R2, R3, R5, R6 | Upright cards (never photo beside text), card widths 360 / 400 / 560, the 302 phone column, pale rose and terracotta focused cards, parchment compact cards, a 2:1 compact strip, no Open story on compact cards, uneven row heights, landmarks in italic 28pt |
-| 2.5 | 1280 Overview | R1 | Mosaics 96 and focused 112 with the stitch ring, alternating; 32pt and 36pt bold labels; "Browse the 1990s →"; caption at the bottom |
+| 2.5 | 1280 Overview; 390 Overview | R1 | Mosaics 96 and focused 112 with the stitch ring, alternating; 32pt and 36pt bold labels; "Browse the 1990s →"; caption at the bottom; rev 1.8: 32pt between neighbouring decades at both widths, rows 128 and 158 tall at 1280 (112 and 153 on phone), hollow decade rows 76 |
 | 2.6 | 390 Browse; 390 Read; 390 drawer open | R5, R6, R8 | Pills, band position, card column, bottom strip, drawer parts and footer |
-| 3 | 1280 at each stop, focused on the same story | R1, R2, R3 | The same story is centred at every stop (its decade, its year, the story itself) |
+| 3 | 1280 at each stop, focused on the same story | R1, R2, R3 | The same story is centred at every stop (its decade, its year, the story itself); the pill labels read Decades, Years and Days (rev 1.8) |
 | 4, 4.1 | 1280 Browse, settled after a scroll; recording of the settle | R2 | Focused card centred; images two or more beats away visibly faded (30%); text never lighter than albumInkDim; no jump during the drag |
 | 5 | 1280 Read after Back from a story | R3 | The same card focused and centred with its stitch ring, the same filters |
 | 6, 6.1 | 1280 scrubber column; 390 bottom strip | Bill's reference `refs/bill-scrubber-reference.png` (the R scrubbers are superseded) | Everything in [§6.1h](#61h-acceptance-checks-for-the-build), unchanged |
@@ -770,7 +805,7 @@ These checks are in addition to the behaviour checks. A build PR that touches a 
 | 10 | 1280 with keyboard focus on the thread | R2 | The roving focus ring on the focused beat's card or medallion, not on the chip |
 | 11 | 1280 loading; load error | none (text only) | 5 skeleton beats on a band (the wave and solid spine already drawn), density pill in the disabled look, "Couldn't load stories." + Retry |
 | 12 | Recordings with reduced motion on and off | none | Nothing loops; with reduced motion on, snaps, expands, segment and chip changes are single cuts |
-| 13 | 1280 keyboard focus on each of: Filters pill, density segment, the focused card's Open story or Browse link, scrubber | R1, R2 | 2px albumTerracotta ring with a 2px offset following each control's shape, never hidden under the sticky header |
+| 13 | 1280 keyboard focus on each of: filter section arrow, density segment, the focused card's Open story or Browse link, scrubber; 390 Filters pill | R1, R2, R5 | 2px albumTerracotta ring with a 2px offset following each control's shape, never hidden under the sticky header |
 | 18 | 1280 Overview and Read | R1, R3 | The stitch ring around the focused mosaic or card; the knot at the top of the spine |
 
 ## Handoff notes for Gilfoyle (SAD)
@@ -785,7 +820,7 @@ These are not UX decisions. Each one is a UX requirement whose mechanism Gilfoyl
 - **Rev 1.4, variable row heights (Big Head, then Gilfoyle):** after Bill approves rev 1.4, Big Head restamps impl spec P1c to drop the fixed item extent (64 / 112 / 124pt) and its sideways card layout. The UX requirements are in [§2.4](#24-rows-cards-and-variable-heights-rev-14) and [§4.1](#41-free-scroll-highlight-and-focus-with-variable-row-heights-rev-17): sizes frozen while the thread moves, the pinned focused row on settle, the target already expanded on jumps, photo areas reserving their size before the image arrives, and no jump when an off-screen height estimate is corrected. How heights are measured, estimated and cached, and how the list keeps its anchor, is Gilfoyle's call. The L10 smoothness bar for families with hundreds of stories still applies.
 - **Rev 1.4, wave band painting:** the sage band and solid terracotta spine follow the same centre-line path for the visible range (plus a margin). Don't rebuild them on every scroll frame. Rev 1.6 (B1, Gilfoyle's `b8673f9`): draw it as per-row slices of one analytic curve over a fixed nominal axis, with each slice stretched to its row's live height and the slices meeting at the row edges ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)). The wave's offset must be a pure function of distance from the oldest beat ([§2.2](#22-thread-band-wave-and-solid-spine-rev-14)), so a row inserted far away doesn't reshape the band on screen. There are no shadows, blurs or transparency layers, so no offscreen compositing is needed.
 - **Rev 1.4, density pill:** the build can use a custom widget or a themed platform segmented control, but it must have no check mark, no Material grey or tonal fill and no ripple that leaves a grey wash. Semantics stay one radio group with three radios (FT-02 to FT-05).
-- **Rev 1.4, Filters pill:** exposes button semantics with an expanded or collapsed state tied to the sidebar or drawer. Its accessible name contains the visible text "Filters" or "Filters · {k}" (WCAG 2.5.3).
+- **Rev 1.4, Filters pill:** exposes button semantics with an expanded or collapsed state tied to the drawer. Its accessible name contains the visible text "Filters" or "Filters · {k}" (WCAG 2.5.3). Rev 1.8: under 900pt only. At ≥900pt the collapse arrow is an `IconButton` with the label on the icon, an expanded state, and no tooltip ([§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14)).
 - **Rev 1.4, photo decode size:** photos decode at their displayed size × device pixel ratio for the §7.1 sizes. In the pre-#315 build, the fan decoded at about 127 (displayed about 127×83). Off-screen photos still don't download early (R-02).
 - **Rev 1.4, visual checks:** golden or screenshot tests at 1280 and 390 make the [§21](#21-visual-acceptance-checks-rev-14) pairs cheap to produce. The test seam is Big Head's choice.
 
@@ -795,16 +830,24 @@ Project `13933817203770823979`. These are reference renders only. **This doc is 
 
 | Screen | What it shows | Link |
 |---|---|---|
-| R1 | Overview, desktop with sidebar | https://stitch.withgoogle.com/projects/13933817203770823979/screens/9cbf77de78b54bb19d8344c7323c51ab |
-| R2 | Browse + scrubber, desktop | https://stitch.withgoogle.com/projects/13933817203770823979/screens/b35ae83d265941b0a66ff1799031d36e |
-| R3 | Read, focused card expanded | https://stitch.withgoogle.com/projects/13933817203770823979/screens/e774e6c00c084517a9bd756fd3c09c50 |
-| R4 | Browse, filtered (hollow dots) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/f43d60a4ac1a44de9fef5d5cd5301434 |
-| R5 | Phone Browse, bottom scrubber | https://stitch.withgoogle.com/projects/13933817203770823979/screens/08985a95a2804ee6ada1b9462275bfed |
-| R6 | Phone Read | https://stitch.withgoogle.com/projects/13933817203770823979/screens/8b1a1be70d5141b89928a5ff94c95598 |
+| R1 | Decades (Overview), desktop with sidebar open and collapse arrow (rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/24f6195e5a674870af7e55f52817da95 |
+| R2 | Years (Browse) + scrubber, desktop, collapse arrow (rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/2077535a90c441f5a1b3bd3e326cf698 |
+| R3 | Days (Read), focused card expanded, desktop, collapse arrow (rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/0abd7f09bbe34aa690d9df917b4a0fbc |
+| R4 | Years (Browse), filtered (hollow dots), desktop, collapse arrow (rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/f51d8b5ede954eabbc3d848b271f7eb3 |
+| R5 | Phone Years (Browse), bottom scrubber, Filters pill kept (rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/5479434a8f3f48cba1d8bba4d3845409 |
+| R6 | Phone Days (Read), Filters pill kept (rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/f718032c1ec4430c8327ff27f687019a |
 | R7 | Photo card variants (one, fan, none, medallions) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/ebdb6d71a4de489eb01f9bac920e1209 |
-| R8 | Phone filter drawer | https://stitch.withgoogle.com/projects/13933817203770823979/screens/58a794a0d1904f0d89855daa56de8962 |
+| R8 | Phone filter drawer, Filters pill kept (rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/bbc5f8e4f0734b5b8d45785ed8dff23a |
+| R9 | Desktop Years (Browse), filtered, filter section collapsed to the 56pt strip with filters active (new in rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/53d5746d0e6944469bd8057555477ab0 |
+| R1 (rev 1.4–1.7) | RETIRED (replaced in rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/9cbf77de78b54bb19d8344c7323c51ab |
+| R2 (rev 1.4–1.7) | RETIRED (replaced in rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/b35ae83d265941b0a66ff1799031d36e |
+| R3 (rev 1.4–1.7) | RETIRED (replaced in rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/e774e6c00c084517a9bd756fd3c09c50 |
+| R4 (rev 1.4–1.7) | RETIRED (replaced in rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/f43d60a4ac1a44de9fef5d5cd5301434 |
+| R5 (rev 1.4–1.7) | RETIRED (replaced in rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/08985a95a2804ee6ada1b9462275bfed |
+| R6 (rev 1.4–1.7) | RETIRED (replaced in rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/8b1a1be70d5141b89928a5ff94c95598 |
+| R8 (rev 1.4–1.7) | RETIRED (replaced in rev 1.8) | https://stitch.withgoogle.com/projects/13933817203770823979/screens/58a794a0d1904f0d89855daa56de8962 |
 
-Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, reference only). Its source is `/workspace/stitch-audit/R1-R8-contact.jpg` (box-only path, not in the repo).
+Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R9 as of rev 1.8, reference only; the filename is kept so existing links hold). Its source is the current R1–R9 renders from Stitch project `13933817203770823979`.
 
 ### Stitch cleanup (rev 1.4)
 
@@ -819,6 +862,15 @@ Contact sheet: `docs/ux/assets/family-thread/R1-R8-contact.jpg` (R1–R8, refere
 - **Committing the contact sheet** at `docs/ux/assets/family-thread/R1-R8-contact.jpg` is for the docs PR, because Mugatu doesn't push. **Why this path:** it sits next to this doc under `docs/ux/`, so the relative link `assets/family-thread/R1-R8-contact.jpg` renders on GitHub. The per-feature folder keeps later feature assets from colliding in one flat folder. It stays in the docs lane, outside `apps/`, so it never ships in the app bundle. The rev 1.0 name `family-thread-contact.jpg` was never committed, and this path replaces it.
 
 ## Changelog
+
+- **rev 1.8 (2026-12-23):** delta approved by Bill on 2026-12-23 at 7:51 AM CT, relayed by Erlich. Strings stamped by Jared ([Decisions log, 2026-12-23](https://app.notion.com/p/3e0c4bcef238818d8f00c50e88a46166)). Base: rev 1.7 on main at `5c0d58e`.
+  - **Filter section, desktop ≥900pt** ([§2](#2-layout), [§2.1](#21-toolbar-filters-pill-and-density-pill-rev-14), [§2.2](#22-thread-band-wave-and-solid-spine-rev-14), [§8](#8-filters-190-rules-248-panel), [§9](#9-open-state-a5), [§13](#13-accessibility)): the toolbar Filters pill is removed at ≥900pt; under 900pt the pill and drawer are unchanged. New collapse arrow at the top left of the filter section, open on load, not saved. Collapsed, a 56pt strip keeps the arrow. Pinned: arrow 44×44, 24pt glyph, albumInk, chevron_left / chevron_right, 6 from the left and 12 from the top in both states; 8pt gap to the title; header 64 tall at 100% text; count in the toolbar's left slot when collapsed. §2.2's Read single-side example "900–999pt windows with the sidebar closed" becomes "900–1055pt windows with the filter section collapsed to its 56pt strip". §13 records the measured tab order and the rev 1.8 order. §9 says the section state isn't saved, and that Back from a story and resizing across 900pt keep the live state.
+  - **Overview spacing** ([§2.4](#24-rows-cards-and-variable-heights-rev-14), [§2.5](#25-overview-mosaic-rev-14)): 16pt above and below every Overview row, hollow rows included, so 32pt between neighbouring decades at every width. The Overview row heights 104 and 148, which the code never applied, are replaced by the drawn content heights: unfocused 96 (single-side 80), focused 126 (single-side 121); with the padding, rows are 128 and 158 (single-side 112 and 153).
+  - **Density pill labels** (Scope, [§1](#1-terms), [§3](#3-density-model), [§9](#9-open-state-a5), [§19](#19-copy-strings)): Overview → Decades, Browse → Years, Read → Days. §3's "There is no Days stop" is replaced: Days is Read and shows one entry per story. §1 defines the mapping from the internal names. §9's "open at Browse" becomes "open at Years". FT-38 "Browse the {decade}s" stays.
+  - **Strings:** FT-03 to FT-06 changed and FT-41, FT-42 added, all stamped by Jared on 2026-12-23. §19 now counts 42 strings.
+  - **Stitch:** R1–R6 and R8 were edited with the Stitch CLI, which created new screens; the new ids replace the old ones in [Stitch screens](#stitch-screens), and the old screens are listed as RETIRED. R9 is new. R7 is unchanged. The contact sheet is rebuilt with R1–R9 under the same filename. The new R1–R6, R8 and R9 screens were then updated in place, keeping their ids: the photos that no longer loaded on R1, R2, R3, R5, R6 and R8 are replaced with live Stitch-hosted photos of the same subjects, so R1–R9 all show their photos. R4's chips row moved under the toolbar to match §2.1.
+  - [§21](#21-visual-acceptance-checks-rev-14) gains the rev 1.8 checks, and the §2.1, §2.5, §3 and §13 rows are updated.
+  - No new token. No other sections changed.
 
 - **rev 1.6 LOCKED (2026-12-12):** delta recording Mugatu's UX rulings of 2026-12-12 at 5:05 PM CT for the B1 curved band, with the architecture by Gilfoyle at `b8673f9`.
   - [§2.2](#22-thread-band-wave-and-solid-spine-rev-14): added **How the wave is painted**: one analytic curve over a fixed nominal thread axis, painted as per-row slices stretched to each row's live height and meeting at the row edges; at rest the existing rigid, never-self-moving, same-every-open rules hold; during a focus or density settle the curve may follow the animated row heights, which is not a scroll and not morphing. Added **Nominal pitches**: landmark 56, non-matching 44, matching Overview 104, matching Browse 96, matching Read 320, one value each at every width. Added **Tall rows**: a tall row stretches its slice's wavelength, which is accepted; a visible kink at a row edge at 100% zoom is a visual-check finding, a gentle wavelength change is not. The Spine cell: dashes restart in each slice with period = arc ÷ round(arc ÷ 10), spacing may vary by about ±3%, and no doubled dash or gap at a row edge. The visual check matches: ±3% allowed, no doubled dash or gap at a row edge, no visible kink at a row edge at 100% zoom.
