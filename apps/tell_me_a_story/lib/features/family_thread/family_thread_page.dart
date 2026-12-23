@@ -567,7 +567,6 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
 
   Widget _loadedColumn(bool sidebar, {required bool wide}) {
     final column = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FocusTraversalOrder(
           order: const NumericFocusOrder(1),
@@ -746,7 +745,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       onChanged: _setFilter,
       threadToolbarAligned: sidebar,
     );
-    return pills;
+    if (!sidebar) return pills;
+    return Align(alignment: Alignment.centerLeft, child: pills);
   }
 
   void _setFilter(ThreadFilter next) {
@@ -1123,7 +1123,7 @@ class _ThreadToolbar extends StatelessWidget {
           child: densityChild,
         );
         return ConstrainedBox(
-          constraints: BoxConstraints(minHeight: 56, minWidth: maxW),
+          constraints: const BoxConstraints(minHeight: 56),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,

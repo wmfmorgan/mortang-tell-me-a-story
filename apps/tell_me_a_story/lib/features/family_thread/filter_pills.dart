@@ -26,28 +26,20 @@ class FilterPills extends StatelessWidget {
     final horizontal = threadToolbarAligned ? 24.0 : 8.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              alignment: WrapAlignment.start,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (final pill in pills)
-                  _PillView(pill: pill, onChanged: onChanged),
-                TextButton(
-                  onPressed: () => onChanged(ThreadFilter.cleared),
-                  style: TextButton.styleFrom(
-                    foregroundColor: albumTerracotta,
-                    minimumSize: const Size(44, 44),
-                  ),
-                  child: const Text(FamilyThreadCopy.clearFilters),
-                ),
-              ],
+          for (final pill in pills)
+            _PillView(pill: pill, onChanged: onChanged),
+          TextButton(
+            onPressed: () => onChanged(ThreadFilter.cleared),
+            style: TextButton.styleFrom(
+              foregroundColor: albumTerracotta,
+              minimumSize: const Size(44, 44),
             ),
+            child: const Text(FamilyThreadCopy.clearFilters),
           ),
         ],
       ),

@@ -358,19 +358,12 @@ class _Years extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ExcludeFocus(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  FamilyThreadCopy.years,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 4),
-                Text(FamilyThreadCopy.decadeRange(from, to)),
-              ],
-            ),
+          Text(
+            FamilyThreadCopy.years,
+            style: Theme.of(context).textTheme.titleSmall,
           ),
+          const SizedBox(height: 4),
+          Text(FamilyThreadCopy.decadeRange(from, to)),
           if (span.max > span.min) _slider(from, to),
         ],
       ),

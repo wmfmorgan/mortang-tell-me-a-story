@@ -466,18 +466,26 @@ void main() {
     _expectFirstChipInset(tester, inset: 24);
   });
 
-  testWidgets('390 chip row keeps 8pt inset from the column edge', (
-    tester,
-  ) async {
+  testWidgets('390 chip row is centred like main', (tester) async {
     await _pump(
       tester,
       const Size(390, 800),
       _chipStories(),
       filter: const ThreadFilter(personIds: {'ada'}),
     );
-    final column = tester.getRect(find.byKey(const Key('thread-toolbar')));
+    final width = MediaQuery.sizeOf(
+      tester.element(find.byType(FamilyThreadPage)),
+    ).width;
     final chip = tester.getRect(_firstActivePill(tester));
-    expect(chip.left - column.left, closeTo(8, 1.5));
+    final clear = tester.getRect(
+      find.descendant(
+        of: find.byKey(const Key('active-filter-pills')),
+        matching: find.widgetWithText(TextButton, 'Clear filters'),
+      ),
+    );
+    final leftSpace = chip.left;
+    final rightSpace = width - clear.right;
+    expect(leftSpace, closeTo(rightSpace, 1.5));
   });
 }
 
@@ -641,29 +649,7 @@ bool _searchFieldFocused(WidgetTester tester) {
 }
 
 bool _filterChoiceFocused(WidgetTester tester, String name) {
-  final focus = FocusManager.instance.primaryFocus?.context;
-  if (focus == null) return false;
-  for (final element in _chip(name).evaluate()) {
-    if (element == focus) return true;
-    var hit = false;
-    focus.visitAncestorElements((ancestor) {
-      if (ancestor == element) {
-        hit = true;
-        return false;
-      }
-      return true;
-    });
-    if (hit) return true;
-    element.visitAncestorElements((ancestor) {
-      if (ancestor == focus) {
-        hit = true;
-        return false;
-      }
-      return true;
-    });
-    if (hit) return true;
-  }
-  return false;
+  return Focus.of(tester.element(_chip(name))).hasPrimaryFocus;
 }
 
 FocusNode _arrowFocusNode(WidgetTester tester) {
