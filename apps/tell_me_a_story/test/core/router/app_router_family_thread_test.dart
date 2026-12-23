@@ -112,7 +112,7 @@ void main() {
     expect(find.text('Timeline'), findsWidgets);
     expect(find.byKey(const Key('header-nav-timeline')), findsOneWidget);
 
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pumpAndSettle();
     expect(_density(tester), FamilyThreadDensity.read);
 

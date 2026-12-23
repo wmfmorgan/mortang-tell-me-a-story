@@ -270,7 +270,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1280, 900));
     await tester.pumpWidget(_page(_MemoryStore()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.text('Decades'));
     await tester.pumpAndSettle();
 
     await tester.tap(
@@ -281,7 +281,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Showing Browse'), findsOneWidget);
+    expect(find.bySemanticsLabel('Showing Years'), findsOneWidget);
     expect(find.text('Newest'), findsOneWidget);
     expectOnFocusLine(tester, 'Newest');
   });

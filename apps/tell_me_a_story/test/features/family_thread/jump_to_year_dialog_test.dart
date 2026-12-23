@@ -403,7 +403,7 @@ void main() {
         .widget<JumpToYearButton>(find.byType(JumpToYearButton))
         .focusNode
         .unfocus();
-    final density = find.byKey(const Key('density-segment-Browse'));
+    final density = find.byKey(const Key('density-segment-Years'));
     Focus.of(tester.element(density)).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);

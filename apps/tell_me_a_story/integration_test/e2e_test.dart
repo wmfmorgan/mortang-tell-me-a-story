@@ -819,7 +819,7 @@ Future<void> _waitForStoryOnThread(WidgetTester tester, String title) async {
     find.text('No stories yet. Capture the first one for this family.'),
     findsNothing,
   );
-  final browse = find.text('Browse');
+  final browse = find.byKey(const Key('density-stop-Years'));
   if (browse.evaluate().isNotEmpty) {
     await tester.ensureVisible(browse);
     await tester.tap(browse);
@@ -923,7 +923,7 @@ Future<void> _openPublished(
     await _waitForStoryOnThread(tester, title);
     final open = find.text('Open story');
     if (open.evaluate().isEmpty) {
-      await tester.tap(find.text('Read'));
+      await tester.tap(find.byKey(const Key('density-stop-Days')));
       await pumpUntilFound(tester, open);
     }
     await tester.ensureVisible(open);
