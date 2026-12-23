@@ -25,6 +25,7 @@ import 'family_thread_copy.dart';
 import 'filter_button.dart';
 import 'filter_drawer.dart';
 import 'filter_panel.dart';
+import 'filter_section_arrow.dart';
 import 'filter_pills.dart';
 import 'insert_published_origin.dart';
 import 'thread_beat.dart';
@@ -111,6 +112,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   var _filter = ThreadFilter.cleared;
   var _panelOpen = true;
   var _drawerOpen = false;
+  final _sectionArrowFocus = FocusNode();
   String? _familyId;
   String? _originId;
   String? _focusId;
@@ -183,6 +185,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   void dispose() {
     _photoCache.clear();
     _subscribed?.dispose();
+    _sectionArrowFocus.dispose();
     super.dispose();
   }
 
@@ -535,10 +538,13 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (sidebar && _panelOpen)
+              if (sidebar)
                 FocusTraversalOrder(
                   order: const NumericFocusOrder(3),
-                  child: _sidebar(),
+                  child: FocusTraversalGroup(
+                    policy: WidgetOrderTraversalPolicy(),
+                    child: _sidebar(),
+                  ),
                 ),
               Expanded(child: _loadedColumn(sidebar, wide: wide)),
             ],
@@ -649,6 +655,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
       filtersExpanded: sidebar ? _panelOpen : _drawerOpen,
       countLabel: _countLabel(wide, sidebarOpen: sidebar && _panelOpen),
       onFilters: () => _toggleFilters(sidebar),
+      showFiltersPill: !sidebar,
     );
   }
 
@@ -662,16 +669,52 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     });
   }
 
+  void _toggleSection() {
+    setState(() => _panelOpen = !_panelOpen);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _sectionArrowFocus.requestFocus();
+    });
+  }
+
   Widget _sidebar() {
     return SizedBox(
       key: const Key('filter-panel'),
-      width: threadSidebarWidth,
+      width: _panelOpen ? threadSidebarWidth : threadSidebarCollapsedWidth,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           color: albumParchment,
           border: Border(right: BorderSide(color: albumPillBorder)),
         ),
-        child: _panel(countLabel: _matchCount()),
+        child: _panelOpen ? _openPanel() : _collapsedStrip(),
+      ),
+    );
+  }
+
+  Widget _openPanel() {
+    return FilterPanel(
+      filter: _filter,
+      stories: _stories,
+      personLabels: _personLabels(_stories),
+      placeLabels: _placeLabels(_stories),
+      countLabel: _matchCount(),
+      onToggleSection: _toggleSection,
+      sectionExpanded: true,
+      sectionFocusNode: _sectionArrowFocus,
+      onChanged: _setFilter,
+    );
+  }
+
+  Widget _collapsedStrip() {
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 6, top: 12),
+        child: FilterSectionArrow(
+          expanded: false,
+          focusNode: _sectionArrowFocus,
+          onPressed: _toggleSection,
+        ),
       ),
     );
   }
@@ -976,6 +1019,7 @@ class _ThreadToolbar extends StatelessWidget {
     required this.filtersExpanded,
     required this.countLabel,
     required this.onFilters,
+    required this.showFiltersPill,
   });
 
   final bool wide;
@@ -986,6 +1030,7 @@ class _ThreadToolbar extends StatelessWidget {
   final bool filtersExpanded;
   final String? countLabel;
   final VoidCallback onFilters;
+  final bool showFiltersPill;
 
   @override
   Widget build(BuildContext context) {
@@ -1041,8 +1086,10 @@ class _ThreadToolbar extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        filters,
-                        const SizedBox(width: 8),
+                        if (showFiltersPill) ...[
+                          filters,
+                          const SizedBox(width: 8),
+                        ],
                         densityControl,
                       ],
                     ),

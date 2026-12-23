@@ -71,6 +71,8 @@ abstract final class FamilyThreadCopy {
   static const places = 'Places';
   static const years = 'Years';
   static const closeFilters = 'Close filters';
+  static const collapseFilters = 'Collapse filters';
+  static const expandFilters = 'Expand filters';
 
   static String filtersButton(int activeCount) {
     if (activeCount == 0) return filters;

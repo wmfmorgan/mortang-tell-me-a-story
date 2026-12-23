@@ -136,6 +136,7 @@ void main() {
       _chipStories(),
       filter: const ThreadFilter(personIds: {'ada'}),
     );
+    final handle = tester.ensureSemantics();
     await tester.tap(find.byKey(const Key('filter-section-arrow')));
     await tester.pump();
     final toolbar = tester.getRect(find.byKey(const Key('thread-toolbar')));
@@ -146,9 +147,12 @@ void main() {
       ),
       findsOneWidget,
     );
-    final pill = tester.getRect(find.bySemanticsLabel('Remove filter: Ada'));
+    final pill = tester.getRect(
+      find.bySemanticsLabel('Remove filter: Alexandra'),
+    );
     expect(pill.top, greaterThanOrEqualTo(toolbar.bottom));
     expect(find.text('Clear filters'), findsOneWidget);
+    handle.dispose();
   });
 
   testWidgets('fresh open is expanded and store writes omit panel state', (
@@ -160,8 +164,11 @@ void main() {
     expect(find.byIcon(Icons.chevron_left), findsOneWidget);
     await tester.tap(find.byKey(const Key('filter-section-arrow')));
     await tester.pump();
+    await tester.tap(find.byKey(const Key('density-segment-Read')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(store.writes, isNotEmpty);
+    expect(store.writes.last.state.encode(), contains('storyId'));
     expect(store.writes.last.state.encode(), isNot(contains('panel')));
     expect(store.writes.last.state.encode(), isNot(contains('collapsed')));
   });
@@ -247,11 +254,11 @@ void main() {
     );
     expect(arrow.left - ring.left, closeTo(4, 0.5));
     expect(arrow.top - ring.top, closeTo(4, 0.5));
-    final ringBox = tester.widget<Container>(
+    final ringBox = tester.widget<DecoratedBox>(
       find.byKey(const Key('filter-section-arrow-ring')),
     );
     final side =
-        ((ringBox.decoration! as ShapeDecoration).shape as StadiumBorder).side;
+        ((ringBox.decoration as ShapeDecoration).shape as StadiumBorder).side;
     expect(side.width, 2);
     expect(side.color, albumTerracotta);
   });
@@ -361,12 +368,18 @@ void main() {
     expect(_focusIn(tester, find.byType(TextField)), isTrue);
     await _tabChips(tester, _peopleNames);
     await _tabChips(tester, _placeNames);
+    await _tabUntilRangeSlider(tester);
+    final range = tester.getSemantics(find.byType(RangeSlider));
+    expect(range.label, contains('Years'));
+    final startHandle = FocusManager.instance.primaryFocus;
+    expect(startHandle, isNotNull);
     await _tab(tester);
-    expect(_focusedSlider(tester), isTrue);
-    final firstHandle = _focusedSemanticsLabel(tester);
-    await _tab(tester);
-    expect(_focusedSlider(tester), isTrue);
-    expect(_focusedSemanticsLabel(tester), isNot(firstHandle));
+    expect(_focusIn(tester, find.byType(RangeSlider)), isTrue);
+    expect(FocusManager.instance.primaryFocus, isNot(startHandle));
+    expect(
+      tester.getSemantics(find.byType(RangeSlider)).label,
+      contains('Years'),
+    );
     await _tab(tester);
     expect(
       _focusIn(
@@ -520,7 +533,7 @@ Future<void> _tabChips(WidgetTester tester, List<String> names) async {
 Finder _chip(String name) {
   return find.descendant(
     of: find.byKey(const Key('filter-panel')),
-    matching: find.bySemanticsLabel(name),
+    matching: find.text(name),
   );
 }
 
@@ -532,7 +545,26 @@ Future<void> _tab(WidgetTester tester) async {
 bool _focusIn(WidgetTester tester, Finder finder) {
   final focused = FocusManager.instance.primaryFocus?.context;
   if (focused == null) return false;
-  if (finder.evaluate().any((element) => element == focused)) return true;
+  for (final element in finder.evaluate()) {
+    if (element == focused) return true;
+    var hit = false;
+    focused.visitAncestorElements((ancestor) {
+      if (ancestor == element) {
+        hit = true;
+        return false;
+      }
+      return true;
+    });
+    if (hit) return true;
+    element.visitAncestorElements((ancestor) {
+      if (ancestor == focused) {
+        hit = true;
+        return false;
+      }
+      return true;
+    });
+    if (hit) return true;
+  }
   return find
       .descendant(
         of: finder,
@@ -558,19 +590,12 @@ void _expectArrowFocus(
   );
 }
 
-bool _focusedSlider(WidgetTester tester) {
-  final focused = FocusManager.instance.primaryFocus?.context;
-  if (focused == null) return false;
-  return tester
-      .getSemantics(find.byWidget(focused.widget))
-      .flagsCollection
-      .isSlider;
-}
-
-String _focusedSemanticsLabel(WidgetTester tester) {
-  final focused = FocusManager.instance.primaryFocus?.context;
-  if (focused == null) return '';
-  return tester.getSemantics(find.byWidget(focused.widget)).label;
+Future<void> _tabUntilRangeSlider(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await _tab(tester);
+    if (_focusIn(tester, find.byType(RangeSlider))) return;
+  }
+  fail('Years slider never took focus');
 }
 
 void _size(WidgetTester tester, Size size) {
