@@ -1122,15 +1122,18 @@ class _ThreadToolbar extends StatelessWidget {
           width: fill ? maxW : null,
           child: densityChild,
         );
-        return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            runAlignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [filters, densitySlot],
+        return SizedBox(
+          width: maxW,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              runAlignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [filters, densitySlot],
+            ),
           ),
         );
       },
