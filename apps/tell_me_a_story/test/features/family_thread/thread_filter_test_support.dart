@@ -111,7 +111,7 @@ List<Story> nineDayPrecisionStories() {
       schoolBellTitle,
       placeId: 'place-school-1',
       placeLabel: 'Pine Hollow Schoolhouse',
-      body: 'The old bell still swings on a rusted chain.',
+      body: 'The old bell still swings on a rusted chain. Maple families rang it each May.',
     ),
     threadFilterStory(
       's1968',
@@ -271,6 +271,11 @@ Future<void> enterThreadSearch(WidgetTester tester, String query) async {
   await tester.pump();
 }
 
+Future<void> clearThreadSearch(WidgetTester tester) async {
+  await enterThreadSearch(tester, '');
+  await tester.pump();
+}
+
 void expectThreadScrollInRange(WidgetTester tester) {
   final position = tester.state<ScrollableState>(threadScrollFinder()).position;
   expect(position.pixels, greaterThanOrEqualTo(position.minScrollExtent - 0.5));
@@ -296,10 +301,6 @@ void expectScrubberDecade(WidgetTester tester, String decade) {
   expect(scrubberDecade(tester), decade);
 }
 
-void expectFocusedAnnouncement(WidgetTester tester, String fragment) {
-  expect(find.bySemanticsLabel(RegExp('Focused .*$fragment')), findsWidgets);
-}
-
 Rect threadViewportRect(WidgetTester tester) {
   return tester.getRect(find.byKey(const Key('thread-viewport')));
 }
@@ -316,41 +317,6 @@ bool threadTextVisibleInViewport(
     if (viewport.overlaps(rect) && rect.height > 1) return true;
   }
   return false;
-}
-
-Future<void> bringStoryToFocusLine(WidgetTester tester, String marker) async {
-  final thread = find.byType(ThreadView);
-  for (var step = 0; step < 72; step++) {
-    final hits = find.descendant(
-      of: thread,
-      matching: find.textContaining(marker),
-    );
-    if (hits.evaluate().isNotEmpty) {
-      final view = tester.getRect(thread);
-      final rect = tester.getRect(hits.first);
-      if ((rect.center.dy - view.center.dy).abs() < 48) {
-        await tester.tap(hits.first);
-        await tester.pumpAndSettle();
-        return;
-      }
-    }
-    await tester.sendEventToBinding(
-      PointerScrollEvent(
-        position: tester.getRect(thread).center,
-        scrollDelta: const Offset(0, -140),
-      ),
-    );
-    await tester.pump(threadWheelSlice);
-  }
-  fail('could not bring $marker to the focus line');
-}
-
-Future<void> focusReadStory(WidgetTester tester, String title) async {
-  await bringStoryToFocusLine(tester, title);
-}
-
-Future<void> focusBrowseYear(WidgetTester tester, String label) async {
-  await bringStoryToFocusLine(tester, label);
 }
 
 Future<void> assertOrchardFocusOnScreen(
@@ -370,17 +336,6 @@ Future<void> assertOrchardFocusOnScreen(
     case FamilyThreadDensity.overview:
       expect(threadTextVisibleInViewport(tester, viewport, '2000s'), isTrue);
   }
-}
-
-void expectMarkerOnFocusLine(WidgetTester tester, String fragment) {
-  final view = tester.getRect(find.byType(ThreadView));
-  final hit = find.descendant(
-    of: find.byType(ThreadView),
-    matching: find.textContaining(fragment),
-  );
-  expect(hit, findsWidgets);
-  final rect = tester.getRect(hit.first);
-  expect(rect.center.dy, closeTo(view.center.dy, 56));
 }
 
 void threadFilterSetUpAll() {

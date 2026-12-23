@@ -23,15 +23,17 @@ void main() {
         );
 
         await restOnOldestAfterScroll(tester);
-        // ignore: avoid_print
+
         await enterThreadSearch(tester, 'M');
         await elapsed(tester, threadFilterWait);
         await tester.pumpAndSettle();
         expectScrubberDecade(tester, '1960s');
+        expectOnFocusLine(tester, schoolBellTitle);
 
         await enterThreadSearch(tester, 'Pine');
         await tester.pumpAndSettle();
         expectScrubberDecade(tester, '1960s');
+        expectOnFocusLine(tester, schoolBellTitle);
 
         await enterThreadSearch(tester, 'Orchard Picnic');
         await tester.pumpAndSettle();
@@ -59,10 +61,12 @@ void main() {
       await elapsed(tester, threadFilterWait);
       await tester.pumpAndSettle();
       expectScrubberDecade(tester, '1960s');
+      expectOnFocusLine(tester, schoolBellTitle);
 
       await enterThreadSearch(tester, 'Pine Hollow');
       await tester.pumpAndSettle();
       expectScrubberDecade(tester, '1960s');
+      expectOnFocusLine(tester, schoolBellTitle);
     });
   });
 
@@ -91,4 +95,85 @@ void main() {
       });
     },
   );
+
+  for (final entry in [
+    (FamilyThreadDensity.read, 'Days'),
+    (FamilyThreadDensity.browse, 'Years'),
+    (FamilyThreadDensity.overview, 'Decades'),
+  ]) {
+    testWidgets(
+      '${entry.$2} first Orchard Picnic search retargets then clear keeps orchard',
+      (tester) async {
+        await withThreadSemantics(tester, () async {
+          await pumpNineStoryThread(
+            tester,
+            density: entry.$1,
+            openStateStore: FilterTestOpenStore('s1984', density: entry.$1),
+          );
+          await restOnOldestAfterScroll(tester);
+
+          await enterThreadSearch(tester, 'Orchard Picnic');
+          await elapsed(tester, threadFilterWait);
+          await tester.pumpAndSettle();
+          expectScrubberDecade(tester, '2000s');
+          if (entry.$1 == FamilyThreadDensity.overview) {
+            final viewport = threadViewportRect(tester);
+            expect(
+              threadTextVisibleInViewport(tester, viewport, '2000s'),
+              isTrue,
+            );
+          } else {
+            expectOnFocusLine(tester, orchardStoryTitle);
+          }
+
+          await clearThreadSearch(tester);
+          await tester.pumpAndSettle();
+          expectScrubberDecade(tester, '2000s');
+          if (entry.$1 == FamilyThreadDensity.overview) {
+            final viewport = threadViewportRect(tester);
+            expect(
+              threadTextVisibleInViewport(tester, viewport, '2000s'),
+              isTrue,
+            );
+          } else {
+            expectOnFocusLine(tester, orchardStoryTitle);
+          }
+        });
+      },
+    );
+  }
+
+  for (final entry in [
+    (FamilyThreadDensity.read, 'Days'),
+    (FamilyThreadDensity.browse, 'Years'),
+  ]) {
+    testWidgets(
+      '${entry.$2} clear search after rest in another decade keeps rested story',
+      (tester) async {
+        await withThreadSemantics(tester, () async {
+          await pumpNineStoryThread(
+            tester,
+            density: entry.$1,
+            openStateStore: FilterTestOpenStore('s1984', density: entry.$1),
+          );
+          await enterThreadSearch(tester, 'M');
+          await elapsed(tester, threadFilterWait);
+          await tester.pumpAndSettle();
+
+          await wheelThreadToTop(tester);
+          await elapsed(tester, threadFilterWait);
+          expectScrubberDecade(tester, '1960s');
+
+          await clearThreadSearch(tester);
+          await tester.pumpAndSettle();
+          expectScrubberDecade(tester, '1960s');
+          if (entry.$1 == FamilyThreadDensity.read) {
+            expectOnFocusLine(tester, schoolBellTitle);
+          } else {
+            expectOnFocusLine(tester, schoolBellTitle);
+          }
+        });
+      },
+    );
+  }
 }

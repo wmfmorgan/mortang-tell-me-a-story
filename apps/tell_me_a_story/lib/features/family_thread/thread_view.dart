@@ -885,12 +885,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         !_settle.isAnimating) {
       _releaseHeldPin();
       _syncHighlight();
-      if (_userMoved || !_pointerDrag(notification)) _armRest();
+      if (_userMoved) _armRest();
       return false;
     }
     if (notification is ScrollEndNotification) {
       _syncHighlight();
-      if (_userMoved || !_pointerDrag(notification)) _armRest();
+      if (_userMoved) _armRest();
     }
     return false;
   }
