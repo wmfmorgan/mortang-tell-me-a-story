@@ -119,6 +119,7 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   String? _scrubId;
   String? _highlightPreviewId;
   String? _restStoryId;
+  String? _filterPromotedFocusId;
   DateTime? _focusStart;
   var _familyName = FamilyThreadCopy.fallbackFamily;
   List<MemberFamily> _families = const [];
@@ -282,15 +283,19 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     });
   }
 
+  void _promoteRestedToFocus() {
+    final rested = _restStoryId ?? _highlightPreviewId;
+    if (rested != null) {
+      _focusId = rested;
+    }
+    _restStoryId = null;
+    _highlightPreviewId = null;
+  }
+
   void _setDensity(FamilyThreadDensity density) {
     if (density == _density) return;
     setState(() {
-      final rested = _restStoryId ?? _highlightPreviewId;
-      if (rested != null) {
-        _focusId = rested;
-        _restStoryId = null;
-        _highlightPreviewId = null;
-      }
+      _promoteRestedToFocus();
       _density = density;
       _announce = true;
     });
@@ -754,9 +759,23 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
 
   void _setFilter(ThreadFilter next) {
     setState(() {
+      String? lock;
+      if (next.isActive) {
+        final before = _focusId;
+        _promoteRestedToFocus();
+        if (_focusId != before) {
+          lock = _focusId;
+        }
+      }
+      _filterPromotedFocusId = lock;
       _filter = next;
       _scrubId = null;
-      _highlightPreviewId = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _filterPromotedFocusId = null);
+      });
     });
   }
 
@@ -858,6 +877,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   void _persistRest(String storyId) {
     final focus = _focusOf(_stories, storyId, null);
     if (focus.id == null) return;
+    final lock = _filterPromotedFocusId;
+    if (lock != null && focus.id != lock) return;
     _restStoryId = focus.id;
     _persist();
   }
@@ -865,6 +886,8 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
   void _focusStory(String? storyId) {
     final focus = _focusOf(_stories, storyId, null);
     if (focus.id == null || focus.id == _focusId) return;
+    final lock = _filterPromotedFocusId;
+    if (lock != null && focus.id != lock) return;
     setState(() {
       _focusId = focus.id;
       _focusStart = focus.start;

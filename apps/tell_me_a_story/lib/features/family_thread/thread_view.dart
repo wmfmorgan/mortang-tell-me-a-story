@@ -220,7 +220,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       heldAnchor: heldAnchor,
       pinnedSides: pinnedSides,
     );
-    if (focusChanged && widget.focusStoryId != previousFocus) {
+    if (filterChanged ||
+        (focusChanged && widget.focusStoryId != previousFocus)) {
       _announcement = _settledLabel();
     }
   }
@@ -267,7 +268,6 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     final dropped = filterChanged && _filterDropped(previousFocus);
-    final keptFocusFilter = filterChanged && !dropped;
     final jump = densityChanged || dropped || focusChanged;
     if (storiesChanged && !jump && _motionBusy()) {
       _livePin = true;
@@ -285,7 +285,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     _settleCurve = Curves.easeOut;
-    if (storiesChanged || jump || keptFocusFilter) {
+    if (storiesChanged || filterChanged || jump) {
       _reanchor(target: _beats[_indexOfFocus()]);
     }
   }
@@ -885,12 +885,12 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
         !_settle.isAnimating) {
       _releaseHeldPin();
       _syncHighlight();
-      if (_userMoved) _armRest();
+      if (_userMoved || !_pointerDrag(notification)) _armRest();
       return false;
     }
     if (notification is ScrollEndNotification) {
       _syncHighlight();
-      if (_userMoved) _armRest();
+      if (_userMoved || !_pointerDrag(notification)) _armRest();
     }
     return false;
   }

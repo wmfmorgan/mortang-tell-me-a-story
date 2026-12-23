@@ -2,105 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tell_me_a_story/features/family_thread/thread_centre_sliver.dart';
 
-/// Reproduces UX trace: scrolled to top, viewport shrinks, off-screen centre row
-/// height drops (~608.8 → 583.6) and an unfixed sliver emits repeated corrections.
 const _centerKey = ValueKey<String>('centre');
 
 void main() {
   testWidgets(
     'off-screen centred row height delta does not repeat scrollOffsetCorrection',
     (tester) async {
+      _bindWindow(tester, const Size(800, 800));
       final scroll = ScrollController();
       var viewportHeight = 664.0;
       var centreHeight = 608.8;
       const generation = 1;
 
-      Future<void> pumpHarness() async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: StatefulBuilder(
-              builder: (context, setState) {
-                return SizedBox(
-                  height: viewportHeight,
-                  child: CustomScrollView(
-                    controller: scroll,
-                    center: _centerKey,
-                    anchor: 0.5,
-                    slivers: [
-                      const SliverToBoxAdapter(child: SizedBox(height: 120)),
-                      SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: 2400,
-                          child: ColoredBox(color: Colors.blue.shade100),
-                        ),
-                      ),
-                      ThreadCentreSliver(
-                        key: _centerKey,
-                        generation: generation,
-                        focused: true,
-                        deltas: true,
-                        alignOversizeTop: true,
-                        child: SizedBox(
-                          height: centreHeight,
-                          child: ColoredBox(color: Colors.grey.shade300),
-                        ),
-                      ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 2400)),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-      }
+      await _pumpCentreHarness(
+        tester,
+        scroll: scroll,
+        viewportHeight: viewportHeight,
+        centreHeight: centreHeight,
+        generation: generation,
+      );
+      expect(
+        tester.getSize(find.byType(CustomScrollView)).height,
+        viewportHeight,
+      );
 
-      await pumpHarness();
       expect(scroll.hasClients, isTrue);
       scroll.jumpTo(scroll.position.minScrollExtent);
       await tester.pumpAndSettle();
 
-      // Chip row appears: viewport 664 → 608, centre row shrinks (trace values).
       viewportHeight = 608;
       centreHeight = 583.6;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: StatefulBuilder(
-            builder: (context, setState) {
-              return SizedBox(
-                height: viewportHeight,
-                child: CustomScrollView(
-                  controller: scroll,
-                  center: _centerKey,
-                  anchor: 0.5,
-                  slivers: [
-                    const SliverToBoxAdapter(child: SizedBox(height: 120)),
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: 2400,
-                        child: ColoredBox(color: Colors.blue.shade100),
-                      ),
-                    ),
-                    ThreadCentreSliver(
-                      key: _centerKey,
-                      generation: generation,
-                      focused: true,
-                      deltas: true,
-                      alignOversizeTop: true,
-                      child: SizedBox(
-                        height: centreHeight,
-                        child: ColoredBox(color: Colors.grey.shade300),
-                      ),
-                    ),
-                    const SliverToBoxAdapter(child: SizedBox(height: 2400)),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
+      await _pumpCentreHarness(
+        tester,
+        scroll: scroll,
+        viewportHeight: viewportHeight,
+        centreHeight: centreHeight,
+        generation: generation,
       );
+      expect(tester.getSize(find.byType(CustomScrollView)).height, 608);
 
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
@@ -120,54 +59,83 @@ void main() {
   testWidgets(
     'off-screen generation arm records target without scrollOffsetCorrection',
     (tester) async {
+      _bindWindow(tester, const Size(800, 800));
       final scroll = ScrollController();
       var generation = 0;
 
-      Future<void> pumpHarness() async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: SizedBox(
-              height: 608,
-              child: CustomScrollView(
-                controller: scroll,
-                center: _centerKey,
-                anchor: 0.5,
-                slivers: [
-                  const SliverToBoxAdapter(child: SizedBox(height: 120)),
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 2400,
-                      child: ColoredBox(color: Colors.blue.shade100),
-                    ),
-                  ),
-                  ThreadCentreSliver(
-                    key: _centerKey,
-                    generation: generation,
-                    focused: true,
-                    deltas: true,
-                    alignOversizeTop: true,
-                    child: const SizedBox(
-                      height: 583.6,
-                      child: ColoredBox(color: Colors.grey),
-                    ),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 2400)),
-                ],
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-      }
-
-      await pumpHarness();
+      await _pumpCentreHarness(
+        tester,
+        scroll: scroll,
+        viewportHeight: 608,
+        centreHeight: 583.6,
+        generation: generation,
+      );
       scroll.jumpTo(scroll.position.minScrollExtent);
       await tester.pumpAndSettle();
 
       generation = 1;
-      await pumpHarness();
+      await _pumpCentreHarness(
+        tester,
+        scroll: scroll,
+        viewportHeight: 608,
+        centreHeight: 583.6,
+        generation: generation,
+      );
       await tester.pump();
       expect(scroll.position.pixels, scroll.position.minScrollExtent);
     },
   );
+}
+
+Future<void> _pumpCentreHarness(
+  WidgetTester tester, {
+  required ScrollController scroll,
+  required double viewportHeight,
+  required double centreHeight,
+  required int generation,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          height: viewportHeight,
+          child: CustomScrollView(
+            controller: scroll,
+            center: _centerKey,
+            anchor: 0.5,
+            slivers: [
+              const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 2400,
+                  child: ColoredBox(color: Colors.blue.shade100),
+                ),
+              ),
+              ThreadCentreSliver(
+                key: _centerKey,
+                generation: generation,
+                focused: true,
+                deltas: true,
+                alignOversizeTop: true,
+                child: SizedBox(
+                  height: centreHeight,
+                  child: ColoredBox(color: Colors.grey.shade300),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 2400)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void _bindWindow(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 }
