@@ -411,6 +411,85 @@ void main() {
     },
   );
 
+  testWidgets('overview row has 16pt vertical padding at 1280 and 390', (
+    tester,
+  ) async {
+    for (final size in [const Size(1280, 900), const Size(390, 844)]) {
+      await _pumpOverview(tester, size: size);
+      for (final decade in ['1980s', '1990s', '2000s']) {
+        _expectOverviewPad(tester, decade);
+      }
+    }
+  });
+
+  testWidgets('neighbouring overview decades are 32pt apart at 1280 and 390', (
+    tester,
+  ) async {
+    for (final size in [const Size(1280, 900), const Size(390, 844)]) {
+      await _pumpOverview(tester, size: size);
+      _expectNeighbourGaps(tester, 32);
+    }
+  });
+
+  testWidgets('unfocused overview row is 128 at 1280', (tester) async {
+    await _pumpOverview(tester, size: const Size(1280, 900));
+    expect(tester.getSize(_tileWithDecade('1980s')).height, 128);
+    expect(tester.getSize(_tileWithDecade('1990s')).height, 128);
+  });
+
+  testWidgets('focused overview row is 158 at 1280', (tester) async {
+    await _pumpOverview(tester, size: const Size(1280, 900));
+    expect(tester.getSize(_focusedTile()).height, 158);
+  });
+
+  testWidgets('unfocused overview row is 112 at 390', (tester) async {
+    await _pumpOverview(tester, size: const Size(390, 844));
+    expect(tester.getSize(_tileWithDecade('1980s')).height, 112);
+    expect(tester.getSize(_tileWithDecade('1990s')).height, 112);
+  });
+
+  testWidgets('focused overview row is 153 at 390', (tester) async {
+    await _pumpOverview(tester, size: const Size(390, 844));
+    expect(tester.getSize(_focusedTile()).height, 153);
+  });
+
+  testWidgets('hollow overview decade is 76 at 1280 and 390', (tester) async {
+    final stories = [
+      _story('eight', 1984, 'Eighties'),
+      _story('nine', 1994, 'Matched', person: 'ada'),
+      _story('now', 2004, 'Newest', person: 'ada'),
+    ];
+    for (final size in [const Size(1280, 900), const Size(390, 844)]) {
+      await _pumpOverview(
+        tester,
+        size: size,
+        stories: stories,
+        filter: const ThreadFilter(personIds: {'ada'}),
+      );
+      expect(tester.getSize(_tileWithDecade('1980s')).height, 76);
+      _expectHollowOverviewPad(tester, '1980s');
+    }
+  });
+
+  testWidgets('overview caption keeps 30pt top padding', (tester) async {
+    await _pumpOverview(tester, size: const Size(1280, 900));
+    final last = tester.getRect(_tileWithDecade('2000s'));
+    final caption = tester.getRect(
+      find.text('Ada · stories carried down the years'),
+    );
+    expect(caption.top - last.bottom, 30);
+  });
+
+  testWidgets('200% text at 390 Overview rows do not overlap', (tester) async {
+    await _pumpOverview(
+      tester,
+      size: const Size(390, 1600),
+      textScaler: const TextScaler.linear(2),
+    );
+    expect(tester.takeException(), isNull);
+    _expectNeighbourGaps(tester, 32);
+  });
+
   testWidgets('DecadeMosaic uses the diameter it is given', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -606,6 +685,65 @@ Finder _focusedMosaic() {
 
 Finder _focusedTile() {
   return find.widgetWithText(ThreadBeatTile, '2000s');
+}
+
+void _expectOverviewPad(WidgetTester tester, String decade) {
+  final tile = tester.getRect(_tileWithDecade(decade));
+  final content = _overviewContent(tester, _tileWithDecade(decade));
+  expect(content.top - tile.top, 16);
+  expect(tile.bottom - content.bottom, 16);
+}
+
+void _expectHollowOverviewPad(WidgetTester tester, String decade) {
+  final tileFinder = _tileWithDecade(decade);
+  final tile = tester.getRect(tileFinder);
+  final content = tester.getRect(
+    find.descendant(of: tileFinder, matching: find.byType(ConstrainedBox)),
+  );
+  expect(content.height, 44);
+  expect(content.top - tile.top, 16);
+  expect(tile.bottom - content.bottom, 16);
+}
+
+void _expectNeighbourGaps(WidgetTester tester, double gap) {
+  final tiles = _overviewTilesByTop(tester);
+  expect(tiles.length, greaterThan(1));
+  for (var i = 0; i < tiles.length - 1; i++) {
+    final current = _overviewContent(tester, tiles[i]);
+    final next = _overviewContent(tester, tiles[i + 1]);
+    expect(next.top - current.bottom, gap);
+  }
+}
+
+List<Finder> _overviewTilesByTop(WidgetTester tester) {
+  final tiles = find.byType(ThreadBeatTile);
+  final ordered = [
+    for (var i = 0; i < tiles.evaluate().length; i++) tiles.at(i),
+  ];
+  ordered.sort(
+    (a, b) => tester.getTopLeft(a).dy.compareTo(tester.getTopLeft(b).dy),
+  );
+  return ordered;
+}
+
+Rect _overviewContent(WidgetTester tester, Finder tile) {
+  Rect? union;
+  void add(Finder finder) {
+    for (var i = 0; i < finder.evaluate().length; i++) {
+      final rect = tester.getRect(finder.at(i));
+      union = union == null ? rect : union!.expandToInclude(rect);
+    }
+  }
+
+  add(find.descendant(of: tile, matching: find.byType(DecadeMosaic)));
+  add(find.descendant(of: tile, matching: find.byType(Text)));
+  add(
+    find.descendant(
+      of: tile,
+      matching: find.byKey(const Key('browse-decade-ring')),
+    ),
+  );
+  return union!;
 }
 
 bool _threadFocused(WidgetTester tester) {

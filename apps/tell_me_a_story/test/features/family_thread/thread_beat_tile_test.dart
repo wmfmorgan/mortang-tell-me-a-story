@@ -78,7 +78,7 @@ void main() {
     expect(find.text('Skipped'), findsOneWidget);
   });
 
-  testWidgets('a non-matching overview decade is 44 tall with decade label', (
+  testWidgets('a non-matching overview decade is 76 tall with decade label', (
     tester,
   ) async {
     final stories = [
@@ -99,7 +99,7 @@ void main() {
       ),
     );
 
-    expect(tester.getSize(find.byType(ThreadBeatTile)).height, 44);
+    expect(tester.getSize(find.byType(ThreadBeatTile)).height, 76);
     expect(find.text('1980s'), findsOneWidget);
     final dot = tester.getRect(find.byType(HollowDot));
     final title = tester.getRect(find.text('1980s'));

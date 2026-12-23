@@ -146,7 +146,7 @@ void main() {
   );
 
   testWidgets(
-    'filtered overview non-matching decade is 44 tall with band-side dot',
+    'filtered overview non-matching decade is 76 tall with band-side dot',
     (tester) async {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final stories = [
@@ -170,7 +170,7 @@ void main() {
           of: find.text('1980s'),
           matching: find.byType(ThreadBeatTile),
         );
-        expect(tester.getSize(row).height, greaterThanOrEqualTo(44));
+        expect(tester.getSize(row).height, 76);
         final dot = tester.getRect(
           find.descendant(of: row, matching: find.byType(HollowDot)),
         );
