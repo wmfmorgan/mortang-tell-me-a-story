@@ -32,10 +32,10 @@ void main() {
       LogicalKeyboardKey.digit0,
     ]);
 
-    await _density(tester, LogicalKeyboardKey.equal, 'Showing Read');
-    await _density(tester, LogicalKeyboardKey.minus, 'Showing Browse');
-    await _density(tester, LogicalKeyboardKey.minus, 'Showing Overview');
-    await _density(tester, LogicalKeyboardKey.add, 'Showing Browse');
+    await _density(tester, LogicalKeyboardKey.equal, 'Showing Days');
+    await _density(tester, LogicalKeyboardKey.minus, 'Showing Years');
+    await _density(tester, LogicalKeyboardKey.minus, 'Showing Decades');
+    await _density(tester, LogicalKeyboardKey.add, 'Showing Years');
   });
 
   testWidgets('plus ignored while a text field has focus', (tester) async {
@@ -56,7 +56,7 @@ void main() {
     await _send(tester, LogicalKeyboardKey.equal);
     await tester.pump();
 
-    expect(find.bySemanticsLabel('Showing Read'), findsNothing);
+    expect(find.bySemanticsLabel('Showing Days'), findsNothing);
     expectOnFocusLine(tester, 'Newest');
   });
   testWidgets('Up and Down move to the previous and next beat', (tester) async {
@@ -156,9 +156,9 @@ Future<void> _withModifier(
     await _send(tester, key);
   }
   await tester.pump();
-  expect(find.bySemanticsLabel('Showing Read'), findsNothing);
-  expect(find.bySemanticsLabel('Showing Browse'), findsNothing);
-  expect(find.bySemanticsLabel('Showing Overview'), findsNothing);
+  expect(find.bySemanticsLabel('Showing Days'), findsNothing);
+  expect(find.bySemanticsLabel('Showing Years'), findsNothing);
+  expect(find.bySemanticsLabel('Showing Decades'), findsNothing);
   await tester.sendKeyUpEvent(modifier);
 }
 

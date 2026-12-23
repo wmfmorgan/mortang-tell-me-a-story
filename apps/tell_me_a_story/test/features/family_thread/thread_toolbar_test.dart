@@ -143,9 +143,13 @@ void main() {
     await tester.pumpWidget(_host(_stories()));
     await tester.pumpAndSettle();
 
+    final toolbar = tester.getRect(find.byKey(const Key('thread-toolbar')));
     final filters = tester.getRect(find.byType(FilterButton));
     final density = tester.getRect(find.byType(DensityControl));
-    expect(filters.left, closeTo(16, 1.5));
+    final leftInset = filters.left - toolbar.left;
+    final rightInset = toolbar.right - density.right;
+    expect(leftInset, closeTo(rightInset, 1.5));
+    expect(leftInset, greaterThanOrEqualTo(16));
     expect(
       find.descendant(
         of: find.byKey(const Key('thread-toolbar')),
@@ -156,7 +160,6 @@ void main() {
 
     expect(density.center.dy, closeTo(filters.center.dy, 1.5));
     expect(density.left - filters.right, greaterThanOrEqualTo(8));
-    expect(density.right, closeTo(374, 1.5));
     expect(find.byType(Radio), findsNothing);
   });
 

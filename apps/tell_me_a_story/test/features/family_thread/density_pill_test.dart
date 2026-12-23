@@ -42,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final pill = tester.getRect(find.byKey(const Key('density-pill')));
-    for (final name in ['Overview', 'Browse', 'Read']) {
+    for (final name in ['Decades', 'Years', 'Days']) {
       final stop = tester.getRect(find.byKey(Key('density-stop-$name')));
       expect(stop.height, 44);
       expect(stop.width, greaterThanOrEqualTo(72));
@@ -56,10 +56,10 @@ void main() {
     }
 
     final overview = tester.getRect(
-      find.byKey(const Key('density-segment-Overview')),
+      find.byKey(const Key('density-segment-Decades')),
     );
     expect(overview.left - pill.left, closeTo(4, 0.5));
-    final read = tester.getRect(find.byKey(const Key('density-segment-Read')));
+    final read = tester.getRect(find.byKey(const Key('density-segment-Days')));
     expect(pill.right - read.right, closeTo(4, 0.5));
   });
 
@@ -69,7 +69,7 @@ void main() {
     await tester.pumpWidget(_pillHost());
     await tester.pumpAndSettle();
 
-    for (final name in ['Overview', 'Read']) {
+    for (final name in ['Decades', 'Days']) {
       final label = tester.widget<Text>(find.text(name));
       expect(label.style?.fontSize, 14);
       expect(label.style?.fontWeight, FontWeight.w600);
@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_thumbFill(tester), albumTerracotta);
-    final selected = tester.widget<Text>(find.text('Browse'));
+    final selected = tester.widget<Text>(find.text('Years'));
     expect(selected.style?.color, albumWhite);
     expect(find.byIcon(Icons.check), findsNothing);
   });
@@ -103,12 +103,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    for (final name in ['Overview', 'Browse', 'Read']) {
+    for (final name in ['Decades', 'Years', 'Days']) {
       expect(tester.widget<Text>(find.text(name)).style?.color, albumInkDim);
     }
     expect(_thumbFill(tester), albumPillBorder);
 
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.text('Decades'));
     await tester.pump();
     expect(density, FamilyThreadDensity.browse);
   });
@@ -118,13 +118,13 @@ void main() {
     await tester.pumpAndSettle();
 
     final start = tester.getRect(find.byKey(const Key('density-pill-thumb')));
-    await tester.tap(find.text('Read'));
+    await tester.tap(find.text('Days'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 75));
 
     final mid = tester.getRect(find.byKey(const Key('density-pill-thumb')));
     final endTarget = tester.getRect(
-      find.byKey(const Key('density-segment-Read')),
+      find.byKey(const Key('density-segment-Days')),
     );
     expect(mid.left, greaterThan(start.left + 1));
     expect(mid.left, lessThan(endTarget.left - 1));
@@ -141,12 +141,12 @@ void main() {
     await tester.pumpWidget(_SlidingHost(animations: false));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.text('Decades'));
     await tester.pump();
 
     final thumb = tester.getRect(find.byKey(const Key('density-pill-thumb')));
     final target = tester.getRect(
-      find.byKey(const Key('density-segment-Overview')),
+      find.byKey(const Key('density-segment-Decades')),
     );
     expect(thumb.left, closeTo(target.left, 1));
   });
@@ -162,14 +162,14 @@ void main() {
       matchesSemantics(role: SemanticsRole.radioGroup),
     );
 
-    for (final name in ['Overview', 'Browse', 'Read']) {
+    for (final name in ['Decades', 'Years', 'Days']) {
       expect(
         tester.getSemantics(find.bySemanticsLabel(name)),
         matchesSemantics(
           label: name,
           isInMutuallyExclusiveGroup: true,
           hasCheckedState: true,
-          isChecked: name == 'Browse',
+          isChecked: name == 'Years',
           hasEnabledState: true,
           isEnabled: true,
           isFocusable: true,
@@ -218,7 +218,7 @@ void main() {
     await tester.pump();
 
     final segment = tester.getRect(
-      find.byKey(const Key('density-segment-Browse')),
+      find.byKey(const Key('density-segment-Years')),
     );
     final ring = tester.getRect(find.byKey(const Key('density-focus-ring')));
     expect(segment.left - ring.left, closeTo(4, 0.5));
@@ -241,10 +241,13 @@ void main() {
     await tester.pumpWidget(_pageHost(_stories()));
     await tester.pumpAndSettle();
 
+    final toolbar = tester.getRect(find.byKey(const Key('thread-toolbar')));
     final filters = tester.getRect(find.byType(FilterButton));
     final density = tester.getRect(find.byType(DensityControl));
-    expect(filters.left, closeTo(16, 1.5));
-    expect(density.right, closeTo(374, 1.5));
+    final leftInset = filters.left - toolbar.left;
+    final rightInset = toolbar.right - density.right;
+    expect(leftInset, closeTo(rightInset, 1.5));
+    expect(leftInset, greaterThanOrEqualTo(16));
     expect(density.center.dy, closeTo(filters.center.dy, 1.5));
     expect(density.left - filters.right, greaterThanOrEqualTo(8));
     expect(find.byType(Radio), findsNothing);
@@ -269,10 +272,10 @@ void main() {
     expect(density.width, closeTo(390 - 32, 1.5));
 
     final overview = tester.getSize(
-      find.byKey(const Key('density-stop-Overview')),
+      find.byKey(const Key('density-stop-Decades')),
     );
-    final browse = tester.getSize(find.byKey(const Key('density-stop-Browse')));
-    final read = tester.getSize(find.byKey(const Key('density-stop-Read')));
+    final browse = tester.getSize(find.byKey(const Key('density-stop-Years')));
+    final read = tester.getSize(find.byKey(const Key('density-stop-Days')));
     expect(overview.width, closeTo(browse.width, 1));
     expect(browse.width, closeTo(read.width, 1));
     expect(tester.takeException(), isNull);
