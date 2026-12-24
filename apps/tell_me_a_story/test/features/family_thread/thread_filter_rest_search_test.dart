@@ -10,7 +10,7 @@ void main() {
   tearDown(FamilySelection.clear);
 
   testWidgets(
-    'Years search keeps rested 1964 focus when all stories still match',
+    'Years search keeps rested 1964 focus when the rested story still matches',
     (tester) async {
       await withThreadSemantics(tester, () async {
         await pumpNineStoryThread(
@@ -167,11 +167,7 @@ void main() {
           await clearThreadSearch(tester);
           await tester.pumpAndSettle();
           expectScrubberDecade(tester, '1960s');
-          if (entry.$1 == FamilyThreadDensity.read) {
-            expectOnFocusLine(tester, schoolBellTitle);
-          } else {
-            expectOnFocusLine(tester, schoolBellTitle);
-          }
+          expectOnFocusLine(tester, schoolBellTitle);
         });
       },
     );

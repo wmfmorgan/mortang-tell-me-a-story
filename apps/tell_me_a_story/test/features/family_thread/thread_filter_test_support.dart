@@ -49,7 +49,6 @@ class FilterTestOpenStore extends FamilyThreadOpenStateStore {
 
   final String? openStoryId;
   final FamilyThreadDensity? density;
-  final writes = <FamilyThreadOpenState>[];
 
   @override
   Future<FamilyThreadOpenState?> read({required String familyId}) async {
@@ -65,9 +64,7 @@ class FilterTestOpenStore extends FamilyThreadOpenStateStore {
   Future<void> write({
     required String familyId,
     required FamilyThreadOpenState state,
-  }) async {
-    writes.add(state);
-  }
+  }) async {}
 
   @override
   Future<void> remove({required String familyId}) async {}
@@ -76,11 +73,10 @@ class FilterTestOpenStore extends FamilyThreadOpenStateStore {
 Future<void> pumpNineStoryThread(
   WidgetTester tester, {
   required FamilyThreadDensity density,
-  String? openStoryId,
   FamilyThreadOpenStateStore? openStateStore,
 }) async {
   bindThreadWindow(tester);
-  final store = openStateStore ?? FilterTestOpenStore(openStoryId);
+  final store = openStateStore ?? FilterTestOpenStore(null);
   await tester.pumpWidget(
     MaterialApp(
       theme: albumTheme(),
