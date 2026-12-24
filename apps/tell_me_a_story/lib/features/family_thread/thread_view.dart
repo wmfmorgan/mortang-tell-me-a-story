@@ -220,7 +220,8 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       heldAnchor: heldAnchor,
       pinnedSides: pinnedSides,
     );
-    if (focusChanged && widget.focusStoryId != previousFocus) {
+    if (filterChanged ||
+        (focusChanged && widget.focusStoryId != previousFocus)) {
       _announcement = _settledLabel();
     }
   }
@@ -284,7 +285,7 @@ class _ThreadViewState extends State<ThreadView> with TickerProviderStateMixin {
       return;
     }
     _settleCurve = Curves.easeOut;
-    if (storiesChanged || jump) {
+    if (storiesChanged || filterChanged || jump) {
       _reanchor(target: _beats[_indexOfFocus()]);
     }
   }

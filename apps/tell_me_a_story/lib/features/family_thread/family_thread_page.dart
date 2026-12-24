@@ -282,15 +282,19 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
     });
   }
 
+  void _promoteRestedToFocus() {
+    final rested = _restStoryId ?? _highlightPreviewId;
+    if (rested != null) {
+      _focusId = rested;
+    }
+    _restStoryId = null;
+    _highlightPreviewId = null;
+  }
+
   void _setDensity(FamilyThreadDensity density) {
     if (density == _density) return;
     setState(() {
-      final rested = _restStoryId ?? _highlightPreviewId;
-      if (rested != null) {
-        _focusId = rested;
-        _restStoryId = null;
-        _highlightPreviewId = null;
-      }
+      _promoteRestedToFocus();
       _density = density;
       _announce = true;
     });
@@ -754,9 +758,9 @@ class _FamilyThreadPageState extends State<FamilyThreadPage> {
 
   void _setFilter(ThreadFilter next) {
     setState(() {
+      _promoteRestedToFocus();
       _filter = next;
       _scrubId = null;
-      _highlightPreviewId = null;
     });
   }
 

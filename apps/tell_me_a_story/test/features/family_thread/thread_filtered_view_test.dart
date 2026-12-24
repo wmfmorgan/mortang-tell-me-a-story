@@ -106,6 +106,7 @@ void main() {
       expect(reported, ['near']);
       expectOnFocusLine(tester, 'Near');
       expect(find.bySemanticsLabel('Focused 2004, Now'), findsNothing);
+      expect(find.bySemanticsLabel('Focused 2002, Near'), findsOneWidget);
     },
   );
 

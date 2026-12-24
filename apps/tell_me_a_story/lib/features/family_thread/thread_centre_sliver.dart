@@ -9,6 +9,8 @@ import 'thread_center.dart';
 ///
 /// An armed layout corrects by half the child's height. A later layout
 /// corrects by the change in that half when the row grows or shrinks.
+/// Skips [scrollOffsetCorrection] when [SliverConstraints.remainingCacheExtent]
+/// is zero so the viewport cannot repeat a delta while the child stays off-screen.
 class ThreadCentreSliver extends SingleChildRenderObjectWidget {
   const ThreadCentreSliver({
     super.key,
@@ -129,11 +131,13 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
   double? _takeCorrection(double extent, double viewport) {
     if (!_focused) return null;
     final target = _scrollCorrection(extent, viewport, _alignOversizeTop);
+    final laysOutAgain = constraints.remainingCacheExtent > 0;
     if (_generation != _appliedGeneration) {
       _appliedGeneration = _generation;
       _appliedOffset = target;
       _suppress = false;
       if (target == 0) return null;
+      if (!laysOutAgain) return null;
       return target;
     }
     if (_suppress || !_deltas) {
@@ -143,6 +147,7 @@ class _RenderThreadCentreSliver extends RenderSliverSingleBoxAdapter {
     final delta = target - _appliedOffset;
     if (delta.abs() < threadPixelEpsilon) return null;
     _appliedOffset = target;
+    if (!laysOutAgain) return null;
     return delta;
   }
 
